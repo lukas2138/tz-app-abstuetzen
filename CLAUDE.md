@@ -21,4 +21,4 @@ Ausnahme: rein interne Änderungen ohne sichtbare Auswirkung (Refactoring, Tests
 - Vom Nutzer im Chat genannte Issues als GitHub-Issue im Repo anlegen und mit `Fixes #n` im Commit schließen.
 - Sprache in Oberfläche, Anleitung, Commits und Issues: Deutsch.
 - `npm run build` (Typprüfung + Tests + Build) muss vor dem Push durchlaufen.
-- Darstellung hell/dunkel über `src/thema.ts` (Schlüssel `tz-thema`, gemeinsam mit den anderen TZ-Apps); Druck immer schwarz auf weiß.
+- Darstellung hell/dunkel über `src/thema.ts` (Schlüssel `tz-thema`; gilt je Adresse, also nur für diese App); Druck immer schwarz auf weiß.

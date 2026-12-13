@@ -2,7 +2,7 @@
 
 Web-App zur Berechnung von Abstützungen bei Gebäudeschäden – mit Lastermittlung, Nachweisen, maßstäblicher Montageskizze, Zuschnittmaßen und -winkeln, Bohrplan, Materialliste und Montageablauf. Läuft im Browser (auch offline als PWA), Eingaben bleiben lokal auf dem Gerät.
 
-**Live:** https://lukas2138.github.io/tz-app-abstuetzen/
+**Live:** https://abstuetzen.tz-lehrte.de/
 
 Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“** (auf dem Handy „?“) (`anleitung.html`). Im Kopf: **„← Alle Apps“** zur Startseite der TZ-Apps und **„Darstellung“** (Automatisch → Hell → Dunkel).
 
