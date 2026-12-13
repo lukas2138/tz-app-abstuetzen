@@ -5,16 +5,81 @@
   --blau: #003399;
   --rot: #d00;
   --gruen: #15803d;
-  --gelb: #b45309;
   --grau: #6b7280;
   --linie: #d7dbe3;
   --flaeche: #f4f6fa;
   --karte: #fff;
   --text: #111827;
+  --link: #003399;
+  --eingabe: #fff;
+  --akzent-flaeche: #eef2ff;
+  --akzent-rand: #c7d2fe;
+  --hover: #f8fafc;
+  --tab-linie: #555;
+  --tab-kopf: #ccc;
+  --gedimmt: #555;
+  --ok-bg: #dcfce7; --ok-text: #166534;
+  --warn-bg: #fee2e2; --warn-text: #991b1b;
+  --gelb-bg: #fef3c7; --gelb-text: #92400e;
+  --neutral-bg: #e5e7eb; --neutral-text: #374151;
+  --meldung-bg: #111827;
+  --kopf-knopf-text: #003399;
+  color-scheme: light;
   --radius: 8px;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
   background: var(--flaeche);
+}
+/* Dunkles Layout: folgt der Systemeinstellung, außer es wurde in der App „Hell“ oder „Dunkel“ gewählt */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-thema="hell"]) {
+  --blau: #1e3a8a;
+  --rot: #f87171;
+  --grau: #9ca3af;
+  --linie: #374151;
+  --flaeche: #0f1115;
+  --karte: #1a1d24;
+  --text: #e5e7eb;
+  --link: #93b4ff;
+  --eingabe: #12151b;
+  --akzent-flaeche: #1e2a4a;
+  --akzent-rand: #31467a;
+  --hover: #222733;
+  --tab-linie: #6b7280;
+  --tab-kopf: #2b303b;
+  --gedimmt: #9ca3af;
+  --ok-bg: #14321f; --ok-text: #86efac;
+  --warn-bg: #3b1416; --warn-text: #fca5a5;
+  --gelb-bg: #3a2a0c; --gelb-text: #fcd34d;
+  --neutral-bg: #2b303b; --neutral-text: #d1d5db;
+  --meldung-bg: #374151;
+  --kopf-knopf-text: #1e3a8a;
+  color-scheme: dark;
+  }
+}
+:root[data-thema="dunkel"] {
+  --blau: #1e3a8a;
+  --rot: #f87171;
+  --grau: #9ca3af;
+  --linie: #374151;
+  --flaeche: #0f1115;
+  --karte: #1a1d24;
+  --text: #e5e7eb;
+  --link: #93b4ff;
+  --eingabe: #12151b;
+  --akzent-flaeche: #1e2a4a;
+  --akzent-rand: #31467a;
+  --hover: #222733;
+  --tab-linie: #6b7280;
+  --tab-kopf: #2b303b;
+  --gedimmt: #9ca3af;
+  --ok-bg: #14321f; --ok-text: #86efac;
+  --warn-bg: #3b1416; --warn-text: #fca5a5;
+  --gelb-bg: #3a2a0c; --gelb-text: #fcd34d;
+  --neutral-bg: #2b303b; --neutral-text: #d1d5db;
+  --meldung-bg: #374151;
+  --kopf-knopf-text: #1e3a8a;
+  color-scheme: dark;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -30,17 +95,17 @@ h4 { font-size: .85rem; margin: .9rem 0 .4rem; }
 .knopf-start { font: inherit; font-size: .9rem; font-weight: 600; padding: .4rem .75rem; border: 1px solid rgba(255,255,255,.6); border-radius: var(--radius); background: transparent; color: #fff; cursor: pointer; }
 .knopf-start:hover { background: rgba(255,255,255,.15); }
 .kopf-hinweis { font-size: .8rem; opacity: .8; margin-right: auto; }
-.knopf { font: inherit; font-size: .9rem; padding: .45rem .8rem; border: 1px solid var(--linie); border-radius: var(--radius); background: #fff; color: var(--text); cursor: pointer; display: inline-flex; align-items: center; gap: .3rem; }
-.knopf:hover { border-color: var(--blau); }
+.knopf { font: inherit; font-size: .9rem; padding: .45rem .8rem; border: 1px solid var(--linie); border-radius: var(--radius); background: var(--eingabe); color: var(--text); cursor: pointer; display: inline-flex; align-items: center; gap: .3rem; }
+.knopf:hover { border-color: var(--link); }
 .knopf.primaer { background: var(--blau); color: #fff; border-color: var(--blau); }
-.kopf .knopf.primaer { background: #fff; color: var(--blau); white-space: nowrap; }
+.kopf .knopf.primaer { background: #fff; color: var(--kopf-knopf-text); white-space: nowrap; }
 
 .art-wahl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .5rem; padding: 1rem 1rem 0; }
-.art-wahl button { font: inherit; text-align: left; display: grid; gap: .15rem; padding: .55rem .7rem; border: 1px solid var(--linie); border-radius: var(--radius); background: #fff; cursor: pointer; color: var(--text); }
+.art-wahl button { font: inherit; text-align: left; display: grid; gap: .15rem; padding: .55rem .7rem; border: 1px solid var(--linie); border-radius: var(--radius); background: var(--karte); cursor: pointer; color: var(--text); }
 .art-wahl button strong { font: 700 .92rem 'Roboto Slab', serif; }
 .art-wahl button small { color: var(--grau); font-size: .72rem; line-height: 1.25; }
-.art-wahl button:hover { border-color: var(--blau); }
-.art-wahl button.aktiv { border-color: var(--blau); background: #eef2ff; box-shadow: inset 0 -3px 0 var(--blau); }
+.art-wahl button:hover { border-color: var(--link); }
+.art-wahl button.aktiv { border-color: var(--link); background: var(--akzent-flaeche); box-shadow: inset 0 -3px 0 var(--link); }
 
 .raster { flex: 1; display: grid; grid-template-columns: minmax(320px, 420px) minmax(0, 1fr); gap: 1rem; padding: 1rem; align-items: start; }
 .eingabe, .ausgabe { display: grid; gap: 1rem; min-width: 0; }
@@ -52,8 +117,8 @@ h4 { font-size: .85rem; margin: .9rem 0 .4rem; }
 .feld small { font-size: .7rem; line-height: 1.3; }
 .feld-check { grid-column: 1 / -1; }
 .feld-check span { font-weight: 600; display: flex; gap: .4rem; align-items: center; }
-.feld input, .feld select { font: inherit; font-size: .95rem; color: var(--text); padding: .4rem .5rem; border: 1px solid var(--linie); border-radius: 6px; width: 100%; background: #fff; }
-.feld input:focus, .feld select:focus { outline: 2px solid var(--blau); outline-offset: -1px; }
+.feld input, .feld select { font: inherit; font-size: .95rem; color: var(--text); padding: .4rem .5rem; border: 1px solid var(--linie); border-radius: 6px; width: 100%; background: var(--eingabe); }
+.feld input:focus, .feld select:focus { outline: 2px solid var(--link); outline-offset: -1px; }
 .karte > .feld { font-size: .8rem; }
 .hinweis { font-size: .78rem; color: var(--grau); margin: 0 0 .6rem; line-height: 1.4; }
 
@@ -64,11 +129,12 @@ h4 { font-size: .85rem; margin: .9rem 0 .4rem; }
 .status.nok { background: var(--rot); }
 .meldungen { border-radius: var(--radius); padding: .6rem .9rem; display: grid; gap: .4rem; font-size: .86rem; line-height: 1.4; }
 .meldungen p { margin: 0; }
-.meldungen.fehler { background: #fee2e2; color: #7f1d1d; border: 1px solid #fca5a5; }
-.meldungen.warnung { background: #fef3c7; color: #78350f; border: 1px solid #fcd34d; }
+.meldungen.fehler { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-text); }
+.meldungen.warnung { background: var(--gelb-bg); color: var(--gelb-text); border: 1px solid var(--gelb-text); }
 
 .kennwerte { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: 0; font-size: .88rem; }
 .kennwerte dt { color: var(--grau); }
+.skizze svg text { paint-order: stroke; }
 .kennwerte dd { margin: 0; font-weight: 600; }
 
 .skizze { margin: 0; }
@@ -83,9 +149,9 @@ h4 { font-size: .85rem; margin: .9rem 0 .4rem; }
 .tab .r { text-align: right; white-space: nowrap; }
 .tab .summe td { font-weight: 700; border-top: 2px solid var(--text); }
 .tab small { display: block; color: var(--grau); font-size: .7rem; margin-top: .1rem; }
-.nachweise tr.zu-hoch td { background: #fee2e2; }
+.nachweise tr.zu-hoch td { background: var(--warn-bg); }
 .eta-zelle { white-space: nowrap; min-width: 9rem; }
-.eta { display: inline-block; width: 5rem; height: .55rem; background: #e5e7eb; border-radius: 99px; overflow: hidden; vertical-align: middle; margin-right: .35rem; }
+.eta { display: inline-block; width: 5rem; height: .55rem; background: var(--neutral-bg); border-radius: 99px; overflow: hidden; vertical-align: middle; margin-right: .35rem; }
 .eta span { display: block; height: 100%; }
 .eta.gruen span { background: var(--gruen); }
 .eta.gelb span { background: #f59e0b; }
@@ -101,26 +167,57 @@ details[open].karte summary::before { content: '▾ '; }
 .fuss a { color: inherit; }
 .textseite { width: 100%; max-width: 46rem; margin: 1.5rem auto; padding: 0 1rem; flex: 1; display: grid; gap: 1rem; align-content: start; }
 .textseite .karte { line-height: 1.6; }
-.textseite a { color: var(--blau); }
+.textseite h2 { margin: 0 0 .5rem; }
+
+/* Anleitung */
+.anleitung { display: grid; gap: 1rem; }
+.anleitung .karte { margin: 0; scroll-margin-top: 4.5rem; }
+.anleitung h3 { font-size: .95rem; margin: 1rem 0 .3rem; }
+.anleitung ul, .anleitung ol { padding-left: 1.3rem; margin: .4rem 0; }
+.anleitung li { margin: .2rem 0; }
+.anleitung p { margin: .4rem 0; }
+.anleitung .inhalt { columns: 2 16rem; }
+.vergleich { width: 100%; border-collapse: collapse; font-size: .88rem; margin: .5rem 0; }
+.vergleich th, .vergleich td { border: 1px solid var(--linie); padding: .35rem .5rem; text-align: left; vertical-align: top; }
+.vergleich th { background: var(--flaeche); }
+.thema-symbol { display: inline-flex; vertical-align: -.15em; }
+.thema-symbol svg { width: 1.05em; height: 1.05em; }
+.nur-schmal { display: none; }
+.textseite a { color: var(--link); }
 
 @media (max-width: 1100px) {
+  .kopf-hinweis { display: none; }
+  .kopf h1 { margin-right: auto; }
   .art-wahl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .raster { grid-template-columns: 1fr; }
+}
+@media (max-width: 900px) {
+  .nur-breit { display: none; }
+  .nur-schmal { display: inline; }
+  .knopf-start { padding: .4rem .55rem; }
+  .kopf { gap: .5rem; }
 }
 @media (max-width: 640px) {
   .art-wahl { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: .6rem .6rem 0; }
   .art-wahl button small { display: none; }
   .raster { padding: .6rem; }
   .felder { grid-template-columns: 1fr; }
-  .kopf-hinweis, .nur-breit { display: none; }
   .kopf { gap: .5rem; }
   .kopf h1 { margin-right: auto; font-size: 1rem; }
+  .kopf .knopf.primaer { margin-left: auto; padding: .4rem .6rem; }
   .kennwerte { grid-template-columns: 1fr; gap: 0 1rem; }
   .kennwerte dd { margin-bottom: .35rem; }
 }
 
+@media (max-width: 460px) {
+  .kopf h1 { display: none; }
+}
+
 @media print {
   @page { size: A4; margin: 12mm; }
+  :root { --text: #111827 !important; --grau: #4b5563 !important; --linie: #bbb !important; --karte: #fff !important; --flaeche: #fff !important; --neutral-bg: #e5e7eb !important; --link: #003399 !important; color-scheme: light !important; }
+  .meldungen { color: #000 !important; background: none !important; border: 1px solid #000 !important; }
+  .anleitung-druck .kopf, .anleitung-druck .fuss { display: none; }
   body { background: #fff; display: block; }
   .kopf, .art-wahl, .eingabe, .fuss, .knopf { display: none !important; }
   .raster { display: block; padding: 0; }

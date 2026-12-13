@@ -1,4 +1,5 @@
 import './style.css';
+import './thema';
 import { ARTEN, FORMULARE, standardwerte, type ArtId, type Feld, type Wert } from './formular';
 import { rechne } from './rechnen';
 import { ausnutzung, gesamtOk, zahl, type Ergebnis, type Nachweis, type Position } from './bemessung/typen';

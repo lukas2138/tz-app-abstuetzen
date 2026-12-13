@@ -11,6 +11,7 @@ export default defineConfig({
       input: {
         app: resolve(import.meta.dirname, 'index.html'),
         impressum: resolve(import.meta.dirname, 'impressum.html'),
+        anleitung: resolve(import.meta.dirname, 'anleitung.html'),
       },
     },
   },

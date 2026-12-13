@@ -4,6 +4,8 @@ Web-App zur Berechnung von Abstützungen bei Gebäudeschäden – mit Lastermitt
 
 **Live:** https://lukas2138.github.io/tz-app-abstuetzen/
 
+Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“** (auf dem Handy „?“) (`anleitung.html`). Im Kopf: **„← Alle Apps“** zur Startseite der TZ-Apps und **„Darstellung“** (Automatisch → Hell → Dunkel).
+
 ## Abstützarten
 
 | Art | Inhalt |
@@ -36,6 +38,8 @@ npm ci
 npm run dev     # Entwicklungsserver
 npm run build   # Typprüfung + Tests + Build nach dist/
 ```
+
+Regeln für Änderungen (u. a. Anleitung immer mitpflegen): `CLAUDE.md`.
 
 Veröffentlichung über GitHub Actions (`.github/workflows/pages.yml`) bei jedem Push auf `main`.
 

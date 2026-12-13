@@ -1,7 +1,7 @@
 // Offline-Fähigkeit: Startseite vorab, alles Weitere beim ersten Abruf zwischenspeichern
 // und im Hintergrund aktualisieren.
-const CACHE = 'tz-abstuetzen-v1';
-const VORAB = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon.svg'];
+const CACHE = 'tz-abstuetzen-v2';
+const VORAB = ['./', 'index.html', 'anleitung.html', 'manifest.webmanifest', 'icons/icon.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(VORAB)).then(() => self.skipWaiting()));
