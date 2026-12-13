@@ -1,0 +1,42 @@
+# TZ-App Abstützungen
+
+Web-App zur Berechnung von Abstützungen bei Gebäudeschäden – mit Lastermittlung, Nachweisen, maßstäblicher Montageskizze, Zuschnittmaßen und -winkeln, Bohrplan, Materialliste und Montageablauf. Läuft im Browser (auch offline als PWA), Eingaben bleiben lokal auf dem Gerät.
+
+**Live:** https://lukas2138.github.io/tz-app-abstuetzen/
+
+## Abstützarten
+
+| Art | Inhalt |
+|---|---|
+| Decke lotrecht | Holzstützen/Schwelljoch, Schalungsstützen (EN 1065), EGS-Stütztürme |
+| Kreuzholzstapel | Cribbing 2×2 … 10×10, Schlankheit, solid plate |
+| Wand – Strebstütze | Strebstützbock 1- bis 3-fach, Klauenschnitt, Knaggen, Zangen, Verbolzung |
+| Spreize / Sprengwerk | waagerechte Abstützung zwischen zwei Wänden |
+| Schräge Decke | lotrechte und Rechtwinkelmethode |
+
+## Rechengrundlagen
+
+Jede Abstützung wird **doppelt** nachgewiesen; maßgebend ist der ungünstigere Wert:
+
+1. **EC5** (DIN EN 1995-1-1 mit NA): Bemessungslast 1,35 g + 1,5 q gegen k_mod·f_k/γ_M (γ_M = 1,3). Knicken nach 6.3.2, Querdruck nach 6.1.5 (k_c,90 = 1,0), Druck schräg zur Faser Gl. 6.16, Biegung/Schub, Bolzen nach Johansen (Gl. 8.6/8.10) mit n_ef (Gl. 8.34). Kennwerte DIN EN 338:2016 / EN 14080.
+2. **Praxishandbuch** (F. Blockhaus, *Praxishandbuch Abstütztechnik*): Gebrauchslast g + q gegen die zulässigen Tabellenwerte (Stützen, Kreuzholzstapel, Doppelschwelljoch, Sprengwerk, Strebstützbock-Abstände, Zangenabstand); NKL 3 → Tabellenwerte × 2/3. Zwischen Tabellenhöhen wird nicht interpoliert, sondern die nächstgrößere Höhe verwendet.
+
+Lasten: Wichten nach Handbuch (Beton/Mauerwerk 25 kN/m³), Schutt 18,9 kN/m³ (FEMA SOG), Nutzlasten DIN EN 1991-1-1/NA bzw. FEMA (Rettungskräfte 0,72 kN/m²), Wind DIN EN 1991-1-4/NA Tab. NA.B.3 (Binnenland), c_p,net 1,6 (Gebäudewand: Bereich A c_pe,1 −1,4 + c_pi +0,2) bzw. 3,4 (freistehende Wand). Wandabstützung: starre Wand, Drehung um den Fußpunkt, Mindesthorizontallast 2 % (10 % bei Nachbeben, FEMA).
+
+Die Tests (`npm test`) prüfen u. a. Handrechnungen, die Kraftzerlegung nach Handbuch S. 84 und gleichen die EC5-Knickformel gegen die gesamte Stützentabelle des Handbuchs ab.
+
+## Grenzen
+
+Hilfsmittel für die Einsatzplanung – ersetzt nicht Baufachberater oder Statiker. Nicht erfasst: Tragfähigkeit der geschädigten Bauteile selbst, Verankerung im Mauerwerk/Beton (nur Holzseite der Bolzen nachgewiesen), Bodenkennwerte (Eingabe), Küsten-/Höhenlagen beim Wind, Gebäude > 25 m.
+
+## Entwicklung
+
+```bash
+npm ci
+npm run dev     # Entwicklungsserver
+npm run build   # Typprüfung + Tests + Build nach dist/
+```
+
+Veröffentlichung über GitHub Actions (`.github/workflows/pages.yml`) bei jedem Push auf `main`.
+
+Kontakt: webmaster@tz-lehrte.de

@@ -1,0 +1,193 @@
+import { describe, expect, it } from 'vitest';
+import { bolzenHolzStarr, druckstab, fcAlphaD, knick, rechteck, rund } from '../src/bemessung/ec5';
+import { QUADRAT, RUND, HOEHEN_M, zulStuetze } from '../src/bemessung/handbuch';
+import { deckenlast, qp, wandlast } from '../src/bemessung/lasten';
+import { HOELZER, kmod } from '../src/bemessung/material';
+import { berechneKreuzstapel } from '../src/bemessung/kreuzstapel';
+import { berechneStrebe, type StrebeEingabe } from '../src/bemessung/strebe';
+import { berechneLotrecht } from '../src/bemessung/lotrecht';
+import { berechneSpreize } from '../src/bemessung/spreize';
+import { berechneSchraeg } from '../src/bemessung/schraeg';
+
+const C24 = HOELZER.C24;
+
+describe('EC5-Grundlagen', () => {
+  it('kmod-Tabelle', () => {
+    expect(kmod(2, 'mittel')).toBe(0.8);
+    expect(kmod(3, 'kurz')).toBe(0.7);
+    expect(kmod(1, 'staendig')).toBe(0.6);
+  });
+
+  it('Knickbeiwert 10/10, 2,0 m (Handrechnung λ = 69,3; λrel = 1,175; kc = 0,562)', () => {
+    const k = knick(C24, 2000, 100 / Math.sqrt(12));
+    expect(k.lambda).toBeCloseTo(69.28, 1);
+    expect(k.lambdaRel).toBeCloseTo(1.175, 2);
+    expect(k.kc).toBeCloseTo(0.562, 2);
+    const d = druckstab(C24, rechteck(100, 100), 2000, 2000, 0.8);
+    expect(d.Rd / 1000).toBeCloseTo(72.6, 0);
+  });
+
+  it('gedrungener Stab: kc = 1', () => {
+    expect(knick(C24, 200, 100 / Math.sqrt(12)).kc).toBe(1);
+  });
+
+  it('Druck schräg zur Faser: 0° = fc,0,d, 90° = fc,90,d', () => {
+    expect(fcAlphaD(C24, 0, 0.8)).toBeCloseTo((0.8 * 21) / 1.3, 6);
+    expect(fcAlphaD(C24, 90, 0.8)).toBeCloseTo((0.8 * 2.5) / 1.3, 6);
+  });
+
+  it('Bolzen M20 in C24, t = 200 mm, Holz–starr: R_k ≈ 26,5 kN (Gl. 8.10 e maßgebend)', () => {
+    const r = bolzenHolzStarr(C24, 200, 20, 0, 0.8);
+    expect(r.Rk / 1000).toBeCloseTo(26.5, 0);
+  });
+
+  /**
+   * Plausibilität: Die Handbuchwerte (zulässige Last, DIN 1052 alt) und die EC5-Werte
+   * (Bemessungswiderstand) müssen bei einem mittleren Teilsicherheitsbeiwert von ca. 1,4
+   * in der gleichen Größenordnung liegen. Prüft die Knickformel über den ganzen Tabellenbereich.
+   * Ergebnis der Auswertung: EC5 R_d/1,4 liegt bei 0,985 … 1,32 × Handbuchwert, d. h. das Handbuch
+   * ist bei gedrungenen Stützen strenger – die App verwendet deshalb immer BEIDE Nachweise.
+   */
+  it('Handbuchtabelle quadratische Stützen ≈ EC5 R_d / 1,4 (0,95 … 1,35)', () => {
+    for (const [kante, reihe] of Object.entries(QUADRAT)) {
+      reihe.forEach((zul, i) => {
+        if (zul === null) return;
+        const h = HOEHEN_M[i]! * 1000;
+        const rd = druckstab(C24, rechteck(Number(kante) * 10, Number(kante) * 10), h, h, 0.8).Rd / 1000;
+        const v = rd / 1.4 / zul;
+        expect(v, `${kante} cm, ${h} mm`).toBeGreaterThan(0.95);
+        expect(v, `${kante} cm, ${h} mm`).toBeLessThan(1.35);
+      });
+    }
+  });
+
+  it('Handbuchtabelle Rundholz ≈ EC5 R_d / 1,4 (0,95 … 1,35)', () => {
+    for (const [dm, reihe] of Object.entries(RUND)) {
+      reihe.forEach((zul, i) => {
+        if (zul === null) return;
+        const h = HOEHEN_M[i]! * 1000;
+        const rd = druckstab(C24, rund(Number(dm) * 10), h, h, 0.8).Rd / 1000;
+        const v = rd / 1.4 / zul;
+        expect(v, `Ø ${dm} cm, ${h} mm`).toBeGreaterThan(0.95);
+        expect(v, `Ø ${dm} cm, ${h} mm`).toBeLessThan(1.35);
+      });
+    }
+  });
+
+  it('Handbuch-Nachschlagen rundet auf die nächstgrößere Höhe', () => {
+    expect(zulStuetze('rechteck', 14, 14, 2.6)).toBe(84.2);
+    expect(zulStuetze('rechteck', 14, 14, 3.0)).toBe(84.2);
+    expect(zulStuetze('rechteck', 10, 10, 5.0)).toBeNull();
+    expect(zulStuetze('rechteck', 14, 16, 2.0)).toBe(112);
+  });
+});
+
+describe('Lasten', () => {
+  it('Stahlbetondecke 20 cm + Estrich 5 cm, Nutzlast A2', () => {
+    const l = deckenlast({ schichten: [{ name: 'StB', dickeCm: 20, wichte: 25 }, { name: 'Estrich', dickeCm: 5, wichte: 25 }], anzahlDecken: 1, schuttHoeheCm: 0, schuttWichte: 18.9, nutzlast: 'a2', zusatzG: 0 });
+    expect(l.gk).toBeCloseTo(6.25, 6);
+    expect(l.qk).toBe(1.5);
+    expect(l.ed).toBeCloseTo(1.35 * 6.25 + 1.5 * 1.5, 6);
+  });
+
+  it('Windstaudruck NA.B.3 Binnenland', () => {
+    expect(qp(1, 8)).toBe(0.5);
+    expect(qp(2, 12)).toBe(0.8);
+    expect(qp(4, 25)).toBe(1.3);
+    expect(qp(2, 26)).toBeNull();
+  });
+
+  it('Wandlast: 10 m × 0,365 m × 25 kN/m³; 10 cm Schiefstellung', () => {
+    const w = wandlast({ hoehe: 10000, dicke: 365, wichte: 25, auslenkung: 100, mindestProzent: 2, windzone: 2, gebaeudehoeheM: 10, cp: 'gebaeude' });
+    expect(w.gewicht).toBeCloseTo(91.25, 6);
+    expect(w.mSchief).toBeCloseTo(91.25 * 0.05, 6);
+    expect(w.hMin).toBeCloseTo(1.825, 6);
+    expect(w.w).toBeCloseTo(0.65 * 1.6, 6);
+  });
+});
+
+describe('Kreuzholzstapel', () => {
+  it('Handbuchwert 2×2 aus 10/10 = 80 kN, 5×5 aus 20/20 = 2000 kN', () => {
+    const r = berechneKreuzstapel({ gk: 40, qk: 0, holz: 'C24', nkl: 2, kled: 'mittel', b: 100, h: 100, holzLaenge: 1200, hoehe: 1000, untergrund: 'beton', bodenSigmaRd: 150, nFest: 2 });
+    const hb = r.nachweise.find((n) => n.art === 'HB')!;
+    expect(hb.rd / 1000).toBeCloseTo(80, 6);
+    const r2 = berechneKreuzstapel({ gk: 100, qk: 0, holz: 'C24', nkl: 2, kled: 'mittel', b: 200, h: 200, holzLaenge: 2000, hoehe: 1000, untergrund: 'beton', bodenSigmaRd: 150, nFest: 5 });
+    expect(r2.nachweise.find((n) => n.art === 'HB')!.rd / 1000).toBeCloseTo(2000, 6);
+  });
+
+  it('automatische Wahl: 300 kN auf 12/12 → mind. EC5 und Handbuch erfüllt', () => {
+    const r = berechneKreuzstapel({ gk: 200, qk: 0, holz: 'C24', nkl: 2, kled: 'mittel', b: 120, h: 120, holzLaenge: 1500, hoehe: 1200, untergrund: 'beton', bodenSigmaRd: 150, nFest: 0 });
+    for (const n of r.nachweise) expect(n.ed, n.titel).toBeLessThanOrEqual(n.rd);
+  });
+});
+
+const strebeBasis: StrebeEingabe = {
+  wand: { hoehe: 6000, dicke: 365, wichte: 25, auslenkung: 50, mindestProzent: 2, windzone: 2, gebaeudehoeheM: 9, cp: 'gebaeude' },
+  breite: 4000,
+  anschluss: [5000],
+  winkel: 60,
+  holz: 'C24', nkl: 2, kled: 'mittel',
+  strebe: { b: 200, h: 240 },
+  streich: { b: 240, t: 200 },
+  treib: { b: 240, h: 200 },
+  bolzenD: 20,
+  bodenSigmaRd: 150,
+  bockAbstandMax: 0,
+};
+
+describe('Strebstütze', () => {
+  it('Kraftzerlegung 60° nach Handbuch S. 84: N = 2·H, V = 0,87·N', () => {
+    const r = berechneStrebe(strebeBasis);
+    const k = r.kennwerte.find((x) => x.name.startsWith('Strebe 1: H_d'))!.wert;
+    const [h, n, v] = k.split(' / ').map((s) => Number(s.replace(' kN', '').replace(',', '.')));
+    expect(n! / h!).toBeCloseTo(2, 1);
+    expect(v! / n!).toBeCloseTo(0.866, 1);
+  });
+
+  it('Geometrie: Achslänge = (h − Treibladenhöhe)/sin α', () => {
+    const r = berechneStrebe(strebeBasis);
+    const s1 = r.material.find((p) => p.pos === 'S1')!;
+    expect(s1.laenge).toBe(Math.ceil((5000 - 200) / Math.sin(Math.PI / 3)));
+  });
+
+  it('Momentengleichgewicht: Σ H_i·h_i = Kippmoment (3 Streben)', () => {
+    const e = { ...strebeBasis, anschluss: [2500, 5000, 5800] };
+    const r = berechneStrebe(e);
+    expect(r.material.filter((p) => /^S\d$/.test(p.pos))).toHaveLength(3);
+    for (const n of r.nachweise.filter((x) => x.art === 'EC5')) expect(n.ed, n.titel).toBeLessThanOrEqual(n.rd * 1.0000001);
+  });
+
+  it('Bockabstand ≤ Handbuchtabelle 1,0 m bei 1-fachem Bock', () => {
+    const r = berechneStrebe(strebeBasis);
+    const g = r.nachweise.find((n) => n.titel.startsWith('Bockabstand'))!;
+    expect(g.ed).toBeLessThanOrEqual(1000);
+  });
+});
+
+describe('Lotrechte Abstützung', () => {
+  const last = deckenlast({ schichten: [{ name: 'StB', dickeCm: 20, wichte: 25 }], anzahlDecken: 1, schuttHoeheCm: 30, schuttWichte: 18.9, nutzlast: 'rettung', zusatzG: 0 });
+  it('Schwelljoch: alle Nachweise erfüllt, Stempellänge korrekt', () => {
+    const r = berechneLotrecht({ system: 'holz', lichteHoehe: 2600, laenge: 4000, breite: 3000, jochabstand: 1000, last, holz: 'C24', nkl: 2, kled: 'mittel', stempel: rechteck(140, 140), unterzug: { b: 140, h: 160 }, schwelle: { b: 160, h: 140 }, keilmass: 20, untergrund: 'beton', bodenSigmaRd: 150, nachbeben: false, schalungZul: 20 });
+    for (const n of r.nachweise) expect(n.ed, n.titel).toBeLessThanOrEqual(n.rd);
+    expect(r.material.find((p) => p.pos === 'S')!.laenge).toBe(2600 - 160 - 140 - 20);
+  });
+  it('Schalungsstützen: Gebrauchslast je Stütze ≤ 20 kN', () => {
+    const r = berechneLotrecht({ system: 'schalung', lichteHoehe: 2600, laenge: 4000, breite: 2000, jochabstand: 1000, last, holz: 'C24', nkl: 2, kled: 'mittel', stempel: rechteck(120, 120), unterzug: { b: 100, h: 120 }, schwelle: { b: 120, h: 100 }, keilmass: 0, untergrund: 'beton', bodenSigmaRd: 150, nachbeben: true, schalungZul: 20 });
+    const hb = r.nachweise.find((n) => n.art === 'HB')!;
+    expect(hb.ed).toBeLessThanOrEqual(20000);
+  });
+});
+
+describe('Spreize / Sprengwerk und schräge Decke liefern nachweisbare Ergebnisse', () => {
+  it('Sprengwerk 6 m', () => {
+    const r = berechneSpreize({ wand: { hoehe: 9000, dicke: 365, wichte: 25, auslenkung: 30, mindestProzent: 2, windzone: 2, gebaeudehoeheM: 9, cp: 'freistehend' }, abstand: 6000, breite: 6000, hoehe: 5000, bauform: 'sprengwerk', versatz: 1000, winkel: 40, achsabstand: 2000, holz: 'C24', nkl: 2, kled: 'mittel', spreiz: { b: 200, h: 200 }, strebe: { b: 120, h: 120 }, streich: { b: 240, t: 80 }, bolzenD: 20, verschwertet: true });
+    expect(r.nachweise.length).toBeGreaterThan(4);
+    expect(r.zeichnungen[0]!.svg.startsWith('<svg')).toBe(true);
+  });
+  it('Schräge Decke lotrecht: Stempel werden zur höheren Seite länger', () => {
+    const last = deckenlast({ schichten: [{ name: 'StB', dickeCm: 18, wichte: 25 }], anzahlDecken: 1, schuttHoeheCm: 0, schuttWichte: 18.9, nutzlast: 'rettung', zusatzG: 0 });
+    const r = berechneSchraeg({ methode: 'lotrecht', neigung: 20, hoeheUnten: 800, laenge: 3000, breite: 2000, reihenabstand: 1000, last, holz: 'C24', nkl: 2, kled: 'mittel', stempel: { b: 160, h: 160 }, streich: { b: 160, h: 200 }, schwelle: { b: 240, h: 100 }, keilmass: 20, bolzenD: 20, nachbeben: false });
+    const s = r.material.filter((p) => /^S\d+$/.test(p.pos)).map((p) => p.laenge);
+    for (let i = 1; i < s.length; i++) expect(s[i]!).toBeGreaterThan(s[i - 1]!);
+  });
+});

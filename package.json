@@ -1,0 +1,20 @@
+{
+  "name": "tz-app-abstuetzen",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Abstützungen bei Gebäudeschäden berechnen – Lasten, Nachweise (EC5 + Praxishandbuch), Montageplan und Materialliste. Daten bleiben lokal im Browser.",
+  "scripts": {
+    "dev": "vite",
+    "test": "vitest run",
+    "build": "tsc --noEmit && vitest run && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

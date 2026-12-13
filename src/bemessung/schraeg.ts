@@ -1,0 +1,190 @@
+// Abstützung schräger Decken/Rutschflächen – Praxishandbuch S. 57–60 (nach FEMA).
+import { biegungSchub, bolzenAbstaende, bolzenHolzHolz, bolzenHolzStarr, druckQuer, druckstab, nef, qsText, rechteck } from './ec5';
+import type { Flaechenlast } from './lasten';
+import { HOELZER, kmod as kmodF, type HolzId, type Kled, type Nkl } from './material';
+import { cm, grad, kN, m, RAD, zahl, type Bohrung, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
+import { FARBE, Skizze } from './zeichnung';
+
+export interface SchraegEingabe {
+  methode: 'lotrecht' | 'rechtwinklig';
+  /** Neigung der Platte zur Waagerechten in Grad */
+  neigung: number;
+  /** Höhe Unterkante Platte über Boden am unteren Ende des Abstützbereichs, mm */
+  hoeheUnten: number;
+  /** Länge des Abstützbereichs entlang der Platte (Falllinie), mm */
+  laenge: number;
+  /** Breite quer zur Falllinie, mm */
+  breite: number;
+  /** Abstand der Stützreihen (Streichbalken) quer zur Falllinie, mm */
+  reihenabstand: number;
+  /** Last je m² PLATTENFLÄCHE */
+  last: Flaechenlast;
+  holz: HolzId;
+  nkl: Nkl;
+  kled: Kled;
+  /** Stempel: b = Maß in der Falllinie, h = quer dazu */
+  stempel: { b: number; h: number };
+  streich: { b: number; h: number };
+  schwelle: { b: number; h: number };
+  keilmass: number;
+  bolzenD: number;
+  nachbeben: boolean;
+}
+
+export function berechneSchraeg(e: SchraegEingabe): Ergebnis {
+  const holz = HOELZER[e.holz];
+  const km = kmodF(e.nkl, e.kled);
+  const hinweise: Hinweis[] = [];
+  const be = e.neigung * RAD;
+  const sinB = Math.sin(be);
+  const cosB = Math.cos(be);
+  const lot = e.methode === 'lotrecht';
+  if (e.neigung <= 0 || e.neigung >= 60) hinweise.push({ stufe: 'fehler', text: 'Neigung außerhalb 0°–60° – Abstützung nur nach Fachplanung.' });
+  const qsSt = rechteck(e.stempel.b, e.stempel.h);
+  const qsSB = rechteck(e.streich.b, e.streich.h);
+  const nR = Math.max(1, Math.ceil(e.breite / e.reihenabstand));
+  const eR = e.breite / nR;
+  const lineD = e.last.ed * (eR / 1000); // N/mm entlang der Platte
+  const d = e.bolzenD;
+  const ab = bolzenAbstaende(d);
+
+  // Geometrie einer Stütze bei Plattenkoordinate s (entlang der Platte ab unterem Ende)
+  const stuetze = (s: number): { x: number; yKopf: number; L: number; xFuss: number } => {
+    const xS = s * cosB;
+    const yS = e.hoeheUnten + s * sinB; // UK Platte
+    if (lot) {
+      // lotrechte Stütze unter geneigtem Streichbalken (lotrechte Dicke h/cosβ), auf Schwelle + Keil
+      const yKopf = yS - e.streich.h / cosB;
+      const L = yKopf - e.schwelle.h - e.keilmass;
+      return { x: xS, yKopf, L, xFuss: xS };
+    }
+    // rechtwinklig: Achse senkrecht zur Platte, Fuß auf Treiblade (Oberkante = Schwellenhöhe)
+    const px = xS + e.streich.h * sinB;
+    const py = yS - e.streich.h * cosB;
+    const L = (py - e.schwelle.h) / cosB;
+    return { x: px, yKopf: py, L, xFuss: px + L * sinB };
+  };
+
+  const pruefe = (n: number): { a: number; nw: Nachweis[]; Nd: number; nKn: number } => {
+    const a = n > 1 ? (e.laenge - e.stempel.b) / (n - 1) : e.laenge;
+    const fR = n <= 2 ? 0.5 : 1.25;
+    const Rlast = fR * lineD * a + (n <= 2 ? lineD * e.stempel.b / 2 : 0); // Plattenlast je Stütze (Bemessung)
+    const Nd = lot ? Rlast : Rlast * cosB;
+    const Lmax = Math.max(stuetze(e.stempel.b / 2).L, stuetze(e.laenge - e.stempel.b / 2).L);
+    const nw: Nachweis[] = [];
+    const st = druckstab(holz, qsSt, Lmax, Lmax, km);
+    nw.push({ titel: `Stempel ${qsText(qsSt)} – Knicken (längster ${m(Lmax)})`, ed: Nd, rd: st.Rd, einheit: 'N', art: 'EC5', quelle: 'DIN EN 1995-1-1, 6.3.2', detail: `kc = ${zahl(st.kc, 3)}` });
+    // Streichbalken quer zur Achse belastet
+    const qn = lineD * cosB;
+    const bs = biegungSchub(holz, qsSB, 0.125 * qn * a * a, 0.625 * qn * a, km);
+    nw.push({ titel: `Streichbalken ${qsText(qsSB)} – Biegung`, ed: bs.sigmaM, rd: bs.fmd, einheit: 'N/mm²', art: 'EC5', quelle: 'DIN EN 1995-1-1, 6.1.6', detail: `Stützenabstand entlang der Platte ${m(a)}` });
+    nw.push({ titel: 'Streichbalken – Schub', ed: bs.tau, rd: bs.fvd, einheit: 'N/mm²', art: 'EC5', quelle: 'DIN EN 1995-1-1, 6.1.7' });
+    const qd = druckQuer(holz, Math.min(e.streich.b, e.stempel.h), lot ? e.stempel.b / cosB : e.stempel.b, 0, 1000, km);
+    nw.push({ titel: 'Streichbalken – Querdruck über Stempel', ed: Rlast * cosB, rd: qd.Rd, einheit: 'N', art: 'EC5', quelle: 'DIN EN 1995-1-1, 6.1.5' });
+    const qs = druckQuer(holz, Math.min(e.schwelle.b, e.stempel.h), lot ? e.stempel.b : e.stempel.b / cosB, 0, 1000, km);
+    nw.push({ titel: `${lot ? 'Schwelle' : 'Treiblade'} – Querdruck unter Stempel`, ed: lot ? Nd : Nd * cosB, rd: qs.Rd, einheit: 'N', art: 'EC5', quelle: 'DIN EN 1995-1-1, 6.1.5' });
+    // Knagge je Stempelkopf (lotrecht) bzw. Fußknagge (rechtwinklig)
+    const T = lot ? Rlast * sinB : Nd * sinB; // Kraft in Längsrichtung Streichbalken bzw. Treiblade
+    const rdB = bolzenHolzHolz(holz, Math.min(e.stempel.h, 8 * d), 0, lot ? e.streich.h : e.schwelle.h, 0, d, km).Rd;
+    let nKn = 2;
+    while (nKn < 10 && nef(nKn, ab.a1, d) * rdB < T) nKn++;
+    nw.push({ titel: `${lot ? 'Kopfknagge am Streichbalken' : 'Fußknagge auf der Treiblade'} – ${nKn} Bolzen M${d}`, ed: T, rd: nef(nKn, ab.a1, d) * rdB, einheit: 'N', art: 'EC5', quelle: 'DIN EN 1995-1-1, Gl. 8.6/8.34' });
+    return { a, nw, Nd, nKn };
+  };
+
+  let n = 2;
+  let r = pruefe(n);
+  while (n < 40 && r.nw.some((x) => x.ed > x.rd)) r = pruefe(++n);
+  const nachweise = r.nw;
+  if (nachweise.some((x) => x.ed > x.rd)) hinweise.push({ stufe: 'fehler', text: 'Nicht nachweisbar – größere Querschnitte oder engere Reihen wählen.' });
+
+  const Wd = e.last.ed * (e.laenge / 1000) * (eR / 1000) * 1000; // N je Reihe
+  const bohr: Bohrung[] = [];
+  let nPlatte = 0;
+  if (lot) {
+    const S = Wd * sinB;
+    const rdP = bolzenHolzStarr(holz, e.streich.h, d, 0, km).Rd;
+    nPlatte = 2;
+    while (nPlatte < 30 && nef(nPlatte, 7 * d, d) * rdP < S) nPlatte++;
+    nachweise.push({ titel: `Sicherungsbolzen Streichbalken–Platte: ${nPlatte} × M${d} je Reihe`, ed: S, rd: nef(nPlatte, 7 * d, d) * rdP, einheit: 'N', art: 'EC5', quelle: 'DIN EN 1995-1-1, Gl. 8.10 (Holzseite; Verankerung in der Platte gesondert)', detail: `Abtriebskraft W·sin β = ${kN(S)}` });
+    bohr.push({ bauteil: 'Streichbalken + Platte', lage: `gleichmäßig über die Länge, Abstand ≥ ${cm(7 * d)}, nicht über den Stempeln`, durchmesser: d + 1, tiefe: `Holz durchgehend ${cm(e.streich.h)}, in die Platte nach Verankerungssystem`, anzahl: nPlatte * nR, verbindungsmittel: `Stahlbolzen/Anker M${d} (Zulassung des Ankers beachten)` });
+    hinweise.push({ stufe: 'warnung', text: 'Lotrechte Methode: Platte ist nicht gegen Abrutschen gesichert. Die Abstützung muss die Platte so tragen, als gäbe es keinen weiteren Haltepunkt – Raumfachwerk bilden (Reihen verschwerten, Kreuzverband aus Brettern oder Windrispenband) und Platte mit Bolzen durch den Streichbalken sichern (Handbuch S. 57).' });
+  } else {
+    const Hfuss = r.Nd * sinB;
+    hinweise.push({ stufe: 'warnung', text: `Rechtwinkelmethode nur, wenn die Platte sicher nicht mehr rutschen kann (Widerlager am Fußpunkt oder Zwangslage). Abtriebskraft der Platte W·sin β = ${kN(Wd * sinB)} je Reihe muss vom vorhandenen Widerlager aufgenommen werden (Handbuch S. 57/58).` });
+    hinweise.push({ stufe: 'warnung', text: `Treiblade gegen Verschieben fixieren (Dübel, Erdnägel, Verstrebung zu Widerlagern): Horizontalkraft ${kN(Hfuss)} je Stempel (Bemessungswert).` });
+  }
+  hinweise.push({ stufe: 'info', text: `Aussteifung: Kreuzverband für mind. ${e.nachbeben ? 10 : 2} % der Vertikallast (FEMA) – ${kN(((e.nachbeben ? 10 : 2) / 100) * Wd)} je Reihe. Holzquerschnitte ab 15/15 cm empfohlen (Handbuch S. 59).` });
+
+  const posis: number[] = [];
+  for (let i = 0; i < n; i++) posis.push(e.stempel.b / 2 + i * r.a);
+  const st = posis.map((s) => stuetze(s));
+  const mat: Position[] = [];
+  const qs = (x: { b: number; h: number }): string => `${zahl(x.b / 10, 0)}/${zahl(x.h / 10, 0)} cm`;
+  st.forEach((p, i) => mat.push({ pos: `S${i + 1}`, bezeichnung: `Stempel ${i + 1} (Plattenmaß ${m(posis[i]!)} vom unteren Ende)`, querschnitt: qs(e.stempel), laenge: Math.round(p.L + (e.stempel.b / 2) * Math.tan(be)), anzahl: nR, bemerkung: lot ? `Kopf schräg ${grad(e.neigung)}` : `Fuß schräg ${grad(e.neigung)}` }));
+  mat.push({ pos: 'SB', bezeichnung: 'Streichbalken (an der Plattenunterseite)', querschnitt: qs(e.streich), laenge: Math.round(e.laenge), anzahl: nR });
+  const lSchw = lot ? Math.round(e.laenge * cosB + e.stempel.b) : Math.round(st[st.length - 1]!.xFuss - st[0]!.xFuss + e.stempel.b + 2 * 500);
+  mat.push({ pos: lot ? 'SW' : 'TL', bezeichnung: lot ? 'Schwelle' : 'Treiblade', querschnitt: qs(e.schwelle), laenge: lSchw, anzahl: nR });
+  mat.push({ pos: 'KN', bezeichnung: lot ? 'Kopfknagge am Streichbalken (talseitig je Stempel)' : 'Fußknagge auf Treiblade (je Stempel)', querschnitt: qs(e.stempel), laenge: Math.max(400, ab.a3t + (r.nKn - 1) * ab.a1 + ab.a4 + 20), anzahl: n * nR });
+  mat.push({ pos: 'B', bezeichnung: `Bolzen M${d} für Knaggen mit Scheiben`, querschnitt: `M${d}`, laenge: Math.ceil((e.stempel.h + (lot ? e.streich.h : e.schwelle.h) + 2 * 0.3 * d + 2 * 0.8 * d + 20) / 10) * 10, anzahl: r.nKn * n * nR });
+  if (lot) mat.push({ pos: 'SiB', bezeichnung: `Sicherungsbolzen/Anker M${d} Streichbalken–Platte`, querschnitt: `M${d}`, laenge: 0, anzahl: nPlatte * nR });
+  mat.push({ pos: 'Ke', bezeichnung: 'Keilpaare', querschnitt: '–', laenge: 0, anzahl: n * nR });
+  mat.push({ pos: 'KV', bezeichnung: 'Kreuzverband (Bretter/Bohlen oder Windrispenband)', querschnitt: '4,5/24 cm', laenge: 0, anzahl: 2 * Math.max(1, n - 1) * nR + 2 * (nR - 1) });
+
+  const zus = st.map((p, i) => lot
+    ? `Stempel ${i + 1}: Länge an der langen Kante ${m(p.L + (e.stempel.b / 2) * Math.tan(be), 3)}, Mittellinie ${m(p.L, 3)}; Fuß rechtwinklig, Kopf mit ${grad(e.neigung)} Gehrung (passend zur Neigung des Streichbalkens). Lage: ${m(p.x)} waagerecht vom unteren Plattenende.`
+    : `Stempel ${i + 1}: Mittellinie ${m(p.L, 3)}, lange Kante ${m(p.L + (e.stempel.b / 2) * Math.tan(be), 3)}; Kopf rechtwinklig (an den Streichbalken), Fuß mit ${grad(e.neigung)} Gehrung (waagerechte Auflage auf der Treiblade). Fußpunkt ${m(p.xFuss)} waagerecht vom unteren Plattenende.`);
+  zus.push(`Sägeeinstellung Gehrung ${grad(e.neigung)}; Winkel zwischen Schnittfläche und Kante ${grad(90 - e.neigung)}.`);
+
+  return {
+    titel: `Abstützung schräge Decke – ${lot ? 'lotrechte Methode' : 'Rechtwinkelmethode'}`,
+    kennwerte: [
+      { name: 'Reihen', wert: `${nR} im Abstand ${m(eR)}` },
+      { name: 'Stempel je Reihe', wert: `${n} (Abstand entlang der Platte ${m(r.a)})` },
+      { name: 'Stempelkraft N_d (max.)', wert: kN(r.Nd) },
+      { name: 'Neigung', wert: grad(e.neigung) },
+      { name: 'kmod / Holz', wert: `${zahl(km)} / ${holz.id}` },
+    ],
+    nachweise,
+    hinweise,
+    material: mat,
+    zuschnitt: zus,
+    bohrungen: [
+      ...bohr,
+      { bauteil: lot ? 'Kopfknagge + Streichbalken' : 'Fußknagge + Treiblade', lage: `je Knagge ${r.nKn} Bolzen in Achse, erster ${cm(ab.a3t)} vom belasteten Ende, Abstand ${cm(ab.a1)}`, durchmesser: d + 1, tiefe: 'durchgehend', anzahl: r.nKn * n * nR, verbindungsmittel: `Bolzen M${d}` },
+    ],
+    montage: lot
+      ? ['Schwellen großflächig auf tragfähigem Grund auslegen.', 'Streichbalken mit Knaggen vorbereiten, Stempel (Kopf mit Gehrung) zuschneiden.', 'Stempel aufstellen, Streichbalken auflegen, Stempel mit Keilpaaren am Fuß anspannen.', 'Sicherungsbolzen durch Streichbalken in die Platte setzen.', 'Kreuzverband zwischen Schwelle, Stempel und Streichbalken; Reihen untereinander verschwerten (Raumfachwerk).']
+      : ['Bei Erdreich schrägen Aushub (90° zum Stempel) mit kreuzweise geschichtetem Auflager, bei festem Boden Treiblade auslegen und fixieren.', 'Fußknaggen auf die Treiblade bolzen.', 'Stempel rechtwinklig zur Platte einstellen, Streichbalken anlegen und mit Keilpaaren am Fuß anspannen.', 'Kreuzverband anbringen, Reihen verschwerten.'],
+    zeichnungen: [{ titel: 'Schnitt in der Falllinie', svg: zeichne(e, st) }],
+  };
+}
+
+function zeichne(e: SchraegEingabe, st: { x: number; yKopf: number; L: number; xFuss: number }[]): string {
+  const s = new Skizze(1.1);
+  const be = e.neigung * RAD;
+  const c = Math.cos(be), si = Math.sin(be);
+  const L = e.laenge;
+  const x0 = -300 * c, y0 = e.hoeheUnten - 300 * si;
+  const x1 = (L + 300) * c, y1 = e.hoeheUnten + (L + 300) * si;
+  const xMax = Math.max(x1, ...st.map((p) => p.xFuss)) + 500;
+  s.boden(-500, xMax, 0);
+  // Platte
+  const pd = 200;
+  s.poly([[x0, y0], [x1, y1], [x1 - pd * si, y1 + pd * c], [x0 - pd * si, y0 + pd * c]], FARBE.wand, FARBE.wandRand);
+  // Streichbalken
+  const h = e.streich.h;
+  s.poly([[0, e.hoeheUnten], [L * c, e.hoeheUnten + L * si], [L * c + h * si, e.hoeheUnten + L * si - h * c], [h * si, e.hoeheUnten - h * c]], FARBE.holz2);
+  const lot = e.methode === 'lotrecht';
+  if (lot) s.rect(-200, 0, L * c + 400, e.schwelle.h, FARBE.holz2);
+  else s.rect(st[0]!.xFuss - 600, 0, st[st.length - 1]!.xFuss - st[0]!.xFuss + 1200, e.schwelle.h, FARBE.holz2);
+  for (const p of st) {
+    if (lot) s.balken(p.x, e.schwelle.h + e.keilmass, p.x, p.yKopf, e.stempel.b);
+    else s.balken(p.x, p.yKopf, p.xFuss, e.schwelle.h, e.stempel.b);
+  }
+  s.winkel(0, e.hoeheUnten, 900, 0, e.neigung, grad(e.neigung));
+  s.mass(-400, 0, -400, e.hoeheUnten, 0, '');
+  s.text(-500, e.hoeheUnten / 2, m(e.hoeheUnten), { anker: 'end', farbe: FARBE.mass, fett: true });
+  st.forEach((p, i) => s.text(lot ? p.x + 120 : (p.x + p.xFuss) / 2 + 150, lot ? (p.yKopf + e.schwelle.h) / 2 : (p.yKopf + e.schwelle.h) / 2, `${i + 1}: ${m(p.L, 2)}`, { anker: 'start', farbe: FARBE.mass, groesse: 0.85, drehung: lot ? 90 : 90 - e.neigung }));
+  return s.svg(0.06);
+}

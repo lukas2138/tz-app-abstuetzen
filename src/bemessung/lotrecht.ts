@@ -1,0 +1,345 @@
+// Lotrechte Abstützung von Decken: Holzstützen / Schwelljoch, Schalungsstützen (EN 1065), EGS-Stütztürme.
+import { biegungSchub, druckQuer, druckstab, qsText, rechteck, type Querschnitt } from './ec5';
+import { DOPPELSCHWELLJOCH, PRODUKT, zulStuetze } from './handbuch';
+import type { Flaechenlast } from './lasten';
+import { HOELZER, kmod as kmodF, type HolzId, type Kled, type Nkl } from './material';
+import { cm, kN, m, zahl, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
+import { FARBE, Skizze } from './zeichnung';
+
+export type LotrechtSystem = 'holz' | 'schalung' | 'egs';
+
+export interface LotrechtEingabe {
+  system: LotrechtSystem;
+  /** lichte Höhe: OK tragender Boden bis UK tragende Decke, mm */
+  lichteHoehe: number;
+  /** Länge des Abstützbereichs in Jochrichtung, mm */
+  laenge: number;
+  /** Breite des Abstützbereichs quer zu den Jochen, mm */
+  breite: number;
+  /** Abstand der Joche (= Einzugsbreite je Joch), mm */
+  jochabstand: number;
+  last: Flaechenlast;
+  holz: HolzId;
+  nkl: Nkl;
+  kled: Kled;
+  stempel: Querschnitt;
+  /** Unterzug hochkant: b = Breite, h = Höhe (mm) */
+  unterzug: { b: number; h: number };
+  /** Schwelle liegend: b = Breite (Auflage), h = Höhe (mm) */
+  schwelle: { b: number; h: number };
+  keilmass: number;
+  untergrund: 'beton' | 'boden';
+  /** Bemessungswert des Sohlwiderstands in kN/m² (nur Untergrund „boden“) */
+  bodenSigmaRd: number;
+  /** Nachbeben/Erschütterungen/Wiederholung des Schadensereignisses zu erwarten */
+  nachbeben: boolean;
+  /** zulässige Last je Schalungsstütze in kN (Herstellerangabe, Handbuch: 20 kN) */
+  schalungZul: number;
+}
+
+interface Feld {
+  n: number;
+  a: number;
+  NdStuetze: number;
+  NkStuetze: number;
+  nachweise: Nachweis[];
+}
+
+export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
+  if (e.system === 'egs') return berechneEgs(e);
+  const holz = HOELZER[e.holz];
+  const km = kmodF(e.nkl, e.kled);
+  const hinweise: Hinweis[] = [];
+  const nass = e.nkl === 3;
+  const istHolz = e.system === 'holz';
+
+  const stempelLaenge = e.lichteHoehe - e.unterzug.h - e.schwelle.h - (istHolz ? e.keilmass : 0);
+  if (stempelLaenge < 300) {
+    return fehlerErgebnis('Lotrechte Abstützung', 'Die lichte Höhe ist zu klein für Unterzug, Schwelle und Stütze.');
+  }
+  const bp = e.stempel.b; // Stützenmaß in Jochrichtung
+  const bq = e.stempel.art === 'rund' ? e.stempel.b : e.stempel.h; // quer dazu
+  // Streckenlast je Joch: kN/m² · m = kN/m = N/mm
+  const lineD = e.last.ed * (e.jochabstand / 1000); // N/mm
+  const lineK = e.last.ek * (e.jochabstand / 1000); // N/mm
+
+  const uz = rechteck(e.unterzug.b, e.unterzug.h);
+  const stab = istHolz ? druckstab(holz, e.stempel, stempelLaenge, stempelLaenge, km) : null;
+  let hbZul: number | null = null;
+  if (istHolz) {
+    const z = zulStuetze(e.stempel.art, Math.round(e.stempel.b / 10), Math.round(e.stempel.h / 10), stempelLaenge / 1000);
+    hbZul = z === null ? null : z * 1000 * (nass ? 2 / 3 : 1);
+  }
+
+  const pruefe = (n: number): Feld => {
+    const a = n > 1 ? (e.laenge - bp) / (n - 1) : e.laenge;
+    const fR = n <= 2 ? 0.5 : 1.25; // Auflagerbeiwert Durchlaufträger (2 Felder: 1,25)
+    const fM = 0.125;
+    const fV = n <= 2 ? 0.5 : 0.625;
+    const NdStuetze = fR * lineD * a + (n <= 2 ? lineD * bp / 2 : 0);
+    const NkStuetze = fR * lineK * a + (n <= 2 ? lineK * bp / 2 : 0);
+    const nw: Nachweis[] = [];
+    if (istHolz && stab) {
+      nw.push({
+        titel: `Stütze ${qsText(e.stempel)} – Knicken (l = ${m(stempelLaenge)})`, ed: NdStuetze, rd: stab.Rd, einheit: 'N', art: 'EC5',
+        quelle: 'DIN EN 1995-1-1, 6.3.2', detail: `λ = ${zahl(Math.max(stab.knickY.lambda, stab.knickZ.lambda), 0)}, kc = ${zahl(stab.kc, 3)}, fc,0,d = ${zahl(stab.fc0d)} N/mm²`,
+      });
+      if (hbZul !== null) {
+        nw.push({ titel: `Stütze ${qsText(e.stempel)} – Handbuchtabelle${nass ? ' (×2/3, feuchtes Holz)' : ''}`, ed: NkStuetze, rd: hbZul, einheit: 'N', art: 'HB', quelle: 'Praxishandbuch S. 120/121 (zul. Last bei nächstgrößerer Tabellenhöhe)' });
+      }
+    } else {
+      nw.push({ titel: 'Schalungsstütze – zulässige Last (Gebrauchslast)', ed: NkStuetze, rd: e.schalungZul * 1000, einheit: 'N', art: 'HB', quelle: 'EN 1065 / Praxishandbuch S. 83 bzw. Herstellerangabe' });
+    }
+    // Unterzug
+    const bs = biegungSchub(holz, uz, fM * lineD * a * a, fV * lineD * a, km);
+    nw.push({ titel: `Unterzug ${zahl(e.unterzug.b / 10, 0)}/${zahl(e.unterzug.h / 10, 0)} cm hochkant – Biegung`, ed: bs.sigmaM, rd: bs.fmd, einheit: 'N/mm²', art: 'EC5', quelle: 'DIN EN 1995-1-1, 6.1.6', detail: `M_d = ${zahl(fM * lineD * a * a / 1e6)} kNm bei Stützenabstand ${m(a)}` });
+    nw.push({ titel: 'Unterzug – Schub', ed: bs.tau, rd: bs.fvd, einheit: 'N/mm²', art: 'EC5', quelle: 'DIN EN 1995-1-1, 6.1.7', detail: `kcr = ${zahl(holz.kcr)}` });
+    // Querdruck Unterzug über Stütze und Schwelle unter Stütze (Endstütze: kein Überstand auf einer Seite)
+    const kontaktB = Math.min(e.unterzug.b, bq);
+    const qdU = druckQuer(holz, kontaktB, bp, 0, 1000, km);
+    nw.push({ titel: 'Querdruck Unterzug über Stütze', ed: NdStuetze, rd: qdU.Rd, einheit: 'N', art: 'EC5', quelle: 'DIN EN 1995-1-1, 6.1.5 (kc,90 = 1,0)', detail: `A_ef = ${zahl(qdU.Aef / 100, 0)} cm²` });
+    const qdS = druckQuer(holz, Math.min(e.schwelle.b, bq), bp, 0, 1000, km);
+    nw.push({ titel: `Querdruck Schwelle${istHolz ? ' / Keilpaar' : ''} unter Stütze`, ed: NdStuetze, rd: qdS.Rd, einheit: 'N', art: 'EC5', quelle: 'DIN EN 1995-1-1, 6.1.5 (kc,90 = 1,0)', detail: `A_ef = ${zahl(qdS.Aef / 100, 0)} cm²` });
+    if (e.untergrund === 'boden') {
+      const ls = Math.min(a, bp + 2 * e.schwelle.h);
+      const sig = NdStuetze / (e.schwelle.b * ls); // N/mm²
+      nw.push({ titel: 'Bodenpressung unter Schwelle', ed: sig * 1000, rd: e.bodenSigmaRd, einheit: 'kN/m²', art: 'Boden', quelle: 'Lastausbreitung 45° in der Schwelle (sichere Seite)', detail: `wirksame Fläche ${zahl(e.schwelle.b / 10, 0)} × ${zahl(ls / 10, 0)} cm` });
+    }
+    return { n, a, NdStuetze, NkStuetze, nachweise: nw };
+  };
+
+  let feld = pruefe(2);
+  const max = Math.max(2, Math.ceil(e.laenge / Math.max(bp, 1)) + 1);
+  for (let n = 2; n <= max; n++) {
+    feld = pruefe(n);
+    if (feld.nachweise.every((x) => x.ed <= x.rd)) break;
+  }
+
+  // Joche
+  let nJ = Math.max(1, Math.ceil(e.breite / e.jochabstand));
+  if (e.nachbeben && nJ < 2) {
+    nJ = 2;
+    hinweise.push({ stufe: 'warnung', text: 'Nachbeben/erneute Einwirkung erwartet: ein einzelnes Schwelljoch (Flächenfachwerk) darf nicht verwendet werden – es werden mindestens 2 Joche als Raumfachwerk (Doppelschwelljoch) miteinander verschwertet (Handbuch S. 41).' });
+  }
+  const nGesamt = feld.n * nJ;
+  const hProzent = e.nachbeben ? 10 : 2;
+  const lastJochK = lineK * e.laenge; // N
+  const hLat = (hProzent / 100) * lastJochK;
+
+  const nachweise = feld.nachweise;
+  const alleOk = nachweise.every((x) => x.ed <= x.rd);
+  if (!alleOk) hinweise.push({ stufe: 'fehler', text: 'Mit den gewählten Querschnitten ist kein ausreichender Stützenabstand möglich (selbst bei dichtester Stellung). Größere Querschnitte, kleineren Jochabstand oder ein anderes System (Kreuzholzstapel) wählen.' });
+
+  if (istHolz) {
+    const streifen = lineK; // kN/m
+    const zeile = DOPPELSCHWELLJOCH.find((z) => streifen <= z.lastKnM + 1e-9);
+    if (!zeile) {
+      hinweise.push({ stufe: 'info', text: `Streifenlast ${zahl(streifen, 1)} kN/m liegt über der Handbuchtabelle Doppelschwelljoch (bis 30 kN/m) – Bemessung nur nach EC5.` });
+    } else {
+      const stempelMin = e.stempel.art === 'rund' ? zeile.rund : zeile.stempel;
+      const stMass = Math.round(Math.min(e.stempel.b, e.stempel.h) / 10);
+      const holmOk = Math.round(e.unterzug.b / 10) >= zeile.holm[0] && Math.round(e.unterzug.h / 10) >= zeile.holm[1];
+      if (!holmOk || stMass < stempelMin) {
+        hinweise.push({ stufe: 'fehler', text: `Handbuchtabelle Doppelschwelljoch (Streifenlast ≤ ${zeile.lastKnM} kN/m): mindestens Ober-/Unterholm ${zeile.holm[0]}/${zeile.holm[1]} cm und Stempel ${stempelMin} cm${e.stempel.art === 'rund' ? ' Ø' : ''} erforderlich.` });
+      }
+    }
+  }
+
+  if (e.untergrund === 'beton') {
+    hinweise.push({ stufe: 'warnung', text: 'Die Stützkräfte müssen bis ins Fundament abgeleitet werden: in darunterliegenden Geschossen die gleiche Stützenstellung übereinander anordnen (Handbuch S. 25). Estrich unter den Stützen ggf. öffnen und Stützen auf die tragende Decke stellen (S. 23).' });
+  } else {
+    hinweise.push({ stufe: 'info', text: `Sohlwiderstand ${zahl(e.bodenSigmaRd, 0)} kN/m² ist eine Eingabe – vom Baufachberater bestätigen lassen. Weiche Böden: Schwelle großflächig, ggf. kreuzweise Bohlenlage.` });
+  }
+  if (e.untergrund === 'boden' && nachweise.some((x) => x.art === 'Boden' && x.ed > x.rd)) {
+    const flaeche = feld.NdStuetze / (e.bodenSigmaRd / 1000); // mm²
+    const s = Math.sqrt(flaeche);
+    hinweise.push({ stufe: 'fehler', text: `Bodenpressung zu hoch: je Stütze Lastverteilplatte von mindestens ${cm(Math.ceil(s / 50) * 50)} × ${cm(Math.ceil(s / 50) * 50)} (kreuzweise Bohlen/Kanthölzer) unter der Schwelle anordnen.` });
+  }
+  hinweise.push({ stufe: 'info', text: `Aussteifung: Horizontalkraft ${hProzent} % der Vertikallast je Joch = ${kN(hLat)} (FEMA US&R, Mindestwert ${e.nachbeben ? 'bei Nachbeben' : 'ohne Nachbeben'}). Verschwertung mit zwei gekreuzten Bohlen über alle Stempel, je Anschluss mind. 3 Schrauben/Nägel, Länge ≥ 3 × Bohlendicke (Handbuch S. 41).` });
+  hinweise.push({ stufe: 'info', text: 'Abgehängte Decken öffnen und die Stütze an die tragende Decke setzen; bei Holzbalkendecken Unterzug quer zu den Balken legen, Füllungen nicht belasten (Handbuch S. 23/24).' });
+
+  // ---------- Material ----------
+  const mat: Position[] = [];
+  const zus: string[] = [];
+  const bohr: never[] = [];
+  const bohlenLaenge = Math.ceil((Math.hypot(e.laenge, stempelLaenge) + 300) / 100) * 100;
+  if (istHolz) {
+    mat.push({ pos: 'S', bezeichnung: 'Stempel (Stütze)', querschnitt: qsText(e.stempel), laenge: Math.round(stempelLaenge), anzahl: nGesamt, bemerkung: 'beide Enden rechtwinklig, vollflächig' });
+  } else {
+    mat.push({ pos: 'S', bezeichnung: `Schalungsstütze EN 1065 (zul. ${zahl(e.schalungZul, 0)} kN)`, querschnitt: '–', laenge: Math.round(stempelLaenge), anzahl: nGesamt, bemerkung: 'Auszugslänge = angegebene Länge, mit Steckbügel und Drehspindel einstellen' });
+  }
+  mat.push({ pos: 'U', bezeichnung: 'Unterzug (hochkant)', querschnitt: `${zahl(e.unterzug.b / 10, 0)}/${zahl(e.unterzug.h / 10, 0)} cm`, laenge: Math.round(e.laenge), anzahl: nJ });
+  mat.push({ pos: 'Sw', bezeichnung: 'Schwelle (liegend)', querschnitt: `${zahl(e.schwelle.b / 10, 0)}/${zahl(e.schwelle.h / 10, 0)} cm`, laenge: Math.round(e.laenge), anzahl: nJ });
+  if (istHolz) {
+    const keileJe = Math.max(1, Math.ceil(bq / 50));
+    mat.push({ pos: 'K', bezeichnung: 'Keilpaar (Hartholz), Breite gesamt ≥ Stempelbreite', querschnitt: `${keileJe} × 50 mm nebeneinander`, laenge: Math.round(Math.max(bp, 200) + 100), anzahl: nGesamt * keileJe, bemerkung: 'vollflächige Auflage (Handbuch S. 42)' });
+    mat.push({ pos: 'L', bezeichnung: 'Lochband oder Bauklammer (Stempel–Unterzug, Stempel–Schwelle)', querschnitt: '–', laenge: 0, anzahl: nGesamt * 2 });
+  }
+  if (feld.n >= 2 && e.system === 'holz') {
+    mat.push({ pos: 'V', bezeichnung: 'Verschwertung (Bohle, gekreuzt)', querschnitt: '4,5/24 cm', laenge: bohlenLaenge, anzahl: 2 * nJ });
+    mat.push({ pos: 'Sr', bezeichnung: 'Holzbauschraube ≥ 140 mm (Torx/AW)', querschnitt: 'Ø ≥ 6 mm', laenge: 0, anzahl: 2 * nJ * feld.n * 3 });
+  } else if (e.system === 'schalung') {
+    mat.push({ pos: 'V', bezeichnung: 'Verschwertungsbrett mit Verschwertungsklammern', querschnitt: '3/15 cm', laenge: bohlenLaenge, anzahl: 2 * nJ });
+  }
+  if (nJ >= 2) {
+    const quer = Math.ceil((Math.hypot(e.jochabstand, stempelLaenge) + 300) / 100) * 100;
+    mat.push({ pos: 'Q', bezeichnung: 'Querverschwertung zwischen den Jochen (Raumfachwerk)', querschnitt: '4,5/24 cm', laenge: quer, anzahl: 2 * (nJ - 1) * 2 });
+  }
+
+  zus.push(`Stempel: lichte Höhe ${m(e.lichteHoehe)} − Unterzug ${cm(e.unterzug.h)} − Schwelle ${cm(e.schwelle.h)}${istHolz ? ` − Keilmaß ${cm(e.keilmass)}` : ''} = ${m(stempelLaenge, 3)}.`);
+  zus.push(`Unterzug und Schwelle je ${m(e.laenge)} lang; Stützen in Achsabständen von ${m(feld.a)} (erste/letzte Stütze bündig mit den Holzenden).`);
+  if (istHolz) zus.push(`Verschwertung: ${2 * nJ} Bohlen à ca. ${m(bohlenLaenge, 1)}, Enden nach dem Anlegen am Bauteil anreißen und ablängen.`);
+
+  const montage = istHolz
+    ? [
+        'Gefahrenbereich absperren, Rückzugsweg festlegen, Sicherungsposten stellen.',
+        'Lichte Höhe an jeder Stützenstelle nachmessen; bei Abweichungen > 10 mm Stempel einzeln zuschneiden.',
+        'Schwelle (liegend, lange Kante unten) auf tragfähigen Untergrund legen und ausrichten.',
+        'Unterzug am Boden vormontieren: Stempel im angegebenen Abstand mit Lochband/Bauklammern am hochkant liegenden Unterzug befestigen.',
+        'Vormontiertes Joch aufstellen (je Stempel eine Einsatzkraft) und auf die Schwelle setzen.',
+        'Keilpaare (übereinander geschoben, vollflächig) zwischen Stempel und Schwelle gleichmäßig antreiben, bis alle Stempel tragen – erschütterungsarm.',
+        'Stempel mit Lochband/Bauklammern an der Schwelle sichern.',
+        'Zwei Bohlen gekreuzt über alle Stempel verschrauben (je Anschluss mind. 3 Schrauben).',
+        ...(nJ >= 2 ? ['Joche untereinander quer verschwerten (Raumfachwerk).'] : []),
+        'Keile und Verbindungen regelmäßig kontrollieren und nachziehen (Schwinden des Holzes, Handbuch S. 26).',
+      ]
+    : [
+        'Gefahrenbereich absperren, Rückzugsweg festlegen.',
+        'Schwelle auslegen, Schalungsstützen mit befestigtem Unterzug aufstellen.',
+        'Innenrohr bis unter das Bauteil ausfahren, Steckbügel einstecken, mit der Drehspindel spannen.',
+        'Stützen mit Brettern und Verschwertungsklammern verschwerten.',
+        'Stützenkopf/-fuß gegen Verrutschen sichern; Spannung regelmäßig prüfen.',
+      ];
+
+  const zeichnungen = [
+    { titel: 'Ansicht eines Jochs', svg: zeichneJoch(e, feld.n, feld.a, stempelLaenge) },
+    { titel: 'Grundriss – Lage der Joche', svg: zeichneGrundriss(e.laenge, e.breite, nJ, e.breite / nJ, feld.n, feld.a, bp) },
+  ];
+
+  return {
+    titel: istHolz ? 'Lotrechte Abstützung – Holzstützen / Schwelljoch' : 'Lotrechte Abstützung – Schalungsstützen',
+    kennwerte: [
+      { name: 'Flächenlast g_k / q_k', wert: `${zahl(e.last.gk)} / ${zahl(e.last.qk)} kN/m²` },
+      { name: 'Bemessungslast 1,35 g_k + 1,5 q_k', wert: `${zahl(e.last.ed)} kN/m²` },
+      { name: 'Joche', wert: `${nJ} × im Abstand ${m(e.jochabstand)}` },
+      { name: 'Stützen je Joch', wert: `${feld.n} (Achsabstand ${m(feld.a)})` },
+      { name: 'Stützen gesamt', wert: String(nGesamt) },
+      { name: `${istHolz ? 'Stempel' : 'Stützen'}länge`, wert: m(stempelLaenge, 3) },
+      { name: 'Last je Stütze (Bemessung / Gebrauch)', wert: `${kN(feld.NdStuetze)} / ${kN(feld.NkStuetze)}` },
+      { name: 'kmod / Holz', wert: `${zahl(km)} / ${holz.id}` },
+    ],
+    nachweise,
+    hinweise,
+    material: mat,
+    zuschnitt: zus,
+    bohrungen: bohr,
+    montage,
+    zeichnungen,
+  };
+}
+
+function berechneEgs(e: LotrechtEingabe): Ergebnis {
+  const hinweise: Hinweis[] = [];
+  const turmKn = 4 * PRODUKT.egsStielKn;
+  const flaeche = (e.laenge / 1000) * (e.breite / 1000);
+  const lastK = e.last.ek * flaeche; // kN
+  const nx = Math.max(1, Math.ceil(e.laenge / e.jochabstand));
+  const ny = Math.max(1, Math.ceil(e.breite / e.jochabstand));
+  let nT = Math.max(nx * ny, Math.ceil(lastK / turmKn));
+  let gx = nx;
+  let gy = ny;
+  while (gx * gy < nT) {
+    if (e.laenge / gx >= e.breite / gy) gx++;
+    else gy++;
+  }
+  nT = gx * gy;
+  const jeTurm = (lastK / nT) * 1000; // N
+  const H = e.lichteHoehe;
+  const basis = [1000, 2000, 3000].find((b) => H <= PRODUKT.schlankheitMax * b) ?? null;
+  const nachweise: Nachweis[] = [
+    { titel: 'EGS-Turm (4 Stiele à 25 kN) – Gebrauchslast', ed: jeTurm, rd: turmKn * 1000, einheit: 'N', art: 'HB', quelle: 'Praxishandbuch S. 62/65 (25 kN je Vertikalstiel)' },
+    { titel: 'Stützhöhe Regelausführung', ed: H, rd: PRODUKT.egsMaxHoeheM * 1000, einheit: 'mm', art: 'Geometrie', quelle: 'Praxishandbuch S. 62 (bis 9 m)' },
+  ];
+  if (!basis) hinweise.push({ stufe: 'fehler', text: 'Höhe/Breite > 3 auch bei 3 m Turmbreite – Türme miteinander verbinden (Raumfachwerk) und Fachplanung hinzuziehen.' });
+  hinweise.push({ stufe: 'info', text: 'Aufbau nach THW-Regelausführung EGS (Bausätze 1–4): Montageteam mind. 4 Helfer, Basisrahmen mit Wasserwaage ausrichten, oberste Ebene mit langer Gewindefußplatte (700 mm), Kantholz als Unterzug zwischen Kopfspindel und Bauteil (Handbuch S. 63–65).' });
+  hinweise.push({ stufe: 'info', text: 'Je weniger die Gewindefußplatten ausgespindelt werden, desto höher die Tragkraft. Bei weichem Untergrund Fußplatten mit Bohlen unterlegen.' });
+  if (e.untergrund === 'beton') hinweise.push({ stufe: 'warnung', text: 'Stützkräfte bis ins Fundament ableiten (Stützenstellung in den darunterliegenden Geschossen wiederholen, Handbuch S. 25).' });
+  const turmB = basis ?? 3000;
+  const stiele = Math.ceil(H / 2000);
+  const mat: Position[] = [
+    { pos: 'T', bezeichnung: `EGS-Stützturm ${m(turmB, 0)} × ${m(turmB, 0)}`, querschnitt: '4 Stiele', laenge: Math.round(H), anzahl: nT, bemerkung: 'Stützhöhe gemessen an der Stiellänge, Spindelweg zusätzlich' },
+    { pos: 'St', bezeichnung: 'Vertikalstiel 2,0 m (Richtwert)', querschnitt: '–', laenge: 2000, anzahl: nT * 4 * stiele },
+    { pos: 'G', bezeichnung: 'Gewindefußplatte (unten) / lange Gewindefußplatte 700 mm (oben)', querschnitt: '–', laenge: 0, anzahl: nT * 8 },
+    { pos: 'R', bezeichnung: 'Riegel (je Ebene alle 2 m und an Fuß/Kopf)', querschnitt: '–', laenge: turmB, anzahl: nT * 4 * (stiele + 1) },
+    { pos: 'D', bezeichnung: 'Diagonale (je Turmseite und 2-m-Feld)', querschnitt: '–', laenge: 0, anzahl: nT * 4 * stiele },
+    { pos: 'U', bezeichnung: 'Kantholz als Unterzug auf den Kopfspindeln', querschnitt: '12/12 cm', laenge: turmB + 500, anzahl: nT * 2 },
+  ];
+  return {
+    titel: 'Lotrechte Abstützung – EGS-Stütztürme',
+    kennwerte: [
+      { name: 'Abstützfläche', wert: `${zahl(flaeche, 1)} m²` },
+      { name: 'Gebrauchslast gesamt', wert: `${zahl(lastK, 1)} kN` },
+      { name: 'Türme', wert: `${nT} (Raster ${gx} × ${gy})` },
+      { name: 'Last je Turm', wert: kN(jeTurm) },
+      { name: 'Turmgrundriss (H ≤ 3 × B)', wert: `${m(turmB, 0)} × ${m(turmB, 0)}` },
+    ],
+    nachweise,
+    hinweise,
+    material: mat,
+    zuschnitt: ['Systemteile, kein Zuschnitt. Stückzahlen von Stielen, Riegeln und Diagonalen sind Richtwerte – nach Bausatzliste der Regelausführung zusammenstellen.'],
+    bohrungen: [],
+    montage: [
+      'Anfangsstücke mit eingeschobener Gewindefußplatte aufstellen, Riegel ansetzen, mit Wasserwaage ausrichten (Basisrahmen).',
+      'Vertikalstiele einstellen, Riegel und Diagonalen je Ebene einbauen (Keile mit 500-g-Hammer eintreiben).',
+      'Vor der letzten Stielebene den Rohrverbinder entfernen und lange Gewindefußplatte (700 mm) einstecken.',
+      'Kantholz als Unterzug zwischen Gewindefußplatte und Bauteil einlegen, aufspindeln bis zum Kraftschluss.',
+      'Kein Material werfen, nichts auf dem Gerüst ablegen.',
+    ],
+    zeichnungen: [{ titel: 'Grundriss – Turmraster', svg: zeichneGrundriss(e.laenge, e.breite, gy, e.breite / gy, gx, gx > 1 ? (e.laenge - turmB) / (gx - 1) : 0, turmB) }],
+  };
+}
+
+function fehlerErgebnis(titel: string, text: string): Ergebnis {
+  return { titel, kennwerte: [], nachweise: [], hinweise: [{ stufe: 'fehler', text }], material: [], zuschnitt: [], bohrungen: [], montage: [], zeichnungen: [] };
+}
+
+function zeichneJoch(e: LotrechtEingabe, n: number, a: number, ls: number): string {
+  const s = new Skizze();
+  const L = e.laenge;
+  const H = e.lichteHoehe;
+  const bp = e.stempel.b;
+  s.boden(-300, L + 300, 0);
+  s.rect(-300, H, L + 600, 220, FARBE.wand, FARBE.wandRand);
+  s.text(L / 2, H + 110, 'tragende Decke', { groesse: 0.9 });
+  s.rect(0, 0, L, e.schwelle.h, FARBE.holz2);
+  const y0 = e.schwelle.h + (e.system === 'holz' ? e.keilmass : 0);
+  for (let i = 0; i < n; i++) {
+    const x = i * a;
+    if (e.system === 'holz') s.poly([[x, e.schwelle.h], [x + bp, e.schwelle.h], [x + bp, y0]], '#b45309');
+    s.rect(x, y0, bp, ls, e.system === 'holz' ? FARBE.holz : '#cbd5e1', e.system === 'holz' ? FARBE.holzRand : FARBE.stahl);
+  }
+  s.rect(0, H - e.unterzug.h, L, e.unterzug.h, FARBE.holz2);
+  if (n >= 2 && e.system === 'holz') {
+    s.balken(0, y0 + 150, L, H - e.unterzug.h - 150, 45, 'rgba(217,168,102,.75)');
+    s.balken(0, H - e.unterzug.h - 150, L, y0 + 150, 45, 'rgba(217,168,102,.75)');
+  }
+  s.mass(0, 0, 0, H, 350, `lichte Höhe ${m(H)}`);
+  s.mass(L, y0, L, y0 + ls, -350, `Stempel ${m(ls, 3)}`);
+  if (n >= 2) s.mass(bp / 2, -120, bp / 2 + a, -120, -200, `a = ${m(a)}`);
+  s.mass(0, -120, L, -120, -480, `${m(L)}`);
+  return s.svg();
+}
+
+function zeichneGrundriss(L: number, B: number, nJ: number, eAbst: number, n: number, a: number, bp: number): string {
+  const s = new Skizze();
+  s.poly([[0, 0], [L, 0], [L, B], [0, B]], 'rgba(0,51,153,.06)', FARBE.mass, 1, 'stroke-dasharray="6 4"');
+  for (let j = 0; j < nJ; j++) {
+    const y = eAbst / 2 + j * eAbst;
+    s.rect(0, y - 60, L, 120, FARBE.holz2);
+    for (let i = 0; i < n; i++) s.rect(i * a, y - bp / 2, bp, bp, FARBE.holz);
+  }
+  s.mass(0, 0, L, 0, -300, m(L));
+  s.mass(0, 0, 0, B, 300, m(B));
+  if (nJ >= 2) s.mass(L, eAbst / 2, L, eAbst * 1.5, -300, `e = ${m(eAbst)}`);
+  return s.svg();
+}

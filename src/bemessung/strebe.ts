@@ -1,0 +1,359 @@
+// Strebstütze / Strebstützbock (Wandabstützung) – Praxishandbuch S. 46–47, 73–85, 104–105, 123.
+import { bolzenAbstaende, bolzenHolzHolz, bolzenHolzStarr, druckQuer, druckstab, fcAlphaD, nef, qsText, rechteck } from './ec5';
+import { PRODUKT, STREBBOCK } from './handbuch';
+import { wandlast, CP_NETTO, type WandlastEingabe } from './lasten';
+import { GAMMA_G, GAMMA_Q, HOELZER, kmod as kmodF, type HolzId, type Kled, type Nkl } from './material';
+import { cm, grad, kN, m, RAD, zahl, type Bohrung, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
+import { FARBE, Skizze } from './zeichnung';
+
+export interface StrebeEingabe {
+  wand: WandlastEingabe;
+  /** abzustützende Wandbreite in mm */
+  breite: number;
+  /** Anschlusshöhen der Streben über Gelände (mm), aufsteigend, 1–3 Stück */
+  anschluss: number[];
+  /** Neigung der Streben zur Waagerechten in Grad (30–60) */
+  winkel: number;
+  holz: HolzId;
+  nkl: Nkl;
+  kled: Kled;
+  /** Strebe: b = Breite (quer zur Wand), h = Höhe (in der Strebenebene) */
+  strebe: { b: number; h: number };
+  /** Streichbalken: b = Breite (Ansicht), t = Dicke (von der Wand weg) */
+  streich: { b: number; t: number };
+  /** Treiblade: b = Breite, h = Höhe */
+  treib: { b: number; h: number };
+  /** Bolzen-Nenndurchmesser in mm (M20) */
+  bolzenD: number;
+  /** Bemessungswert Sohlwiderstand kN/m² */
+  bodenSigmaRd: number;
+  /** maximal zulässiger Abstand der Böcke (Eingabe, mm); 0 = nach Handbuchtabelle */
+  bockAbstandMax: number;
+}
+
+interface StrebeLevel {
+  h: number; // Anschlusshöhe
+  Lax: number; // Achslänge
+  xFuss: number; // Achs-Fußpunkt (Abstand von der Wand)
+  /** Länge der Strebenkanten zwischen den Klauen (beide Kanten gleich lang) */
+  kante: number;
+  Hd: number;
+  Vd: number;
+  Nd: number;
+}
+
+export function berechneStrebe(e: StrebeEingabe): Ergebnis {
+  const holz = HOELZER[e.holz];
+  const km = kmodF(e.nkl, e.kled);
+  const hinweise: Hinweis[] = [];
+  const a = e.winkel * RAD;
+  const sinA = Math.sin(a);
+  const cosA = Math.cos(a);
+  const tanA = Math.tan(a);
+  const hs = [...e.anschluss].filter((x) => x > 0).sort((x, y) => x - y).slice(0, 3);
+  if (!hs.length) return leer('Mindestens eine Anschlusshöhe angeben.');
+  const fach = hs.length as 1 | 2 | 3;
+  if (e.winkel < 30 || e.winkel > 60) hinweise.push({ stufe: 'fehler', text: 'Strebenwinkel außerhalb 30°–60° (FEMA: 60° ist der maximal empfohlene Winkel, Handbuch: EGS 45°, ASH 60°).' });
+  if (hs[hs.length - 1]! > e.wand.hoehe) hinweise.push({ stufe: 'fehler', text: 'Eine Anschlusshöhe liegt über der Wandhöhe.' });
+
+  // ---------- Lasten je m Wand ----------
+  const wl = wandlast(e.wand);
+  const Hw = e.wand.hoehe / 1000; // m
+  const mG = wl.mSchief + wl.hMin * (Hw / 2); // kNm/m
+  const mW = (wl.w * Hw * Hw) / 2; // kNm/m
+  const mD = GAMMA_G * mG + GAMMA_Q * mW;
+  const sumH2 = hs.reduce((s, h) => s + (h / 1000) ** 2, 0); // m²
+  if (wl.qp === null) hinweise.push({ stufe: 'fehler', text: 'Gebäudehöhe > 25 m: vereinfachter Böengeschwindigkeitsdruck nicht anwendbar – Windlast vom Fachplaner ermitteln lassen.' });
+
+  // ---------- Handbuchtabelle Bockabstand ----------
+  const t = e.wand.dicke;
+  let aTab = 1000;
+  let sTab = 2000;
+  if (t >= 365) {
+    const r365 = STREBBOCK[36.5][fach];
+    const r49 = STREBBOCK[49.0][fach];
+    aTab = Math.min(r365.a, r49.a) * 1000;
+    sTab = Math.min(r365.s, r49.s) * 1000;
+    if (t >= 490) {
+      aTab = r49.a * 1000;
+      sTab = r49.s * 1000;
+    }
+  } else {
+    hinweise.push({ stufe: 'warnung', text: `Wanddicke ${cm(t)} liegt unter dem Bereich der Handbuchtabelle (36,5/49 cm) – Bockabstand vorsichtig mit 1,0 m angesetzt; Tragfähigkeit der Wand zwischen den Böcken vom Baufachberater beurteilen lassen.` });
+    sTab = PRODUKT.zangenAbstandMaxM * 1000;
+  }
+  const aMaxEingabe = e.bockAbstandMax > 0 ? Math.min(e.bockAbstandMax, aTab) : aTab;
+  const sZ = Math.min(sTab, PRODUKT.zangenAbstandMaxM * 1000);
+
+  // ---------- Querschnitte, Geometrie ----------
+  const qsS = rechteck(e.strebe.b, e.strebe.h);
+  const yT = e.treib.h; // Oberkante Treiblade
+  const ts = e.streich.t;
+  const geo = (h: number): Omit<StrebeLevel, 'Hd' | 'Vd' | 'Nd'> => {
+    const Lax = (h - yT) / sinA;
+    const xFuss = ts + (h - yT) / tanA;
+    const hh = e.strebe.h / 2;
+    return { h, Lax, xFuss, kante: Lax - hh * (tanA + 1 / tanA) };
+  };
+
+  // Bolzen
+  const d = e.bolzenD;
+  const ab = bolzenAbstaende(d);
+  const tKnagge = e.strebe.h; // Knagge liegt flach auf dem Streichbalken, Dicke = Strebenhöhe
+  const rdKnaggeBolzen = bolzenHolzHolz(holz, Math.min(tKnagge, 8 * d), 0, Math.min(e.streich.t, e.treib.h), 0, d, km).Rd;
+  const rdWandBolzen = bolzenHolzStarr(holz, e.streich.t, d, 0, km).Rd;
+
+  // ---------- Bockabstand iterativ ----------
+  const nachweiseFuer = (abstand: number): { nw: Nachweis[]; lv: StrebeLevel[]; nKnagge: number[]; nWand: number } => {
+    const lv: StrebeLevel[] = hs.map((h) => {
+      const g = geo(h);
+      const Hd = mD * (abstand / 1000) * (h / 1000) / sumH2 * 1000; // N
+      return { ...g, Hd, Vd: Hd * tanA, Nd: Hd / cosA };
+    });
+    const nw: Nachweis[] = [];
+    const nKnagge: number[] = [];
+    for (const [i, l] of lv.entries()) {
+      const nr = fach > 1 ? ` ${i + 1}` : '';
+      const outOfPlane = abstand > 0 ? sZ : l.Lax; // Böcke paarweise verschwertet
+      const st = druckstab(holz, qsS, Math.min(sZ, l.Lax), Math.min(outOfPlane, l.Lax), km);
+      nw.push({ titel: `Strebe${nr} ${qsText(qsS)} – Knicken`, ed: l.Nd, rd: st.Rd, einheit: 'N', art: 'EC5', quelle: 'DIN EN 1995-1-1, 6.3.2', detail: `Knicklänge ${m(Math.min(sZ, l.Lax))} (Zangen/Verschwertung), λ = ${zahl(Math.max(st.knickY.lambda, st.knickZ.lambda), 0)}, kc = ${zahl(st.kc, 3)}` });
+      // Kopf: lotrechte Anlage (H) und waagerechte Anlage an der Knagge (V), Klauenschnitt durch die Achse
+      const hh = e.strebe.h / 2;
+      const lv1 = hh / cosA; // Höhe lotrechte Fläche
+      const lh1 = hh / sinA; // Länge waagerechte Fläche
+      const fA = fcAlphaD(holz, e.winkel, km);
+      const fB = fcAlphaD(holz, 90 - e.winkel, km);
+      nw.push({ titel: `Strebe${nr} – Kopf/Fuß, lotrechte Anlagefläche (Druck ${grad(e.winkel)} zur Faser)`, ed: l.Hd / (e.strebe.b * lv1), rd: fA, einheit: 'N/mm²', art: 'EC5', quelle: 'DIN EN 1995-1-1, Gl. 6.16', detail: `Fläche ${zahl(e.strebe.b / 10, 0)} × ${zahl(lv1 / 10, 1)} cm` });
+      nw.push({ titel: `Strebe${nr} – Kopf/Fuß, waagerechte Anlagefläche (Druck ${grad(90 - e.winkel)} zur Faser)`, ed: l.Vd / (e.strebe.b * lh1), rd: fB, einheit: 'N/mm²', art: 'EC5', quelle: 'DIN EN 1995-1-1, Gl. 6.16', detail: `Fläche ${zahl(e.strebe.b / 10, 0)} × ${zahl(lh1 / 10, 1)} cm` });
+      const qdSB = druckQuer(holz, Math.min(e.strebe.b, e.streich.b), lv1, 1000, 1000, km);
+      nw.push({ titel: `Streichbalken – Querdruck an Strebe${nr}`, ed: l.Hd, rd: qdSB.Rd, einheit: 'N', art: 'EC5', quelle: 'DIN EN 1995-1-1, 6.1.5', detail: `A_ef = ${zahl(qdSB.Aef / 100, 0)} cm²` });
+      const qdTB = druckQuer(holz, Math.min(e.strebe.b, e.treib.b), lh1, 1000, 1000, km);
+      nw.push({ titel: `Treiblade – Querdruck unter Strebe${nr}`, ed: l.Vd, rd: qdTB.Rd, einheit: 'N', art: 'EC5', quelle: 'DIN EN 1995-1-1, 6.1.5', detail: `A_ef = ${zahl(qdTB.Aef / 100, 0)} cm²` });
+      // Knaggenbolzen
+      let nk = 1;
+      while (nk < 12 && nef(nk, ab.a1, d) * rdKnaggeBolzen < l.Vd) nk++;
+      nKnagge.push(Math.max(3, nk));
+      const nkU = Math.max(3, nk);
+      nw.push({ titel: `Kopfknagge${nr} – ${nkU} Bolzen M${d} (Holz-Holz)`, ed: l.Vd, rd: nef(nkU, ab.a1, d) * rdKnaggeBolzen, einheit: 'N', art: 'EC5', quelle: 'DIN EN 1995-1-1, Gl. 8.6 und 8.34', detail: `R_d je Bolzen ${kN(rdKnaggeBolzen, 2)}, n_ef = ${zahl(nef(nkU, ab.a1, d), 2)}` });
+      nw.push({ titel: `Fußknagge${nr} – ${nkU} Bolzen M${d} (Holz-Holz)`, ed: l.Hd, rd: nef(nkU, ab.a1, d) * rdKnaggeBolzen, einheit: 'N', art: 'EC5', quelle: 'DIN EN 1995-1-1, Gl. 8.6 und 8.34' });
+    }
+    // Wandverbolzung gegen Auftreiben (Summe V)
+    const sumV = lv.reduce((s, l) => s + l.Vd, 0);
+    let nW = 3;
+    while (nW < 20 && nef(nW, 7 * d, d) * rdWandBolzen < sumV) nW++;
+    nw.push({ titel: `Streichbalken–Wand: ${nW} Bolzen M${d} gegen Auftreiben`, ed: sumV, rd: nef(nW, 7 * d, d) * rdWandBolzen, einheit: 'N', art: 'EC5', quelle: 'DIN EN 1995-1-1, Gl. 8.10 (Holzseite; Wand als starr angenommen)', detail: `R_d je Bolzen ${kN(rdWandBolzen, 2)} – Verankerung im Mauerwerk gesondert beurteilen` });
+    // Boden unter Treiblade je Fuß (Lastausbreitung 45° in der Treiblade)
+    for (const [i, l] of lv.entries()) {
+      const lh = e.strebe.h / 2 / sinA;
+      const flaeche = e.treib.b * (lh + 2 * e.treib.h);
+      nw.push({ titel: `Bodenpressung unter Treiblade, Strebe${fach > 1 ? ' ' + (i + 1) : ''}`, ed: (l.Vd / flaeche) * 1000, rd: e.bodenSigmaRd, einheit: 'kN/m²', art: 'Boden', quelle: 'Lastausbreitung 45° in der Treiblade', detail: `Fläche ${zahl(e.treib.b / 10, 0)} × ${zahl((lh + 2 * e.treib.h) / 10, 0)} cm` });
+    }
+    nw.push({ titel: 'Zangenabstand ≤ Handbuchwert', ed: sZ, rd: Math.min(sTab, 2000), einheit: 'mm', art: 'Geometrie', quelle: 'Praxishandbuch S. 77/81/123' });
+    nw.push({ titel: `Bockabstand ≤ Handbuchtabelle (${fach}-fach)`, ed: abstand, rd: aTab, einheit: 'mm', art: 'Geometrie', quelle: 'Praxishandbuch S. 123' });
+    return { nw, lv, nKnagge, nWand: nW };
+  };
+
+  let nB = Math.max(2, Math.ceil(e.breite / aMaxEingabe));
+  let res = nachweiseFuer(e.breite / nB);
+  while (nB < 200 && res.nw.some((x) => x.art !== 'Boden' && x.ed > x.rd)) {
+    nB++;
+    res = nachweiseFuer(e.breite / nB);
+    if (e.breite / nB < 300) break;
+  }
+  const abstand = e.breite / nB;
+  const { nw: nachweise, lv, nKnagge, nWand } = res;
+  if (nachweise.some((x) => x.art === 'EC5' && x.ed > x.rd)) hinweise.push({ stufe: 'fehler', text: 'Auch bei sehr engem Bockabstand nicht nachweisbar – größere Querschnitte wählen oder Fachplaner hinzuziehen.' });
+  if (nachweise.some((x) => x.art === 'Boden' && x.ed > x.rd)) {
+    hinweise.push({ stufe: 'fehler', text: `Bodenpressung zu hoch: unter den Strebenfüßen Lastverteilung aus kreuzweise gestapelten Bohlen/Kanthölzern vorsehen (bindiger Boden mind. 0,6 × 0,6 m, nichtbindiger Boden mind. 1,0 × 1,0 m – Handbuch S. 74) und nachweisen.` });
+  }
+
+  const sumHd = lv.reduce((s, l) => s + l.Hd, 0);
+  const sumVd = lv.reduce((s, l) => s + l.Vd, 0);
+  hinweise.push({ stufe: 'warnung', text: `Treiblade gegen Verschieben sichern: Horizontalkraft je Bock ${kN(sumHd)} (Bemessungswert) über Erdnägel hinter Füllhölzern, Querbalken am Treibladenende oder feste Widerlager (Gehwegkante, Fundament) ableiten (Handbuch S. 75/76). Erdnägel oben gegen Ausknicken sichern.` });
+  hinweise.push({ stufe: 'warnung', text: `Auftreibende Kraft je Bock ${kN(sumVd)}: Streichbalken mehrfach mit der Wand verbolzen (Gewindestange ≥ M20, innen Kantholz zur Lastverteilung, Scheiben/Karosseriescheiben beidseitig) – Bohrung im Mauerwerk erschütterungsfrei mit Diamant-Kernbohrgerät (Handbuch S. 85). Bei Fenster-/Türöffnungen alternativ Knagge unter dem Sturz.` });
+  hinweise.push({ stufe: 'info', text: 'Strebstützböcke immer mindestens paarweise errichten und über Kreuz verschwerten (Bohlen/Kanthölzer, keine Zugbänder) – reduziert die seitliche Knicklänge (Handbuch S. 81). Die Knicklänge quer zur Strebenebene ist hier gleich dem Zangenabstand angesetzt; das setzt diese Verschwertung an jeder Zangenebene voraus.' });
+  hinweise.push({ stufe: 'info', text: `Lastansatz je m Wand: Wandgewicht ${zahl(wl.gewicht, 1)} kN/m; Kippmoment aus Schiefstellung ${zahl(wl.mSchief, 2)} kNm/m; Mindesthorizontallast ${e.wand.mindestProzent} % (FEMA) = ${zahl(wl.hMin, 2)} kN/m; Wind q_p = ${zahl(wl.qp ?? 0)} kN/m² × c_p,net ${zahl(CP_NETTO[e.wand.cp].wert, 1)} = ${zahl(wl.w)} kN/m². Wand als starrer Körper, Drehung um den Fußpunkt; Verteilung auf die Streben proportional zur Anschlusshöhe.` });
+  hinweise.push({ stufe: 'info', text: 'Zwischenräume zwischen Streichbalken und Wand mit Hölzern/Keilen ausfüllen; bei mehrschaligem Mauerwerk Dämm-/Luftschichten an den Druckpunkten auffüttern (Handbuch S. 23/77).' });
+
+  // ---------- Zangen ----------
+  const hMax = lv[lv.length - 1]!.h;
+  const dy = sZ * sinA; // lotrechter Zangenabstand
+  const zangen: { y: number; laenge: number }[] = [];
+  for (let y = yT + dy; y < hMax - 200; y += dy) {
+    const aussen = lv.filter((l) => l.h > y + 100);
+    if (!aussen.length) break;
+    const l = aussen[aussen.length - 1]!;
+    const x = ts + (l.h - y) / tanA;
+    zangen.push({ y, laenge: Math.ceil((x + e.strebe.b + 300) / 100) * 100 });
+  }
+
+  // ---------- Längen ----------
+  const hh = e.strebe.h / 2;
+  const kopfOben = (l: StrebeLevel): number => l.h; // Unterkante Kopfknagge = waagerechte Klauenfläche
+  const knaggeL = (n: number): number => Math.max(500, ab.a3t + (n - 1) * ab.a1 + ab.a4 + 20);
+  const streichLaenge = Math.ceil((kopfOben(lv[lv.length - 1]!) + knaggeL(nKnagge[nKnagge.length - 1]!) + 200 - yT) / 50) * 50;
+  const fussAussen = lv[lv.length - 1]!.xFuss;
+  const treibLaenge = Math.ceil((fussAussen + knaggeL(nKnagge[nKnagge.length - 1]!) + 300) / 50) * 50;
+
+  // ---------- Material ----------
+  const mat: Position[] = [];
+  const qsT = (b: number, h: number): string => `${zahl(b / 10, 0)}/${zahl(h / 10, 0)} cm`;
+  lv.forEach((l, i) => {
+    mat.push({ pos: `S${i + 1}`, bezeichnung: `Strebe ${i + 1} (Anschluss ${m(l.h)})`, querschnitt: qsT(e.strebe.b, e.strebe.h), laenge: Math.ceil(l.Lax), anzahl: nB, bemerkung: `Rohlänge ≥ ${m(Math.ceil((l.Lax + 100) / 100) * 100, 1)}` });
+  });
+  mat.push({ pos: 'SB', bezeichnung: 'Streichbalken', querschnitt: qsT(e.streich.b, e.streich.t), laenge: streichLaenge, anzahl: nB });
+  mat.push({ pos: 'TL', bezeichnung: 'Treiblade', querschnitt: qsT(e.treib.b, e.treib.h), laenge: treibLaenge, anzahl: nB });
+  lv.forEach((_, i) => {
+    mat.push({ pos: `KK${i + 1}`, bezeichnung: `Kopfknagge ${i + 1}`, querschnitt: qsT(e.strebe.b, tKnagge), laenge: knaggeL(nKnagge[i]!), anzahl: nB });
+    mat.push({ pos: `FK${i + 1}`, bezeichnung: `Fußknagge ${i + 1} (Widerlager auf Treiblade)`, querschnitt: qsT(e.strebe.b, tKnagge), laenge: knaggeL(nKnagge[i]!), anzahl: nB });
+  });
+  if (zangen.length) {
+    zangen.forEach((z, i) => mat.push({ pos: `Z${i + 1}`, bezeichnung: `Zange Höhe ${m(z.y)} (beidseitig)`, querschnitt: '4,5/24 cm', laenge: z.laenge, anzahl: 2 * nB }));
+  }
+  const kreuzL = Math.ceil((Math.hypot(abstand, dy) + 400) / 100) * 100;
+  mat.push({ pos: 'KV', bezeichnung: 'Kreuzverschwertung zwischen benachbarten Böcken (je Zangenebene/Feld)', querschnitt: '4,5/24 cm', laenge: kreuzL, anzahl: 2 * (nB - 1) * Math.max(1, zangen.length + 1) });
+  const sumNk = nKnagge.reduce((s, x) => s + x, 0);
+  const lKnBolzen = Math.ceil((tKnagge + e.streich.t + 2 * (0.3 * d) + 2 * 0.8 * d + 20) / 10) * 10;
+  mat.push({ pos: 'B1', bezeichnung: `Bolzen/Gewindestange M${d} für Knaggen, mit 2 Scheiben ≥ ${3 * d}×${3 * d}×${Math.ceil(0.3 * d)} mm und Mutter`, querschnitt: `M${d}`, laenge: lKnBolzen, anzahl: 2 * sumNk * nB });
+  const lWandBolzen = Math.ceil((e.streich.t + e.wand.dicke + 100 + 2 * (0.3 * d) + 2 * 0.8 * d + 40) / 10) * 10;
+  mat.push({ pos: 'B2', bezeichnung: `Gewindestange M${d} Streichbalken–Wand, 2 Scheiben ≥ ${3 * d}×${3 * d}×${Math.ceil(0.3 * d)} mm, 2 Muttern`, querschnitt: `M${d}`, laenge: lWandBolzen, anzahl: nWand * nB });
+  mat.push({ pos: 'LV', bezeichnung: 'Lastverteilholz innen (Wandinnenseite) je Wandbolzen', querschnitt: '10/10 cm', laenge: 400, anzahl: nWand * nB });
+  mat.push({ pos: 'Ke', bezeichnung: 'Keilpaare (Strebenfuß nachspannen, Spalt Streichbalken–Wand füllen)', querschnitt: '–', laenge: 0, anzahl: (fach + 2) * nB });
+  mat.push({ pos: 'EN', bezeichnung: 'Erdnägel / Querbalken als Widerlager für die Treiblade', querschnitt: '–', laenge: 0, anzahl: 0, bemerkung: `nach Boden; ΣH_d je Bock ${kN(sumHd)}` });
+
+  // ---------- Zuschnitt ----------
+  const zus: string[] = [];
+  lv.forEach((l, i) => {
+    zus.push(`Strebe ${i + 1}: Gesamtlänge (Klauenecke bis Klauenecke, auf der Mittellinie) ${m(l.Lax, 3)}; beide Kanten zwischen den Klauen ${m(l.kante, 3)}. Kopf und Fuß als Klaue mit zwei rechtwinklig zueinander stehenden Flächen, Ecke genau auf der Mittellinie: lotrechte Fläche ${cm(hh / cosA)} hoch, waagerechte Fläche ${cm(hh / sinA)} lang. Winkel zwischen lotrechter Fläche und Strebenkante ${grad(90 - e.winkel)}, zwischen waagerechter Fläche und Strebenkante ${grad(e.winkel)}.`);
+  });
+  zus.push(`Sägeeinstellung (Gehrung gegenüber dem rechtwinkligen Schnitt): lotrechte Fläche ${grad(e.winkel)}, waagerechte Fläche ${grad(90 - e.winkel)}. Zuschnitt immer von der Mittellinie aus anreißen (Handbuch S. 102).${e.winkel > 45 ? ' Gehrungen über 45° erfordern eine Zimmereisäge (bis 60°) oder eine Schablone.' : ''}`);
+  zus.push(`Streichbalken ${m(streichLaenge)}; Treiblade ${m(treibLaenge)}; Knaggen ${lv.map((_, i) => m(knaggeL(nKnagge[i]!))).join(' / ')} lang.`);
+  if (zangen.length) zus.push(`Zangen waagerecht in den Höhen ${zangen.map((z) => m(z.y)).join(', ')} über Gelände, beidseitig (lotrechter Abstand ${m(dy)} ≙ ${m(sZ)} entlang der Strebe).`);
+
+  // ---------- Bohrungen ----------
+  const bohr: Bohrung[] = [];
+  const wandBolzenY: number[] = [];
+  const yUnten = yT + ab.a3t;
+  const yOben = yT + streichLaenge - ab.a3t;
+  for (let i = 0; i < nWand; i++) wandBolzenY.push(nWand === 1 ? (yUnten + yOben) / 2 : yUnten + ((yOben - yUnten) * i) / (nWand - 1));
+  bohr.push({ bauteil: 'Streichbalken', lage: `mittig in der Breite, Höhen über Gelände: ${wandBolzenY.map((y) => m(y)).join(', ')} (Abstand ≥ ${cm(7 * d)}; nicht in Knaggenbolzen-Lage)`, durchmesser: d + 1, tiefe: `durchgehend ${cm(e.streich.t)}`, anzahl: nWand * nB, verbindungsmittel: `Gewindestange M${d}, Wandseite flächenbündig eingelassen` });
+  bohr.push({ bauteil: 'Mauerwerk', lage: 'in Flucht der Streichbalkenbohrungen', durchmesser: d + 4, tiefe: `durchgehend ${cm(e.wand.dicke)} (Diamant-Kernbohrung, erschütterungsfrei)`, anzahl: nWand * nB, verbindungsmittel: `Gewindestange M${d}, innen Lastverteilholz` });
+  lv.forEach((l, i) => {
+    const y0 = kopfOben(l);
+    bohr.push({ bauteil: `Kopfknagge ${i + 1} + Streichbalken`, lage: `Knagge-Unterkante auf ${m(y0, 3)} über Gelände; Bolzen in Achse, erster ${cm(ab.a3t)} über Knaggen-Unterkante, dann alle ${cm(ab.a1)}`, durchmesser: d + 1, tiefe: `durchgehend ${cm(tKnagge + e.streich.t)}`, anzahl: nKnagge[i]! * nB, verbindungsmittel: `Bolzen M${d}, Mutter wandseitig eingelassen` });
+    bohr.push({ bauteil: `Fußknagge ${i + 1} + Treiblade`, lage: `Knagge-Vorderkante bei ${m(l.xFuss, 3)} von der Wand; erster Bolzen ${cm(ab.a3t)} hinter der Vorderkante, dann alle ${cm(ab.a1)}`, durchmesser: d + 1, tiefe: `durchgehend ${cm(tKnagge + e.treib.h)}`, anzahl: nKnagge[i]! * nB, verbindungsmittel: `Bolzen M${d}` });
+  });
+
+  // ---------- Montage ----------
+  const montage = [
+    `Trümmerschatten (mind. 1/3 der Objekthöhe) absperren; Arbeiten unterhalb der Montagestelle einstellen (Handbuch S. 45/74).`,
+    `Treiblade rechtwinklig zur Wand mit dem Kopf gegen die Wand legen; Hohlstellen unter den Strebenfüßen mit Füllhölzern unterfüttern.`,
+    `Fußknaggen mit der Vorderkante in ${lv.map((l) => m(l.xFuss, 2)).join(' / ')} Abstand von der Wand aufbolzen. Treiblade mit Erdnägeln (oben gegen Ausknicken gesichert) und Querbalken am Ende fixieren.`,
+    'Streichbalken mit vormontierten Kopfknaggen aufrichten und gegen Umfallen sichern; Spalt zur Wand mit Hölzern/Keilen füllen.',
+    'Strebe(n) von unten nach oben einstellen: Klaue unter die Kopfknagge schwenken, Fuß vor die Fußknagge setzen.',
+    'Streben erschütterungsarm mit Keilpaaren (oder hydraulischem Spreizer) am Fuß anspannen, danach sichern.',
+    'Streichbalken mit der Wand verbolzen (Kernbohrung, Gewindestange, innen Lastverteilholz).',
+    `Zangen beidseitig waagerecht anschrauben (Abstand ≤ ${m(sZ)} entlang der Strebe).`,
+    'Benachbarte Böcke über Kreuz verschwerten (Streichbalken und Streben).',
+    'Keile und Verbindungen regelmäßig kontrollieren und nachziehen.',
+  ];
+
+  // ---------- Zeichnungen ----------
+  const zeichnungen = [
+    { titel: 'Seitenansicht Strebstützbock', svg: zeichneBock(e, lv, zangen, streichLaenge, treibLaenge, wandBolzenY, nKnagge, knaggeL) },
+    ...lv.map((l, i) => ({ titel: `Zuschnitt Strebe ${i + 1}`, svg: zeichneStrebeZuschnitt(e, l) })),
+  ];
+
+  return {
+    titel: `Strebstützbock ${fach}-fach (Wandabstützung)`,
+    kennwerte: [
+      { name: 'Böcke', wert: `${nB} Stück, Abstand ${m(abstand)} (max. nach Tabelle ${m(aTab)})` },
+      { name: 'Strebenwinkel', wert: grad(e.winkel) },
+      ...lv.map((l, i) => ({ name: `Strebe ${i + 1}: Anschluss / Fußabstand`, wert: `${m(l.h)} / ${m(l.xFuss)} (Wand bis Fußknagge)` })),
+      ...lv.map((l, i) => ({ name: `Strebe ${i + 1}: H_d / N_d / auftreibend V_d`, wert: `${kN(l.Hd)} / ${kN(l.Nd)} / ${kN(l.Vd)}` })),
+      { name: 'Bemessungs-Kippmoment je m Wand', wert: `${zahl(mD, 2)} kNm/m` },
+      { name: 'kmod / Holz', wert: `${zahl(km)} / ${holz.id}` },
+    ],
+    nachweise,
+    hinweise,
+    material: mat,
+    zuschnitt: zus,
+    bohrungen: bohr,
+    montage,
+    zeichnungen,
+  };
+}
+
+function leer(text: string): Ergebnis {
+  return { titel: 'Strebstütze', kennwerte: [], nachweise: [], hinweise: [{ stufe: 'fehler', text }], material: [], zuschnitt: [], bohrungen: [], montage: [], zeichnungen: [] };
+}
+
+function zeichneBock(
+  e: StrebeEingabe, lv: StrebeLevel[], zangen: { y: number; laenge: number }[], streichLaenge: number, treibLaenge: number,
+  wandBolzenY: number[], nKnagge: number[], knaggeL: (n: number) => number,
+): string {
+  const s = new Skizze(1.1);
+  const a = e.winkel * RAD;
+  const ts = e.streich.t;
+  const yT = e.treib.h;
+  const hh = e.strebe.h / 2;
+  const tk = e.strebe.h;
+  const Hw = e.wand.hoehe;
+  const tw = e.wand.dicke;
+  s.boden(-tw - 400, treibLaenge + 400, 0);
+  s.rect(-tw, 0, tw, Hw, FARBE.wand, FARBE.wandRand);
+  s.text(-tw / 2, Hw + 150, 'Wand', { groesse: 0.9 });
+  s.rect(0, 0, treibLaenge, yT, FARBE.holz2);
+  s.rect(0, yT, ts, streichLaenge, FARBE.holz2);
+  for (const z of zangen) s.rect(0, z.y - 120, z.laenge, 240, 'rgba(160,120,60,.30)', FARBE.holzRand);
+  lv.forEach((l, i) => {
+    const K: [number, number] = [ts, l.h];
+    const Ko: [number, number] = [ts + hh / Math.sin(a), l.h];
+    const Ku: [number, number] = [ts, l.h - hh / Math.cos(a)];
+    const F: [number, number] = [l.xFuss, yT];
+    const Fo: [number, number] = [l.xFuss, yT + hh / Math.cos(a)];
+    const Fu: [number, number] = [l.xFuss - hh / Math.sin(a), yT];
+    s.poly([K, Ko, Fo, F, Fu, Ku], FARBE.holz);
+    const kl = knaggeL(nKnagge[i]!);
+    s.rect(ts, l.h, tk, kl, FARBE.holz2);
+    s.rect(l.xFuss, yT, kl, tk, FARBE.holz2);
+    s.linie(ts, l.h, l.xFuss, yT, FARBE.mass, 0.6, '10 8');
+    s.winkel(l.xFuss, yT, Math.min(700, l.Lax * 0.22), 180 - e.winkel, 180, grad(e.winkel));
+    s.mass(-tw, 0, -tw, l.h, 300 + i * 320, m(l.h));
+    s.mass(0, 0, l.xFuss, 0, -260 - i * 300, m(l.xFuss));
+    const mx = (ts + l.xFuss) / 2, my = (l.h + yT) / 2;
+    s.text(mx + 160, my + 160, `S${i + 1} = ${m(l.Lax, 3)}`, { farbe: FARBE.mass, fett: true, drehung: -e.winkel });
+  });
+  for (const y of wandBolzenY) {
+    s.linie(-tw - 80, y, ts + 80, y, FARBE.bolzen, 2.4);
+  }
+  s.mass(ts, yT, ts, yT + streichLaenge, -0.001, '');
+  return s.svg(0.06);
+}
+
+function zeichneStrebeZuschnitt(e: StrebeEingabe, l: StrebeLevel): string {
+  // Strebe waagerecht dargestellt (Kopf links), y = quer zur Achse, obere Kante = Außenseite
+  const s = new Skizze(0.55);
+  const a = e.winkel * RAD;
+  const hh = e.strebe.h / 2;
+  const tA = Math.tan(a);
+  const K: [number, number] = [0, 0];
+  const Ko: [number, number] = [hh / tA, hh];
+  const Ku: [number, number] = [hh * tA, -hh];
+  const F: [number, number] = [l.Lax, 0];
+  const Fo: [number, number] = [l.Lax - hh * tA, hh];
+  const Fu: [number, number] = [l.Lax - hh / tA, -hh];
+  s.poly([K, Ko, Fo, F, Fu, Ku], FARBE.holz);
+  s.linie(-150, 0, l.Lax + 150, 0, FARBE.mass, 0.6, '10 8');
+  s.mass(0, 0, l.Lax, 0, hh + 420, `Länge auf Mittellinie ${m(l.Lax, 3)}`);
+  s.mass(Ko[0], hh, Fo[0], hh, 200, `Kante ${m(l.kante, 3)}`);
+  s.mass(Ku[0], -hh, Fu[0], -hh, -200, `Kante ${m(l.kante, 3)}`);
+  s.text(Ko[0] + 60, hh + 60, grad(e.winkel), { farbe: FARBE.warn, fett: true, anker: 'start' });
+  s.text(Ku[0] + 60, -hh - 140, grad(90 - e.winkel), { farbe: FARBE.warn, fett: true, anker: 'start' });
+  s.text(Fo[0] - 60, hh + 60, grad(90 - e.winkel), { farbe: FARBE.warn, fett: true, anker: 'end' });
+  s.text(Fu[0] - 60, -hh - 140, grad(e.winkel), { farbe: FARBE.warn, fett: true, anker: 'end' });
+  s.text(-200, 0, 'Kopf', { anker: 'end', fett: true });
+  s.text(l.Lax + 200, 0, 'Fuß', { anker: 'start', fett: true });
+  s.text(l.Lax / 2, -hh - 520, `Klaue: lotr. ${cm(hh / Math.cos(a))} / waagr. ${cm(hh / Math.sin(a))}`, { groesse: 0.9 });
+  return s.svg(0.05);
+}

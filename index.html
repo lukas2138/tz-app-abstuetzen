@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Abstützungen – TZ-App</title>
+  <meta name="description" content="Abstützungen bei Gebäudeschäden berechnen: Lasten, Nachweise nach EC5 und Praxishandbuch, Montageplan mit Maßen, Winkeln, Bohrungen und Materialliste.">
+  <meta name="theme-color" content="#003399">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <script type="module" src="/src/main.ts"></script>
+</head>
+<body>
+  <header class="kopf">
+    <a class="knopf-start" href="https://lukas2138.github.io/tz-app-startseite/" title="Zur Übersicht aller TZ-Apps">←&nbsp;<span class="nur-breit">Alle </span>Apps</a>
+    <h1>Abstützungen</h1>
+    <span class="kopf-hinweis">Daten bleiben lokal auf diesem Gerät</span>
+    <button class="knopf primaer" id="btn-drucken" title="Montageplan drucken oder als PDF speichern">⎙ Montageplan<span class="nur-breit"> drucken / PDF</span></button>
+  </header>
+
+  <nav class="art-wahl" id="arten" aria-label="Abstützart"></nav>
+
+  <div class="raster">
+    <main class="eingabe" id="formular"></main>
+    <section class="ausgabe" id="ergebnis" aria-live="polite"></section>
+  </div>
+
+  <footer class="fuss">
+    Grundlagen: F. Blockhaus, Praxishandbuch Abstütztechnik · DIN EN 1995-1-1 (EC5) mit NA · DIN EN 338 · DIN EN 1990/1991 · FEMA US&amp;R Shoring Operations Guide ·
+    <a href="./impressum.html">Impressum</a> ·
+    <a href="https://github.com/lukas2138/tz-app-abstuetzen" target="_blank" rel="noopener">Quellcode</a>
+  </footer>
+</body>
+</html>

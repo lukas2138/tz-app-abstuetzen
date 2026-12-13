@@ -1,0 +1,221 @@
+// Formular-Beschreibung aller Abstützarten (Felder, Standardwerte, Hilfetexte).
+
+export type Wert = number | string | boolean;
+
+export interface Feld {
+  id: string;
+  label: string;
+  typ: 'zahl' | 'auswahl' | 'check';
+  einheit?: string;
+  standard: Wert;
+  min?: number;
+  max?: number;
+  schritt?: number;
+  optionen?: [string, string][];
+  hilfe?: string;
+  /** nur anzeigen, wenn Bedingung erfüllt */
+  wenn?: (w: Record<string, Wert>) => boolean;
+}
+
+export interface Gruppe {
+  titel: string;
+  felder: Feld[];
+  hinweis?: string;
+}
+
+export type ArtId = 'decke' | 'kreuz' | 'wand' | 'spreize' | 'schraeg';
+
+export const ARTEN: { id: ArtId; titel: string; kurz: string; text: string }[] = [
+  { id: 'decke', titel: 'Decke lotrecht abstützen', kurz: 'Decke', text: 'Holzstützen/Schwelljoch, Schalungsstützen oder EGS-Türme unter einer Decke' },
+  { id: 'kreuz', titel: 'Kreuzholzstapel', kurz: 'Kreuzstapel', text: 'hohe Vertikallasten auf kleiner Fläche, Säulenersatz' },
+  { id: 'wand', titel: 'Wand – Strebstütze', kurz: 'Strebstütze', text: 'Strebstützbock 1- bis 3-fach gegen Umkippen einer Wand' },
+  { id: 'spreize', titel: 'Spreize / Sprengwerk', kurz: 'Sprengwerk', text: 'waagerechte Abstützung zwischen zwei Wänden' },
+  { id: 'schraeg', titel: 'Schräge Decke', kurz: 'Schräge Decke', text: 'Rutschfläche – lotrechte oder Rechtwinkelmethode' },
+];
+
+const nachbeben = (w: Record<string, Wert>): boolean => w.nachbeben === true;
+void nachbeben;
+
+export const HOLZ: Gruppe = {
+  titel: 'Holz und Einsatzdauer',
+  felder: [
+    { id: 'holz', label: 'Festigkeitsklasse', typ: 'auswahl', standard: 'C24', optionen: [['C24', 'C24 Nadelholz (S10 / alte GK II)'], ['C30', 'C30 Nadelholz (S13)'], ['GL24h', 'GL24h Brettschichtholz'], ['D30', 'D30 Laubholz (Eiche)']], hilfe: 'Nur sortiertes, gekennzeichnetes Holz einer Klasse zuordnen. Unsortiertes Holz nicht als tragend ansetzen.' },
+    { id: 'nkl', label: 'Feuchte / Nutzungsklasse', typ: 'auswahl', standard: '2', optionen: [['1', 'NKL 1 – beheizter Innenraum'], ['2', 'NKL 2 – überdacht, trockenes Holz'], ['3', 'NKL 3 – bewittert, nasses oder frisches Holz']], hilfe: 'NKL 3 reduziert zusätzlich die Handbuchwerte um 1/3 (Handbuch S. 114).' },
+    { id: 'kled', label: 'Standzeit der Abstützung', typ: 'auswahl', standard: 'mittel', optionen: [['kurz', 'unter 1 Woche'], ['mittel', '1 Woche bis 6 Monate'], ['lang', '6 Monate bis 10 Jahre']], hilfe: 'Bestimmt kmod (Klasse der Lasteinwirkungsdauer nach EC5).' },
+    { id: 'nachbeben', label: 'Nachbeben, Erschütterungen oder erneutes Schadensereignis möglich', typ: 'check', standard: false, hilfe: 'Aussteifung 10 % statt 2 % der Vertikallast (FEMA); keine Flächenfachwerke (Handbuch S. 41).' },
+  ],
+};
+
+export const LAST: Gruppe = {
+  titel: 'Lastermittlung Decke',
+  hinweis: 'Wichten nach Handbuch (Beton/Mauerwerk bis 25 kN/m³). Faustregel FEMA/Handbuch: Massivbau – 2 intakte Geschosse tragen 1 zerstörtes; Holz-/Stahlskelettbau – 1 intaktes Geschoss trägt 1 zerstörtes. Aufliegender Schutt kommt hinzu.',
+  felder: [
+    { id: 'deckenart', label: 'Deckenart', typ: 'auswahl', standard: 'stb', optionen: [['stb', 'Stahlbeton-Massivdecke'], ['holz', 'Holzbalkendecke / Fertigteildecke (Eigenlast eingeben)']] },
+    { id: 'dicke', label: 'Dicke tragende Decke', typ: 'zahl', einheit: 'cm', standard: 20, min: 5, max: 60, schritt: 1, wenn: (w) => w.deckenart === 'stb' },
+    { id: 'eigenlast', label: 'Eigenlast der Decke', typ: 'zahl', einheit: 'kN/m²', standard: 0, min: 0, max: 20, schritt: 0.1, hilfe: 'aus Bauplänen/Herstellerangaben bzw. Schichtaufbau ermitteln', wenn: (w) => w.deckenart === 'holz' },
+    { id: 'aufbau', label: 'Fußbodenaufbau (Estrich o. ä.)', typ: 'zahl', einheit: 'cm', standard: 6, min: 0, max: 30, schritt: 1, hilfe: 'mit 25 kN/m³ angesetzt (sichere Seite)' },
+    { id: 'anzahlDecken', label: 'abzutragende Decken (übereinander)', typ: 'zahl', standard: 1, min: 1, max: 6, schritt: 1 },
+    { id: 'schutt', label: 'Schutthöhe auf der Decke', typ: 'zahl', einheit: 'cm', standard: 0, min: 0, max: 300, schritt: 5 },
+    { id: 'schuttWichte', label: 'Wichte Schutt', typ: 'zahl', einheit: 'kN/m³', standard: 18.9, min: 5, max: 25, schritt: 0.1, hilfe: 'FEMA: 10 psf je Zoll ≙ 18,9 kN/m³' },
+    { id: 'nutzlast', label: 'Nutzlast', typ: 'auswahl', standard: 'rettung', optionen: [['rettung', 'Rettungskräfte 0,72 kN/m² (FEMA)'], ['a2', 'Wohnen A2 1,5 kN/m²'], ['a3', 'Wohnen A3 / Büro 2,0 kN/m²'], ['keine', 'keine (gesperrt)']] },
+    { id: 'zusatzG', label: 'weitere ständige Last', typ: 'zahl', einheit: 'kN/m²', standard: 0, min: 0, max: 50, schritt: 0.1, hilfe: 'z. B. Einbauten, Maschinen, abgehängte Decke' },
+  ],
+};
+
+const HOLZQS = (id: string, label: string, b: number, h: number, hilfe?: string): Feld[] => [
+  { id: id + 'B', label: `${label} – Breite`, typ: 'zahl', einheit: 'cm', standard: b, min: 4, max: 40, schritt: 1, hilfe },
+  { id: id + 'H', label: `${label} – Höhe`, typ: 'zahl', einheit: 'cm', standard: h, min: 4, max: 40, schritt: 1 },
+];
+
+const UNTERGRUND: Feld[] = [
+  { id: 'untergrund', label: 'Untergrund', typ: 'auswahl', standard: 'beton', optionen: [['beton', 'Betonboden / tragende Decke'], ['boden', 'Erdreich / weicher Untergrund']] },
+  { id: 'sigma', label: 'Sohlwiderstand (Bemessungswert)', typ: 'zahl', einheit: 'kN/m²', standard: 100, min: 10, max: 1000, schritt: 10, hilfe: 'Vom Baufachberater festlegen lassen – Eingabewert, kein Normwert.', wenn: (w) => w.untergrund === 'boden' },
+];
+
+export const FORMULARE: Record<ArtId, Gruppe[]> = {
+  decke: [
+    {
+      titel: 'Raum und Abstützbereich',
+      felder: [
+        { id: 'system', label: 'System', typ: 'auswahl', standard: 'holz', optionen: [['holz', 'Holzstützen / Schwelljoch'], ['schalung', 'Schalungsstützen (EN 1065)'], ['egs', 'EGS-Stütztürme']] },
+        { id: 'lichteHoehe', label: 'lichte Höhe (Boden bis UK Decke)', typ: 'zahl', einheit: 'm', standard: 2.6, min: 0.5, max: 12, schritt: 0.01 },
+        { id: 'laenge', label: 'Länge Abstützbereich (Jochrichtung)', typ: 'zahl', einheit: 'm', standard: 4, min: 0.3, max: 40, schritt: 0.05 },
+        { id: 'breite', label: 'Breite Abstützbereich', typ: 'zahl', einheit: 'm', standard: 3, min: 0.3, max: 40, schritt: 0.05 },
+        { id: 'jochabstand', label: 'max. Abstand der Joche / Türme', typ: 'zahl', einheit: 'm', standard: 1.0, min: 0.3, max: 3, schritt: 0.05, hilfe: 'Spannweite der geschädigten Decke zwischen den Abstützungen – je stärker geschädigt, desto kleiner.' },
+        { id: 'schalungZul', label: 'zul. Last je Schalungsstütze', typ: 'zahl', einheit: 'kN', standard: 20, min: 5, max: 100, schritt: 1, hilfe: 'Handbuch: 20 kN (EN 1065). Höhere Werte nur nach Herstellerangabe für die konkrete Auszugslänge.', wenn: (w) => w.system === 'schalung' },
+      ],
+    },
+    {
+      titel: 'Querschnitte',
+      felder: [
+        { id: 'stempelForm', label: 'Stempel', typ: 'auswahl', standard: 'kant', optionen: [['kant', 'Kantholz'], ['rund', 'Rundholz']], wenn: (w) => w.system === 'holz' },
+        ...HOLZQS('stempel', 'Stempel / Stützenkopfplatte', 14, 14).map((f) => ({ ...f, wenn: (w: Record<string, Wert>) => w.system !== 'egs' && (f.id === 'stempelB' || w.stempelForm !== 'rund' || w.system !== 'holz') })),
+        ...HOLZQS('unterzug', 'Unterzug (hochkant)', 14, 16).map((f) => ({ ...f, wenn: (w: Record<string, Wert>) => w.system !== 'egs' })),
+        ...HOLZQS('schwelle', 'Schwelle (liegend)', 16, 14).map((f) => ({ ...f, wenn: (w: Record<string, Wert>) => w.system !== 'egs' })),
+        { id: 'keilmass', label: 'Keilmaß (Abzug für Keilpaar)', typ: 'zahl', einheit: 'mm', standard: 20, min: 0, max: 100, schritt: 1, hilfe: 'Handbuch: 15–20 mm; an die tatsächliche Keilpaar-Dicke anpassen.', wenn: (w) => w.system === 'holz' },
+        ...UNTERGRUND,
+      ],
+    },
+    LAST,
+    HOLZ,
+  ],
+  kreuz: [
+    {
+      titel: 'Last auf den Stapel',
+      felder: [
+        { id: 'lastart', label: 'Lastangabe', typ: 'auswahl', standard: 'flaeche', optionen: [['flaeche', 'aus Lastermittlung × Einzugsfläche'], ['direkt', 'Einzellast direkt (z. B. Stütze, Tabelle Pendelstützen)']] },
+        { id: 'einzug', label: 'Einzugsfläche', typ: 'zahl', einheit: 'm²', standard: 6, min: 0.1, max: 200, schritt: 0.1, wenn: (w) => w.lastart === 'flaeche' },
+        { id: 'gk', label: 'ständige Last G_k', typ: 'zahl', einheit: 'kN', standard: 100, min: 0, max: 50000, schritt: 1, wenn: (w) => w.lastart === 'direkt' },
+        { id: 'qk', label: 'veränderliche Last Q_k', typ: 'zahl', einheit: 'kN', standard: 0, min: 0, max: 50000, schritt: 1, wenn: (w) => w.lastart === 'direkt' },
+      ],
+    },
+    {
+      titel: 'Stapel',
+      felder: [
+        ...HOLZQS('k', 'Kantholz (liegend)', 12, 12, 'Breite = Auflagefläche, Höhe = Lagenhöhe'),
+        { id: 'holzLaenge', label: 'Kantholzlänge', typ: 'zahl', einheit: 'm', standard: 1.2, min: 0.4, max: 6, schritt: 0.05 },
+        { id: 'hoehe', label: 'Höhe Untergrund bis UK Bauteil', typ: 'zahl', einheit: 'm', standard: 1.5, min: 0.2, max: 10, schritt: 0.01 },
+        { id: 'nFest', label: 'Stapelgröße', typ: 'auswahl', standard: '0', optionen: [['0', 'automatisch'], ['2', '2 × 2'], ['3', '3 × 3'], ['4', '4 × 4'], ['5', '5 × 5'], ['6', '6 × 6']] },
+        ...UNTERGRUND,
+      ],
+    },
+    LAST,
+    HOLZ,
+  ],
+  wand: [
+    {
+      titel: 'Wand',
+      felder: [
+        { id: 'wandHoehe', label: 'Wandhöhe über Gelände', typ: 'zahl', einheit: 'm', standard: 6, min: 1, max: 25, schritt: 0.05 },
+        { id: 'wandDicke', label: 'Wanddicke (tragend)', typ: 'zahl', einheit: 'cm', standard: 36.5, min: 10, max: 100, schritt: 0.5, hilfe: 'Handbuch: Außenwände Altbau 36–50 cm, tragende Innenwände 24 cm' },
+        { id: 'wandBreite', label: 'abzustützende Wandbreite', typ: 'zahl', einheit: 'm', standard: 4, min: 0.5, max: 60, schritt: 0.05 },
+        { id: 'wichte', label: 'Baustoff', typ: 'auswahl', standard: '25', optionen: [['25', 'Mauerwerk / Beton (Handbuch: bis 25 kN/m³)'], ['10', 'Holz (Handbuch: bis 10 kN/m³)']] },
+        { id: 'auslenkung', label: 'Schiefstellung am Wandkopf', typ: 'zahl', einheit: 'cm', standard: 5, min: 0, max: 100, schritt: 0.5, hilfe: 'mit Lot/Theodolit messen; nach außen gerichtet' },
+        { id: 'windzone', label: 'Windzone (DIN EN 1991-1-4/NA)', typ: 'auswahl', standard: '2', optionen: [['1', 'WZ 1'], ['2', 'WZ 2'], ['3', 'WZ 3'], ['4', 'WZ 4']], hilfe: 'Binnenland. Küste/Inseln/Höhenlagen > 800 m: Fachplaner.' },
+        { id: 'gebaeudehoehe', label: 'Gebäudehöhe', typ: 'zahl', einheit: 'm', standard: 9, min: 1, max: 25, schritt: 0.5 },
+        { id: 'cp', label: 'Lage der Wand', typ: 'auswahl', standard: 'gebaeude', optionen: [['gebaeude', 'Außenwand eines Gebäudes (c_p,net 1,6)'], ['freistehend', 'freistehende Wand / Giebel (c_p,net 3,4)'], ['keiner', 'kein Wind (geschützt)']] },
+      ],
+    },
+    {
+      titel: 'Strebstützbock',
+      felder: [
+        { id: 'h1', label: 'Anschlusshöhe Strebe 1', typ: 'zahl', einheit: 'm', standard: 5, min: 0.5, max: 20, schritt: 0.05, hilfe: 'Druckpunkt in Höhe der Deckenauflager ansetzen (Handbuch S. 17)' },
+        { id: 'h2', label: 'Anschlusshöhe Strebe 2 (0 = keine)', typ: 'zahl', einheit: 'm', standard: 0, min: 0, max: 20, schritt: 0.05 },
+        { id: 'h3', label: 'Anschlusshöhe Strebe 3 (0 = keine)', typ: 'zahl', einheit: 'm', standard: 0, min: 0, max: 20, schritt: 0.05 },
+        { id: 'winkel', label: 'Strebenwinkel zur Waagerechten', typ: 'zahl', einheit: '°', standard: 60, min: 30, max: 60, schritt: 1, hilfe: 'ASH 60°, EGS 45°, FEMA 30–60°' },
+        { id: 'bockAbstand', label: 'max. Bockabstand (0 = Handbuchtabelle)', typ: 'zahl', einheit: 'm', standard: 0, min: 0, max: 3, schritt: 0.05 },
+        ...HOLZQS('strebe', 'Strebe', 20, 24, 'Höhe liegt in der Strebenebene'),
+        { id: 'streichB', label: 'Streichbalken – Breite', typ: 'zahl', einheit: 'cm', standard: 24, min: 8, max: 40, schritt: 1 },
+        { id: 'streichT', label: 'Streichbalken – Dicke', typ: 'zahl', einheit: 'cm', standard: 20, min: 8, max: 40, schritt: 1 },
+        ...HOLZQS('treib', 'Treiblade', 24, 20),
+        { id: 'bolzen', label: 'Bolzen', typ: 'auswahl', standard: '20', optionen: [['16', 'M16'], ['20', 'M20 (Handbuch: mind. M20)'], ['24', 'M24']] },
+        { id: 'sigma', label: 'Sohlwiderstand unter Treiblade (Bemessungswert)', typ: 'zahl', einheit: 'kN/m²', standard: 150, min: 10, max: 2000, schritt: 10, hilfe: 'Eingabewert – vom Baufachberater festlegen lassen; auf Beton/Pflaster entsprechend höher.' },
+      ],
+    },
+    HOLZ,
+  ],
+  spreize: [
+    {
+      titel: 'Wände',
+      felder: [
+        { id: 'abstand', label: 'lichter Abstand der Wände', typ: 'zahl', einheit: 'm', standard: 6, min: 1, max: 15, schritt: 0.05 },
+        { id: 'wandHoehe', label: 'Höhe der abzustützenden Wand', typ: 'zahl', einheit: 'm', standard: 9, min: 1, max: 25, schritt: 0.05 },
+        { id: 'wandDicke', label: 'Wanddicke', typ: 'zahl', einheit: 'cm', standard: 36.5, min: 10, max: 100, schritt: 0.5 },
+        { id: 'wandBreite', label: 'abzustützende Wandbreite', typ: 'zahl', einheit: 'm', standard: 6, min: 0.5, max: 60, schritt: 0.05 },
+        { id: 'wichte', label: 'Baustoff', typ: 'auswahl', standard: '25', optionen: [['25', 'Mauerwerk / Beton (bis 25 kN/m³)'], ['10', 'Holz (bis 10 kN/m³)']] },
+        { id: 'auslenkung', label: 'Schiefstellung am Wandkopf', typ: 'zahl', einheit: 'cm', standard: 3, min: 0, max: 100, schritt: 0.5 },
+        { id: 'windzone', label: 'Windzone', typ: 'auswahl', standard: '2', optionen: [['1', 'WZ 1'], ['2', 'WZ 2'], ['3', 'WZ 3'], ['4', 'WZ 4']] },
+        { id: 'gebaeudehoehe', label: 'Gebäudehöhe', typ: 'zahl', einheit: 'm', standard: 9, min: 1, max: 25, schritt: 0.5 },
+        { id: 'cp', label: 'Lage der Wand', typ: 'auswahl', standard: 'freistehend', optionen: [['gebaeude', 'Außenwand eines Gebäudes (c_p,net 1,6)'], ['freistehend', 'freigelegter Giebel (c_p,net 3,4)'], ['keiner', 'kein Wind']] },
+      ],
+    },
+    {
+      titel: 'Spreize / Sprengwerk',
+      felder: [
+        { id: 'bauform', label: 'Bauform', typ: 'auswahl', standard: 'sprengwerk', optionen: [['spreize', 'Spreize (nur Spreizbalken)'], ['sprengwerk', 'Sprengwerk (mit Streben oben und unten)']] },
+        { id: 'hoehe', label: 'Höhe Spreizbalkenachse über Gelände', typ: 'zahl', einheit: 'm', standard: 5, min: 0.5, max: 20, schritt: 0.05 },
+        { id: 'versatz', label: 'Strebenanschluss über/unter Spreizbalken', typ: 'zahl', einheit: 'm', standard: 1.0, min: 0.3, max: 4, schritt: 0.05, wenn: (w) => w.bauform === 'sprengwerk' },
+        { id: 'winkel', label: 'Strebenwinkel zur Waagerechten', typ: 'zahl', einheit: '°', standard: 40, min: 20, max: 60, schritt: 1, wenn: (w) => w.bauform === 'sprengwerk' },
+        { id: 'achsabstand', label: 'max. Achsabstand der Spreizen', typ: 'zahl', einheit: 'm', standard: 2, min: 0.5, max: 5, schritt: 0.05 },
+        ...HOLZQS('spreiz', 'Spreizbalken', 20, 20),
+        ...HOLZQS('strebe', 'Strebe', 12, 12).map((f) => ({ ...f, wenn: (w: Record<string, Wert>) => w.bauform === 'sprengwerk' })),
+        { id: 'streichB', label: 'Streichbalken – Breite', typ: 'zahl', einheit: 'cm', standard: 24, min: 8, max: 40, schritt: 1 },
+        { id: 'streichT', label: 'Streichbalken – Dicke', typ: 'zahl', einheit: 'cm', standard: 8, min: 4, max: 40, schritt: 1 },
+        { id: 'bolzen', label: 'Bolzen', typ: 'auswahl', standard: '20', optionen: [['16', 'M16'], ['20', 'M20'], ['24', 'M24']] },
+        { id: 'verschwertet', label: 'benachbarte Spreizen waagerecht verschwertet', typ: 'check', standard: true },
+      ],
+    },
+    HOLZ,
+  ],
+  schraeg: [
+    {
+      titel: 'Schräge Platte',
+      felder: [
+        { id: 'methode', label: 'Methode', typ: 'auswahl', standard: 'lotrecht', optionen: [['lotrecht', 'Lotrechte Methode (Platte kann rutschen)'], ['rechtwinklig', 'Rechtwinkelmethode (Platte liegt fest)']], hilfe: 'Rechtwinkelmethode nur, wenn ein Verrutschen sicher ausgeschlossen ist (Handbuch S. 57).' },
+        { id: 'neigung', label: 'Neigung der Platte', typ: 'zahl', einheit: '°', standard: 20, min: 1, max: 59, schritt: 0.5 },
+        { id: 'hoeheUnten', label: 'Höhe UK Platte am unteren Ende', typ: 'zahl', einheit: 'm', standard: 0.8, min: 0.2, max: 10, schritt: 0.01 },
+        { id: 'laenge', label: 'Länge Abstützbereich entlang der Platte', typ: 'zahl', einheit: 'm', standard: 3, min: 0.5, max: 20, schritt: 0.05 },
+        { id: 'breite', label: 'Breite quer zur Falllinie', typ: 'zahl', einheit: 'm', standard: 2, min: 0.3, max: 30, schritt: 0.05 },
+        { id: 'reihenabstand', label: 'max. Abstand der Stützreihen', typ: 'zahl', einheit: 'm', standard: 1, min: 0.3, max: 3, schritt: 0.05 },
+      ],
+    },
+    {
+      titel: 'Querschnitte',
+      felder: [
+        ...HOLZQS('stempel', 'Stempel', 16, 16, 'Handbuch: ab 15/15 cm'),
+        ...HOLZQS('streich', 'Streichbalken', 16, 20),
+        ...HOLZQS('schwelle', 'Schwelle / Treiblade', 24, 10),
+        { id: 'keilmass', label: 'Keilmaß', typ: 'zahl', einheit: 'mm', standard: 20, min: 0, max: 100, schritt: 1 },
+        { id: 'bolzen', label: 'Bolzen', typ: 'auswahl', standard: '20', optionen: [['16', 'M16'], ['20', 'M20'], ['24', 'M24']] },
+      ],
+    },
+    { ...LAST, titel: 'Lastermittlung (je m² Plattenfläche)' },
+    HOLZ,
+  ],
+};
+
+export function standardwerte(art: ArtId): Record<string, Wert> {
+  const w: Record<string, Wert> = {};
+  for (const g of FORMULARE[art]) for (const f of g.felder) w[f.id] = f.standard;
+  return w;
+}
