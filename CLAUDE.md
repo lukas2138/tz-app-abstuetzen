@@ -22,3 +22,11 @@ Ausnahme: rein interne Änderungen ohne sichtbare Auswirkung (Refactoring, Tests
 - Sprache in Oberfläche, Anleitung, Commits und Issues: Deutsch.
 - `npm run build` (Typprüfung + Tests + Build) muss vor dem Push durchlaufen.
 - Darstellung hell/dunkel über `src/thema.ts` (Schlüssel `tz-thema`; gilt je Adresse, also nur für diese App); Druck immer schwarz auf weiß.
+- Verbindung zu einem Einsatztagebuch auf einem anderen Gerät (Issue #2): `src/kopplung.ts` (Technik, gleichlautend in
+  tz-app-einsatztagebuch, tz-app-meldung, tz-app-einsatzauftrag, tz-app-atemschutzueberwachung und tz-app-abstuetzen, samt
+  `test/kopplung.test.ts`) und `src/geraete.ts` (Bedienung, gleichlautend in den vier sendenden Apps). Änderungen überall
+  nachziehen, sonst verstehen sich die Apps nicht mehr. `VITE_PEER_SERVER` muss in allen Apps gleich sein.
+- Übergabe ans Einsatztagebuch: `src/etb.ts` wie in tz-app-meldung, Nachricht `tz-abstuetzung` { pdf }, neuer Tab über
+  `#abstuetzung-empfang`. Die PDF (`src/pdf.ts`) trägt die Eckdaten als `tz-abstuetzung.json`; das ETB liest sie in `src/abstuetzung.ts`.
+  PDF und Bildschirm müssen dieselben Werte zeigen (gemeinsam in `src/darstellung.ts`).
+  `src/pdfdaten.ts` gibt es gleichlautend in tz-app-meldung, tz-app-atemschutzueberwachung und tz-app-einsatztagebuch.

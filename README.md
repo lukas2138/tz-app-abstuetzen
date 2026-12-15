@@ -16,6 +16,12 @@ Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“**
 | Spreize / Sprengwerk | waagerechte Abstützung zwischen zwei Wänden |
 | Schräge Decke | lotrechte und Rechtwinkelmethode |
 
+## Übergabe ans Einsatztagebuch
+
+- **„→ An ETB übergeben“**: Montageplan als PDF mit Eckdaten an die App „Einsatztagebuch“ auf demselben Gerät.
+- **Verbindung zu einem anderen Gerät**: „⇆ Mit ETB verbinden“ koppelt die App über einen 6-stelligen Code mit dem Einsatztagebuch
+  auf einem anderen PC (WebRTC über PeerJS, Internet nötig). „→ An ETB übergeben“ geht dann in dessen Posteingang.
+
 ## Rechengrundlagen
 
 Jede Abstützung wird **doppelt** nachgewiesen; maßgebend ist der ungünstigere Wert:

@@ -2,7 +2,10 @@ import './style.css';
 import './thema';
 import { ARTEN, FORMULARE, standardwerte, type ArtId, type Feld, type Wert } from './formular';
 import { rechne } from './rechnen';
-import { ausnutzung, gesamtOk, zahl, type Ergebnis, type Nachweis, type Position } from './bemessung/typen';
+import { ausnutzung, gesamtOk, zahl, type Ergebnis, type Position } from './bemessung/typen';
+import { HAFTUNG, NACHWEIS_ERKLAERUNG, VERSCHNITT, fmtWert, holzbedarf } from './darstellung';
+import { ETB_ADRESSE, ETB_FENSTER, EtbBruecke, anEtbUebergeben } from './etb';
+import { etbGeraet } from './geraete';
 import type { Flaechenlast } from './bemessung/lasten';
 
 // ---------- Zustand ----------
@@ -83,13 +86,6 @@ function sichtbarkeitAktualisieren(): void {
 }
 
 // ---------- Ergebnis ----------
-const fmtWert = (n: Nachweis, x: number): string => {
-  if (n.einheit === 'N') return `${zahl(x / 1000, 1)} kN`;
-  if (n.einheit === 'mm') return `${zahl(x / 1000, 2)} m`;
-  if (n.einheit === '–') return zahl(x, 2);
-  return `${zahl(x, 2)} ${n.einheit}`;
-};
-
 function balken(eta: number): string {
   const p = Math.min(100, eta * 100);
   const kl = eta > 1 ? 'rot' : eta > 0.9 ? 'gelb' : 'gruen';
@@ -97,25 +93,11 @@ function balken(eta: number): string {
 }
 
 function materialSumme(mat: Position[]): string {
-  const holz = new Map<string, { lfm: number; vol: number }>();
-  for (const p of mat) {
-    const m = /^(\d+(?:,\d+)?)\/(\d+(?:,\d+)?) cm$/.exec(p.querschnitt);
-    if (!m || p.laenge <= 0 || p.anzahl <= 0) continue;
-    const b = Number(m[1]!.replace(',', '.')) / 100;
-    const h = Number(m[2]!.replace(',', '.')) / 100;
-    const lfm = (p.laenge / 1000) * p.anzahl;
-    const e = holz.get(p.querschnitt) ?? { lfm: 0, vol: 0 };
-    e.lfm += lfm;
-    e.vol += lfm * b * h;
-    holz.set(p.querschnitt, e);
-  }
-  if (!holz.size) return '';
-  let gesamt = 0;
-  const zeilen = [...holz.entries()].map(([q, e]) => {
-    gesamt += e.vol;
-    return `<tr><td>${esc(q)}</td><td class="r">${zahl(e.lfm, 1)} m</td><td class="r">${zahl(e.vol, 3)} m³</td></tr>`;
-  });
-  return `<h4>Holzbedarf je Querschnitt (ohne Verschnitt)</h4><table class="tab"><thead><tr><th>Querschnitt</th><th class="r">laufende Meter</th><th class="r">Volumen</th></tr></thead><tbody>${zeilen.join('')}<tr class="summe"><td>Summe</td><td></td><td class="r">${zahl(gesamt, 3)} m³</td></tr></tbody></table><p class="hinweis">Bestellmenge: Verschnitt (ca. 10–15 %) und Reserve zuschlagen; Längen auf Handelslängen aufrunden.</p>`;
+  const holz = holzbedarf(mat);
+  if (!holz.length) return '';
+  const gesamt = holz.reduce((s, h) => s + h.vol, 0);
+  const zeilen = holz.map((h) => `<tr><td>${esc(h.querschnitt)}</td><td class="r">${zahl(h.lfm, 1)} m</td><td class="r">${zahl(h.vol, 3)} m³</td></tr>`);
+  return `<h4>Holzbedarf je Querschnitt (ohne Verschnitt)</h4><table class="tab"><thead><tr><th>Querschnitt</th><th class="r">laufende Meter</th><th class="r">Volumen</th></tr></thead><tbody>${zeilen.join('')}<tr class="summe"><td>Summe</td><td></td><td class="r">${zahl(gesamt, 3)} m³</td></tr></tbody></table><p class="hinweis">${VERSCHNITT}</p>`;
 }
 
 function lastHtml(l: Flaechenlast): string {
@@ -147,10 +129,10 @@ function ergebnisHtml(e: Ergebnis, last?: Flaechenlast): string {
   ${e.bohrungen.length ? `<section class="karte"><h3>Bohrungen</h3><div class="tab-rahmen"><table class="tab"><thead><tr><th>Bauteil</th><th>Lage</th><th class="r">Ø mm</th><th>Tiefe</th><th class="r">Anzahl</th><th>Verbindungsmittel</th></tr></thead><tbody>${e.bohrungen.map((b) => `<tr><td>${esc(b.bauteil)}</td><td>${esc(b.lage)}</td><td class="r">${b.durchmesser}</td><td>${esc(b.tiefe)}</td><td class="r">${b.anzahl}</td><td>${esc(b.verbindungsmittel)}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
   ${e.material.length ? `<section class="karte"><h3>Materialliste</h3><div class="tab-rahmen"><table class="tab"><thead><tr><th>Pos.</th><th>Bauteil</th><th>Querschnitt</th><th class="r">Länge</th><th class="r">Stück</th><th>Bemerkung</th></tr></thead><tbody>${e.material.map((p) => `<tr><td>${esc(p.pos)}</td><td>${esc(p.bezeichnung)}</td><td>${esc(p.querschnitt)}</td><td class="r">${p.laenge > 0 ? zahl(p.laenge / 1000, 3) + ' m' : '–'}</td><td class="r">${p.anzahl > 0 ? p.anzahl : 'n. B.'}</td><td>${esc(p.bemerkung ?? '')}</td></tr>`).join('')}</tbody></table></div>${materialSumme(e.material)}</section>` : ''}
   ${e.montage.length ? `<section class="karte"><h3>Montageablauf</h3><ol class="liste-text">${e.montage.map((t) => `<li>${esc(t)}</li>`).join('')}</ol></section>` : ''}
-  ${e.nachweise.length ? `<section class="karte"><h3>Nachweise</h3><p class="hinweis">EC5 = Bemessungswerte (1,35 g + 1,5 q gegen k_mod·f_k/γ_M). HB = Gebrauchslast (g + q) gegen zulässige Werte aus dem Praxishandbuch bzw. Herstellerangaben. Maßgebend ist jeweils der ungünstigere Nachweis.</p><div class="tab-rahmen"><table class="tab nachweise"><thead><tr><th>Nachweis</th><th>Art</th><th class="r">vorhanden</th><th class="r">zulässig</th><th>Ausnutzung</th></tr></thead><tbody>${e.nachweise.map((n) => `<tr class="${ausnutzung(n) > 1 ? 'zu-hoch' : ''}"><td>${esc(n.titel)}<small>${esc(n.quelle)}${n.detail ? ' · ' + esc(n.detail) : ''}</small></td><td>${n.art}</td><td class="r">${fmtWert(n, n.ed)}</td><td class="r">${fmtWert(n, n.rd)}</td><td class="eta-zelle">${balken(ausnutzung(n))}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
+  ${e.nachweise.length ? `<section class="karte"><h3>Nachweise</h3><p class="hinweis">${NACHWEIS_ERKLAERUNG}</p><div class="tab-rahmen"><table class="tab nachweise"><thead><tr><th>Nachweis</th><th>Art</th><th class="r">vorhanden</th><th class="r">zulässig</th><th>Ausnutzung</th></tr></thead><tbody>${e.nachweise.map((n) => `<tr class="${ausnutzung(n) > 1 ? 'zu-hoch' : ''}"><td>${esc(n.titel)}<small>${esc(n.quelle)}${n.detail ? ' · ' + esc(n.detail) : ''}</small></td><td>${n.art}</td><td class="r">${fmtWert(n, n.ed)}</td><td class="r">${fmtWert(n, n.rd)}</td><td class="eta-zelle">${balken(ausnutzung(n))}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
   ${last ? lastHtml(last) : ''}
   ${info.length ? `<section class="karte"><h3>Hinweise</h3><ul class="liste-text">${info.map((h) => `<li>${esc(h.text)}</li>`).join('')}</ul></section>` : ''}
-  <section class="karte haftung"><p><strong>Hilfsmittel für die Einsatzplanung.</strong> Die Berechnung ersetzt nicht die Beurteilung vor Ort durch Baufachberater bzw. Statiker. Eingaben (Lasten, Schäden, Untergrund, Holzqualität) bestimmen das Ergebnis – sie sind vor Ort zu prüfen. Abstützungen regelmäßig kontrollieren und nachkeilen.</p></section>`;
+  <section class="karte haftung"><p><strong>Hilfsmittel für die Einsatzplanung.</strong> ${HAFTUNG}</p></section>`;
 }
 
 function zusatzpruefung(e: Ergebnis): void {
@@ -160,11 +142,16 @@ function zusatzpruefung(e: Ergebnis): void {
   }
 }
 
+/** zuletzt berechnetes Ergebnis; null, wenn die Berechnung nicht möglich war */
+let letztes: { ergebnis: Ergebnis; last?: Flaechenlast } | null = null;
+
 function berechnen(): void {
+  letztes = null;
   try {
     const { ergebnis, last } = rechne(zustand.art, zustand.werte[zustand.art]);
     zusatzpruefung(ergebnis);
     $('#ergebnis').innerHTML = ergebnisHtml(ergebnis, last);
+    letztes = { ergebnis, last };
   } catch (err) {
     $('#ergebnis').innerHTML = `<section class="status nok"><strong>Berechnung nicht möglich</strong><span>${esc(err instanceof Error ? err.message : String(err))}</span></section>`;
   }
@@ -177,6 +164,72 @@ function spaeter(): void {
     sichern();
     berechnen();
   }, 150);
+}
+
+// ---------- Übergabe an das Einsatztagebuch (Issue #2) ----------
+let toastZeit = 0;
+function melden(text: string, dauer = 3500): void {
+  const m = $('#toast');
+  m.textContent = text;
+  m.classList.add('sichtbar');
+  clearTimeout(toastZeit);
+  toastZeit = window.setTimeout(() => m.classList.remove('sichtbar'), dauer);
+}
+
+/** PDF des Stands von jetzt; die PDF-Erzeugung wird erst bei Bedarf geladen. */
+async function montageplan(): Promise<Uint8Array> {
+  // letzte Eingabe übernehmen, falls die Neuberechnung noch aussteht
+  clearTimeout(timer);
+  sichern();
+  berechnen();
+  if (!letztes) throw new Error('Die Berechnung ist mit diesen Eingaben nicht möglich – es gibt keinen Montageplan zum Übergeben.');
+  const { ergebnis, last } = letztes;
+  const art = ARTEN.find((a) => a.id === zustand.art)!.titel;
+  const einsatzstelle = zustand.einsatz.trim();
+  const { pdfErzeugen, skizzeAlsPng } = await import('./pdf');
+  const skizzen = [];
+  for (const z of ergebnis.zeichnungen) skizzen.push({ titel: z.titel, png: await skizzeAlsPng(z.svg) });
+  return pdfErzeugen({ einsatzstelle, art, ergebnis, last, erstellt: new Date(), skizzen });
+}
+
+function etbInit(): void {
+  const knopf = $<HTMLButtonElement>('#btn-etb');
+  const bruecke = new EtbBruecke(() => {
+    const einsatz = bruecke.tabs[0]?.einsatz;
+    knopf.title = bruecke.vorhanden
+      ? `Einsatztagebuch ist bereits geöffnet${einsatz ? ` („${einsatz}“)` : ''} – der Montageplan geht in diesen Tab.`
+      : 'Öffnet das Einsatztagebuch in einem neuen Tab.';
+  });
+  const mitKnopf = async (f: () => Promise<void>): Promise<void> => {
+    if (knopf.disabled) return;
+    knopf.disabled = true;
+    try {
+      await f();
+    } catch (e) {
+      melden(e instanceof Error ? e.message : String(e), 8000);
+    } finally {
+      knopf.disabled = false;
+    }
+  };
+  const ergebnisMelden = (r: { ok: boolean; text: string }, zusatz = ''): void => melden(`${r.ok ? '✓' : '⚠'} ${r.text}${r.ok ? zusatz : ''}`, 10000);
+
+  async function uebergeben(aufDiesemGeraet = false): Promise<void> {
+    if (anderesGeraet.gekoppelt && !aufDiesemGeraet) return anderesGeraet.uebergeben(montageplan);
+    if (bruecke.vorhanden) {
+      melden('Montageplan wird an das geöffnete Einsatztagebuch übergeben …');
+      const r = await bruecke.senden(await montageplan());
+      if (r) ergebnisMelden(r, ' Das Einsatztagebuch ist bereits in einem Tab geöffnet – bitte dorthin wechseln.');
+      else melden('Das Einsatztagebuch ist nicht mehr geöffnet. Bitte noch einmal „→ An ETB übergeben“ tippen – es öffnet sich dann neu.', 8000);
+      return;
+    }
+    // Fenster direkt im Klick öffnen, sonst blockiert der Browser das Pop-up
+    const w = window.open(`${ETB_ADRESSE}#abstuetzung-empfang`, ETB_FENSTER);
+    if (!w) throw new Error('Das Einsatztagebuch konnte nicht geöffnet werden (Pop-up blockiert?). Bitte Pop-ups für diese Seite erlauben.');
+    melden('Einsatztagebuch wird geöffnet …');
+    ergebnisMelden(await anEtbUebergeben(w, montageplan().then((bytes) => ({ name: 'Montageplan.pdf', bytes }))));
+  }
+  const anderesGeraet = etbGeraet({ app: 'abstuetzung', melden, lokal: () => void mitKnopf(() => uebergeben(true)) });
+  knopf.addEventListener('click', () => void mitKnopf(() => uebergeben()));
 }
 
 // ---------- Ereignisse ----------
@@ -223,6 +276,7 @@ function init(): void {
   $('#btn-drucken').addEventListener('click', () => window.print());
   zeigeFormular();
   berechnen();
+  etbInit();
   if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('./sw.js').catch(() => undefined);
 }
 

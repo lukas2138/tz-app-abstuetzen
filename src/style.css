@@ -185,6 +185,47 @@ details[open].karte summary::before { content: '▾ '; }
 .nur-schmal { display: none; }
 .textseite a { color: var(--link); }
 
+/* Übergabe ans Einsatztagebuch – Bausteine wie in den anderen TZ-Apps */
+.knopf-flach { font: inherit; background: none; border: 0; cursor: pointer; padding: .25rem .4rem; color: inherit; border-radius: 4px; }
+.knopf-flach:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.knopf.gefahr { color: var(--rot); }
+.knopf:disabled { opacity: .45; cursor: default; border-color: var(--linie); }
+.aktionen { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.dialog { background: var(--karte); color: var(--text); border: 0; border-radius: 12px; padding: 1rem; width: min(960px, 96vw); max-height: 92vh; display: none; flex-direction: column; gap: .7rem; overflow: auto; }
+.dialog[open] { display: flex; }
+.dialog::backdrop { background: rgba(0,0,0,.45); }
+.dialog-schmal { width: min(460px, 96vw); }
+.dialog-kopf { display: flex; justify-content: space-between; align-items: center; margin: 0; }
+.dialog-kopf h2 { margin: 0; }
+.dialog-fuss { justify-content: flex-end; border-top: 1px solid var(--linie); padding-top: .7rem; }
+.qrl-status { font-size: .9rem; min-height: 1.3em; margin: 0; }
+.qrl-status.fehler { color: var(--rot); }
+.qrl-status.ok { color: var(--ok-text); }
+.meldung { position: fixed; left: 50%; bottom: 1.2rem; transform: translate(-50%, 2rem); background: var(--meldung-bg); color: #fff; padding: .55rem 1rem; border-radius: var(--radius); opacity: 0; transition: .2s; pointer-events: none; font-size: .9rem; z-index: 50; max-width: 92vw; }
+.meldung.sichtbar { opacity: 1; transform: translate(-50%, 0); }
+
+/* Geräte verbinden – gleichlautend in den TZ-Apps mit Verbindung zum Einsatztagebuch */
+.koppel-code { display: grid; gap: .4rem; justify-items: center; border: 1px solid var(--linie); border-radius: var(--radius); padding: .8rem; }
+.koppel-code output { font: 700 2.2rem ui-monospace, 'SFMono-Regular', Menlo, monospace; letter-spacing: .08em; color: var(--link); white-space: nowrap; user-select: all; }
+.koppel-code small { color: var(--grau); min-height: 1.2em; }
+.koppel-anfrage { border: 2px solid var(--link); border-radius: var(--radius); background: var(--akzent-flaeche); padding: .8rem; display: grid; gap: .6rem; }
+.koppel-anfrage p { margin: 0; overflow-wrap: anywhere; }
+.dialog-zwischen { font-size: .9rem; margin: 0; }
+.geraete-liste, .post-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.geraete-liste li, .post-liste li { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; border: 1px solid var(--linie); border-radius: var(--radius); padding: .45rem .6rem; }
+.geraete-liste li.an { border-left: 4px solid var(--ok-text); }
+.geraete-liste li > span, .post-text { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.geraete-liste small, .post-text small { color: var(--grau); font-size: .78rem; }
+.post-liste li { border-left: 4px solid var(--link); }
+#btn-geraete.verbunden, #btn-verbinden.verbunden { border-color: var(--ok-text); color: var(--ok-text); }
+#btn-verbinden.gestoert { border-color: var(--gelb-text); color: var(--gelb-text); }
+#kv-code { font: 700 1.6rem ui-monospace, 'SFMono-Regular', Menlo, monospace; letter-spacing: .08em; text-transform: uppercase; text-align: center; }
+#kv-code::placeholder { opacity: .35; }
+.koppel-form { display: grid; gap: .7rem; margin: 0; }
+.koppel-form .hinweis { margin: 0; }
+.koppel-form .knopf { justify-self: start; }
+#kv-da p { margin: 0; overflow-wrap: anywhere; }
+
 @media (max-width: 1100px) {
   .kopf-hinweis { display: none; }
   .kopf h1 { margin-right: auto; }
@@ -219,7 +260,7 @@ details[open].karte summary::before { content: '▾ '; }
   .meldungen { color: #000 !important; background: none !important; border: 1px solid #000 !important; }
   .anleitung-druck .kopf, .anleitung-druck .fuss { display: none; }
   body { background: #fff; display: block; }
-  .kopf, .art-wahl, .eingabe, .fuss, .knopf { display: none !important; }
+  .kopf, .art-wahl, .eingabe, .fuss, .knopf, .aktionen, .meldung { display: none !important; }
   .raster { display: block; padding: 0; }
   .ausgabe { display: block; }
   .ausgabe > * { margin-bottom: 4mm; }
