@@ -21,6 +21,7 @@ Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“**
 - **„→ An ETB übergeben“**: Montageplan als PDF mit Eckdaten an die App „Einsatztagebuch“ auf demselben Gerät.
 - **Verbindung zu einem anderen Gerät**: „⇆ Mit ETB verbinden“ koppelt die App über einen 6-stelligen Code mit dem Einsatztagebuch
   auf einem anderen PC (WebRTC über PeerJS, Internet nötig). „→ An ETB übergeben“ geht dann in dessen Posteingang.
+  Ohne Internet, im selben WLAN: „Ohne Internet koppeln“ per QR-Code, Datei oder Handscanner in beide Richtungen.
 
 ## Rechengrundlagen
 

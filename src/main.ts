@@ -6,6 +6,7 @@ import { ausnutzung, gesamtOk, zahl, type Ergebnis, type Position } from './beme
 import { HAFTUNG, NACHWEIS_ERKLAERUNG, VERSCHNITT, fmtWert, holzbedarf } from './darstellung';
 import { ETB_ADRESSE, ETB_FENSTER, EtbBruecke, anEtbUebergeben } from './etb';
 import { etbGeraet } from './geraete';
+import { pdfErzeugen, skizzeAlsPng } from './pdf';
 import type { Flaechenlast } from './bemessung/lasten';
 
 // ---------- Zustand ----------
@@ -176,7 +177,7 @@ function melden(text: string, dauer = 3500): void {
   toastZeit = window.setTimeout(() => m.classList.remove('sichtbar'), dauer);
 }
 
-/** PDF des Stands von jetzt; die PDF-Erzeugung wird erst bei Bedarf geladen. */
+/** PDF des Stands von jetzt */
 async function montageplan(): Promise<Uint8Array> {
   // letzte Eingabe übernehmen, falls die Neuberechnung noch aussteht
   clearTimeout(timer);
@@ -186,7 +187,6 @@ async function montageplan(): Promise<Uint8Array> {
   const { ergebnis, last } = letztes;
   const art = ARTEN.find((a) => a.id === zustand.art)!.titel;
   const einsatzstelle = zustand.einsatz.trim();
-  const { pdfErzeugen, skizzeAlsPng } = await import('./pdf');
   const skizzen = [];
   for (const z of ergebnis.zeichnungen) skizzen.push({ titel: z.titel, png: await skizzeAlsPng(z.svg) });
   return pdfErzeugen({ einsatzstelle, art, ergebnis, last, erstellt: new Date(), skizzen });

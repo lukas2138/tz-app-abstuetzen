@@ -18,7 +18,9 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "jsqr": "^1.4.0",
     "pdf-lib": "^1.17.1",
-    "peerjs": "^1.5.5"
+    "peerjs": "^1.5.5",
+    "qrcode-generator": "^2.0.4"
   }
 }
