@@ -241,3 +241,85 @@ export function standardwerte(art: ArtId): Record<string, Wert> {
   for (const g of FORMULARE[art]) for (const f of g.felder) w[f.id] = f.standard;
   return w;
 }
+
+// ---------- Vereinfachte Eingabe (Issue #8) ----------
+
+/**
+ * Felder mit gutem Standardwert – in der Kurzmaske unter „Weitere Angaben“ (zugeklappt).
+ * Die Rechnung ändert sich dadurch nicht; die geltenden Werte stehen in der Zeile „Weitere Angaben“.
+ */
+export const WEITERE: Record<ArtId, string[]> = {
+  decke: ['schalungZul', 'keilmass', 'schuttWichte', 'zusatzG', 'holz', 'nkl', 'kled'],
+  kreuz: ['schuttWichte', 'zusatzG', 'holz', 'nkl', 'kled'],
+  wand: ['windzone', 'gebaeudehoehe', 'cp', 'winkel', 'bockAbstand', 'bolzen', 'holz', 'nkl', 'kled'],
+  spreize: ['windzone', 'gebaeudehoehe', 'cp', 'versatz', 'winkel', 'bolzen', 'verschwertet', 'holz', 'nkl', 'kled'],
+  schraeg: ['keilmass', 'bolzen', 'holz', 'nkl', 'kled'],
+};
+
+/** Querschnitt als Auswahl („20/24 cm“) statt zweier Felder Breite und Höhe */
+export interface QsAuswahl {
+  key: string;
+  label: string;
+  /** Feld-Ids der Breite und der Höhe (bzw. Dicke) */
+  b: string;
+  h: string;
+  wenn?: (w: Record<string, Wert>) => boolean;
+}
+
+const ohneEgs = (w: Record<string, Wert>): boolean => w.system !== 'egs';
+export const QUERSCHNITTE: Record<ArtId, QsAuswahl[]> = {
+  decke: [
+    { key: 'stempel', label: 'Stempel / Stützenkopfplatte – Querschnitt', b: 'stempelB', h: 'stempelH', wenn: (w) => ohneEgs(w) && !(w.system === 'holz' && w.stempelForm === 'rund') },
+    { key: 'unterzug', label: 'Unterzug (hochkant) – Querschnitt', b: 'unterzugB', h: 'unterzugH', wenn: ohneEgs },
+    { key: 'schwelle', label: 'Schwelle (liegend) – Querschnitt', b: 'schwelleB', h: 'schwelleH', wenn: ohneEgs },
+  ],
+  kreuz: [{ key: 'k', label: 'Kantholz (liegend) – Querschnitt', b: 'kB', h: 'kH' }],
+  wand: [
+    { key: 'strebe', label: 'Strebe – Querschnitt', b: 'strebeB', h: 'strebeH' },
+    { key: 'streich', label: 'Streichbalken – Querschnitt', b: 'streichB', h: 'streichT' },
+    { key: 'treib', label: 'Treiblade – Querschnitt', b: 'treibB', h: 'treibH' },
+  ],
+  spreize: [
+    { key: 'spreiz', label: 'Spreizbalken – Querschnitt', b: 'spreizB', h: 'spreizH' },
+    { key: 'strebe', label: 'Strebe – Querschnitt', b: 'strebeB', h: 'strebeH', wenn: (w) => w.bauform === 'sprengwerk' },
+    { key: 'streich', label: 'Streichbalken – Querschnitt', b: 'streichB', h: 'streichT' },
+  ],
+  schraeg: [
+    { key: 'stempel', label: 'Stempel – Querschnitt', b: 'stempelB', h: 'stempelH' },
+    { key: 'streich', label: 'Streichbalken – Querschnitt', b: 'streichB', h: 'streichH' },
+    { key: 'schwelle', label: 'Schwelle / Treiblade – Querschnitt', b: 'schwelleB', h: 'schwelleH' },
+  ],
+};
+
+/** Auswahlliste gängiger Kantholz-/Balkenquerschnitte in cm (beide Lagen); eigene Maße bleiben möglich */
+const GAENGIG: [number, number][] = [
+  [8, 8], [8, 10], [8, 12], [8, 24], [10, 10], [10, 12], [10, 14], [10, 24], [12, 12], [12, 14], [12, 16], [14, 14], [14, 16], [14, 20],
+  [16, 16], [16, 18], [16, 20], [18, 18], [18, 22], [20, 20], [20, 24], [24, 24],
+];
+
+/** Auswahl für einen Querschnitt: gängige Maße, Hölzer aus dem Lager und der aktuelle Wert, innerhalb der Feldgrenzen */
+export function qsOptionen(art: ArtId, q: QsAuswahl, w: Record<string, Wert>, lager: [number, number][]): { b: number; h: number; lager: boolean }[] {
+  const felder = FORMULARE[art].flatMap((g) => g.felder);
+  const fb = felder.find((f) => f.id === q.b);
+  const fh = felder.find((f) => f.id === q.h);
+  const passt = (b: number, h: number): boolean => b >= (fb?.min ?? 0) && b <= (fb?.max ?? 1e9) && h >= (fh?.min ?? 0) && h <= (fh?.max ?? 1e9);
+  const liste = new Map<string, { b: number; h: number; lager: boolean }>();
+  const dazu = (b: number, h: number, ausLager: boolean): void => {
+    if (!(b > 0 && h > 0) || !passt(b, h)) return;
+    const k = `${b}/${h}`;
+    const alt = liste.get(k);
+    liste.set(k, { b, h, lager: ausLager || !!alt?.lager });
+  };
+  for (const [b, h] of GAENGIG) {
+    dazu(b, h, false);
+    dazu(h, b, false);
+  }
+  for (const [b, h] of lager) {
+    dazu(b, h, true);
+    dazu(h, b, true);
+  }
+  const wb = Number(w[q.b]);
+  const wh = Number(w[q.h]);
+  if (wb > 0 && wh > 0) liste.set(`${wb}/${wh}`, { b: wb, h: wh, lager: liste.get(`${wb}/${wh}`)?.lager ?? false });
+  return [...liste.values()].sort((x, y) => x.b - y.b || x.h - y.h);
+}

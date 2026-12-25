@@ -16,6 +16,12 @@ Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“**
 | Spreize / Sprengwerk | waagerechte Abstützung zwischen zwei Wänden |
 | Schräge Decke | lotrechte und Rechtwinkelmethode |
 
+## Eingabe
+
+- **Kurzmaske** (Standard): nur die nötigen Angaben; Querschnitte als Auswahl (gängige Maße, Holzlager, „eigene Maße …“),
+  Felder mit Standardwert unter „Weitere Angaben“ (zugeklappt, geltende und geänderte Werte sichtbar). `WEITERE`, `QUERSCHNITTE` in `src/formular.ts`.
+- **Geführte Eingabe**: Assistent in Schritten mit einer Frage je Schritt, enthält alle Felder. `src/assistent.ts`.
+
 ## Planung und Einsatzführung
 
 - **Berechnungsziel**: „Last bekannt – Abstützung bemessen“ oder „Last unbekannt – Tragfähigkeit ermitteln“ – bei festgelegtem Aufbau
@@ -25,6 +31,9 @@ Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“**
 - **Gewichte** in der Materialliste (ρ_mean nach DIN EN 338 / EN 14080, NKL 3 mit 10 kN/m³, Stahl 7850 kg/m³), **Vormontage** mit Trägern
   und Rundschlinge nach DIN EN 1492-2, **Holzlager** und **Schnittplan** (Best-Fit-Decreasing, Schnittfuge, Bestelllängen).
   `src/gewicht.ts`, `src/schnitt.ts`, `src/zusatz.ts`.
+- **Zuschnittkarten** je Holzbauteil: maßstäbliche Skizze (Klaue/Gehrung, Winkel, Bohrungen, Anrisse), Maße, Sägeeinstellung, Bohrbild,
+  Rohholz aus dem Schnittplan, Abhaken „zugeschnitten und gebohrt“; eigener Druck und eigener Abschnitt in der PDF. Werte aus `Ergebnis.teile`
+  der Bemessung, aufbereitet in `src/zuschnittkarten.ts`.
 - **Ausführung**: Gruppen, Status je Montageschritt, Materialbereitstellung, Hinweise für die Ablösung, Planstände mit Änderungsliste.
   Steht in PDF und ETB-Eintrag.
 

@@ -24,6 +24,10 @@ export interface Plan {
   zusatz?: Zusatz;
   /** Ausführungsstand (Issue #6) */
   ausfuehrung?: AusfuehrungDaten;
+  /** Skizzen der Zuschnittkarten als PNG je Pos. (Issue #9) */
+  kartenBilder?: Record<string, Uint8Array>;
+  /** Pos. der Bauteile, die als zugeschnitten und gebohrt abgehakt sind */
+  zugeschnitten?: string[];
 }
 
 const B = 595.28;
@@ -268,6 +272,31 @@ export async function pdfErzeugen(p: Plan): Promise<Uint8Array> {
   if (p.zusatz?.schnitt.length) {
     for (const t of p.zusatz.schnitt) tab(t);
     for (const t of p.zusatz.schnittText) z.text(t, { g: 8, farbe: GRAU });
+  }
+  const karten = p.zusatz?.karten ?? [];
+  if (karten.length) {
+    // Zuschnittkarten (Issue #9) beginnen auf einer neuen Seite, damit sie sich einzeln an den Sägeplatz legen lassen
+    z.neu();
+    z.titel('Zuschnittkarten');
+    z.text('Je Bauteil Skizze, Maße, Winkel, Sägeeinstellung und Bohrbild. Bohrungen schwarz, Anrisse rot gestrichelt; Maße ab dem links genannten Ende.', { g: 8, farbe: GRAU });
+    const fertig = new Set(p.zugeschnitten ?? []);
+    for (const k of karten) {
+      const png = p.kartenBilder?.[k.pos];
+      const bild = png ? await doc.embedPng(png) : null;
+      const sk = bild ? Math.min(BREITE / bild.width, 120 / bild.height) : 0;
+      const zeilen = k.angaben.length + (k.rohlaenge ? 1 : 0);
+      z.y -= 6;
+      z.platz(Math.min(30 + (bild ? bild.height * sk : 0) + zeilen * 16, 400));
+      z.page.drawLine({ start: { x: RAND, y: z.y + 10 }, end: { x: B - RAND, y: z.y + 10 }, thickness: 0.6, color: LINIE });
+      z.text(`${k.pos} · ${k.bezeichnung} – ${k.querschnitt}, ${k.anzahl} Stück${fertig.has(k.pos) ? ' – zugeschnitten und gebohrt' : ''}`, { g: 10, fett: true, farbe: fertig.has(k.pos) ? GRUEN : SCHWARZ });
+      if (bild) {
+        z.page.drawImage(bild, { x: RAND + (BREITE - bild.width * sk) / 2, y: z.y - bild.height * sk, width: bild.width * sk, height: bild.height * sk });
+        z.y -= bild.height * sk + 10;
+      }
+      z.tabelle([{ titel: 'Angabe', b: 0.4 }, { titel: 'Wert', b: 0.6 }], [...k.angaben.map((x) => [x.name, x.wert]), ...(k.rohlaenge ? [['Rohholz (Schnittplan)', k.rohlaenge]] : [])]);
+      if (k.bohrText) z.text(k.bohrText, { g: 8.5 });
+      if (k.hinweis) z.text(k.hinweis, { g: 8, farbe: GRAU });
+    }
   }
   if (e.montage.length) {
     z.titel('Montageablauf');

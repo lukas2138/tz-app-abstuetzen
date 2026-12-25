@@ -3,6 +3,7 @@
 import { zahl, type Ergebnis } from './bemessung/typen';
 import type { HolzId, Nkl } from './bemessung/material';
 import { baugruppenGewichte, gewichte, schwerstesTeil, type Gewichte } from './gewicht';
+import { zuschnittkarten, type Karte } from './zuschnittkarten';
 import { schnittplaene, schnittZusammenfassung, type Lagereinstellungen, type Lagerholz } from './schnitt';
 import { STATUS_TEXT, ausfuehrungsstand, type Aenderung, type Ausfuehrung, type AusfuehrungEckdaten, type Einheit, type Stand } from './fuehrung';
 
@@ -23,6 +24,8 @@ export interface Zusatz {
   vormontage: Tabelle | null;
   schnitt: Tabelle[];
   schnittText: string[];
+  /** Zuschnittkarten je Bauteil (Issue #9) */
+  karten: Karte[];
 }
 
 export function zusatzBerechnen(e: Ergebnis, holz: HolzId, nkl: Nkl, lager: Lagerholz[], ein: Lagereinstellungen): Zusatz {
@@ -94,7 +97,7 @@ export function zusatzBerechnen(e: Ergebnis, holz: HolzId, nkl: Nkl, lager: Lage
   const schnittText = [
     `Schnittfuge ${zahl(ein.fuge, 0)} mm je Schnitt. ${lager.length ? 'Zuerst Hölzer aus dem Holzlager, dann ' : 'Holzlager leer – '}${ein.bestelllaengen.length ? `Bestelllängen ${ein.bestelllaengen.map((x) => zahl(x, 2)).join(' / ')} m` : 'keine Bestelllängen eingestellt'}.`,
   ];
-  return { gewichte: g, gewichtSpalten, vormontage, schnitt, schnittText };
+  return { gewichte: g, gewichtSpalten, vormontage, schnitt, schnittText, karten: zuschnittkarten(e, plaene) };
 }
 
 // ---------- Ausführungsstand ----------

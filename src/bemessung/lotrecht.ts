@@ -3,7 +3,7 @@ import { biegungSchub, druckQuer, druckstab, qsText, rechteck, type Querschnitt 
 import { DOPPELSCHWELLJOCH, PRODUKT, zulStuetze } from './handbuch';
 import type { Flaechenlast } from './lasten';
 import { HOELZER, kmod as kmodF, type HolzId, type Kled, type Nkl } from './material';
-import { cm, kN, last, m, zahl, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
+import { cm, kN, last, m, zahl, type Teilkarte, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
 import { FARBE, Skizze } from './zeichnung';
 
 export type LotrechtSystem = 'holz' | 'schalung' | 'egs';
@@ -195,6 +195,25 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
   zus.push(`Unterzug und Schwelle je ${m(e.laenge)} lang; Stützen in Achsabständen von ${m(feld.a)} (erste/letzte Stütze bündig mit den Holzenden).`);
   if (istHolz) zus.push(`Verschwertung: ${2 * nJ} Bohlen à ca. ${m(bohlenLaenge, 1)}, Enden nach dem Anlegen am Bauteil anreißen und ablängen.`);
 
+  // ---------- Zuschnittkarten (Issue #9) ----------
+  const achsen = Array.from({ length: feld.n }, (_, k) => e.stempel.b / 2 + k * feld.a);
+  const teile: Teilkarte[] = [
+    ...(istHolz ? [{
+      pos: 'S', laenge: stempelLaenge, hoehe: e.stempel.b, links: 'Fuß', rechts: 'Kopf',
+      angaben: [
+        { name: 'Länge', wert: `${m(stempelLaenge, 3)} = lichte Höhe ${m(e.lichteHoehe)} − Unterzug ${cm(e.unterzug.h)} − Schwelle ${cm(e.schwelle.h)} − Keilmaß ${cm(e.keilmass)}` },
+        { name: 'Enden', wert: 'beide rechtwinklig, vollflächig' },
+      ],
+    } satisfies Teilkarte] : []),
+    ...(['U', 'Sw'] as const).map((pos): Teilkarte => ({
+      pos, laenge: e.laenge, hoehe: pos === 'U' ? e.unterzug.b : e.schwelle.b, links: 'Ende', rechts: 'Ende', anrisse: achsen,
+      angaben: [
+        { name: 'Länge', wert: m(e.laenge) },
+        { name: `${istHolz ? 'Stempel' : 'Stützen'}achsen (anreißen)`, wert: `${achsen.map((x) => m(x)).join(' / ')} ab Ende; Achsabstand ${m(feld.a)}, erste und letzte Stütze bündig mit den Holzenden` },
+      ],
+    })),
+  ];
+
   const montage = istHolz
     ? [
         'Gefahrenbereich absperren, Rückzugsweg festlegen, Sicherungsposten stellen.',
@@ -239,6 +258,7 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
     zuschnitt: zus,
     bohrungen: bohr,
     montage,
+    teile,
     zeichnungen,
     werte: { stuetzenJeJoch: feld.n, joche: nJ, stuetzen: nGesamt, NdStuetze: feld.NdStuetze, NkStuetze: feld.NkStuetze },
     baugruppen: istHolz ? [{ name: 'Joch vormontiert: Unterzug mit Stempeln', anzahl: nJ, teile: [{ pos: 'U', anzahl: 1 }, { pos: 'S', anzahl: feld.n }] }] : [],

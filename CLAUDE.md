@@ -40,3 +40,8 @@ Ausnahme: rein interne Änderungen ohne sichtbare Auswirkung (Refactoring, Tests
   Gewichte `src/gewicht.ts`, Schnittplan `src/schnitt.ts`, Varianten/Planstände/Ausführung `src/fuehrung.ts`, gemeinsam für Bildschirm und PDF
   in `src/zusatz.ts`. Bemessungsfunktionen liefern dafür `werte` und `baugruppen` (`src/bemessung/typen.ts`).
   Traglast je Einsatzkraft und Bestelllängen sind Einstellwerte, keine Normwerte – nie als solche ausgeben.
+- Kurzmaske und geführte Eingabe (Issue #8): `WEITERE` (Felder unter „Weitere Angaben“), `QUERSCHNITTE` und `qsOptionen` in `src/formular.ts`,
+  Schritte in `src/assistent.ts`. Neue Felder in `SCHRITTE` eintragen – `test/eingabe.test.ts` prüft, dass jedes Feld genau einmal vorkommt.
+- Zuschnittkarten (Issue #9): Bemessungsfunktionen liefern `teile` (`Teilkarte` in `src/bemessung/typen.ts`) aus denselben Variablen wie
+  `zuschnitt` und `bohrungen` – keine eigenen Maße erfinden; Angaben, die die Bemessung nicht macht (z. B. Schnittart), weglassen.
+  Karten, Skizze und Rohholz in `src/zuschnittkarten.ts`, gemeinsam für Bildschirm und PDF über `Zusatz.karten`.

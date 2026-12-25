@@ -3,7 +3,7 @@ import { biegungSchub, bolzenAbstaende, bolzenHolzHolz, druckQuer, druckstab, fc
 import { SPRENGWERK } from './handbuch';
 import { wandlast, type WandlastEingabe } from './lasten';
 import { GAMMA_G, GAMMA_Q, HOELZER, kmod as kmodF, WICHTEN, type HolzId, type Kled, type Nkl } from './material';
-import { cm, grad, kN, last, m, RAD, zahl, type Bohrung, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
+import { cm, grad, kN, last, m, RAD, zahl, type Bohrung, type Ergebnis, type Hinweis, type Nachweis, type Position, type Teilkarte } from './typen';
 import { FARBE, Skizze } from './zeichnung';
 
 export interface SpreizeEingabe {
@@ -153,7 +153,59 @@ function berechneSpreizeIntern(e: SpreizeEingabe): Ergebnis {
     ...(spr ? [`Streben: Länge auf der Mittellinie ${m(lStrebe, 3)}, Neigung ${grad(e.winkel)}; Knaggen am Spreizbalken ${m(xk + ts, 3)} von der Wandfläche, an den Streichbalken ${m(e.versatz)} über/unter der Spreizbalkenachse.`] : []),
   ];
 
+  // ---------- Zuschnittkarten (Issue #9) ----------
+  const knX = Array.from({ length: nKn }, (_, k) => ab.a3t + k * ab.a1);
+  const teile: Teilkarte[] = [
+    {
+      pos: 'SP', laenge: lSpreiz, hoehe: e.spreiz.h, links: 'Ende', rechts: 'Ende',
+      angaben: [
+        { name: 'Länge', wert: `${m(lSpreiz, 3)} (lichter Wandabstand ${m(L)} − 2 × Streichbalken ${cm(ts)} − 2 × 15 mm Keilspiel)` },
+        { name: 'Enden', wert: 'rechtwinklig' },
+        ...(spr ? [{ name: 'Knaggen für die Streben (oben und unten)', wert: `${m(xk + ts, 3)} von der Wandfläche ≙ ${m(xk - 15, 3)} ab Balkenende, beidseitig` }] : []),
+      ],
+      hinweis: 'Ab ca. 6 m zweiteilig, mittig gestoßen und beidseitig gelascht.',
+    },
+    {
+      pos: 'SB', laenge: streichL, hoehe: e.streich.b, links: 'unten', rechts: 'oben',
+      angaben: [
+        { name: 'Länge', wert: m(streichL) },
+        { name: 'Spreizbalkenachse', wert: `${m(streichL / 2)} ab Unterkante (mittig)` },
+        { name: 'Mittelknagge', wert: `unter dem Spreizbalken, Oberkante ${m(streichL / 2 - e.spreiz.h / 2)} ab Unterkante` },
+        ...(spr ? [{ name: 'Knaggen für die Streben', wert: `${m(e.versatz)} über und unter der Spreizbalkenachse (${m(streichL / 2 - e.versatz)} / ${m(streichL / 2 + e.versatz)} ab Unterkante)` }] : []),
+      ],
+      bohrText: `Gewindestangen M${d} zur Wand (Ø ${d + 1} mm, Holz durchgehend, Mauerwerk mit Kernbohrung): oberhalb und unterhalb des Spreizbalkens, mind. 2 je Streichbalken.`,
+    },
+  ];
+  if (spr) {
+    const hh = e.strebe.h / 2;
+    const tB = tanB;
+    const kante = lStrebe - hh * (tB + 1 / tB);
+    teile.push({
+      pos: 'ST', laenge: lStrebe, laengeText: `Länge auf der Mittellinie ${m(lStrebe, 3)}`, hoehe: e.strebe.h, links: 'Streichbalken', rechts: 'Spreizbalken',
+      umriss: [[0, 0], [hh / tB, hh], [lStrebe - hh * tB, hh], [lStrebe, 0], [lStrebe - hh / tB, -hh], [hh * tB, -hh]],
+      kanten: [{ y: hh, x1: hh / tB, x2: lStrebe - hh * tB, text: `Kante ${m(kante, 3)}` }],
+      winkel: [{ x: hh / tB, y: hh, text: grad(e.winkel), anker: 'start' }, { x: hh * tB, y: -hh, text: grad(90 - e.winkel), anker: 'start' }],
+      angaben: [
+        { name: 'Länge auf der Mittellinie', wert: m(lStrebe, 3) },
+        { name: 'Kanten zwischen den Klauen', wert: m(kante, 3) },
+        { name: 'Klaue an beiden Enden (wie Strebstütze)', wert: `lotrechte Fläche ${cm(hh / Math.cos(b))}, waagerechte Fläche ${cm(hh / Math.sin(b))}` },
+        { name: 'Sägeeinstellung (Gehrung)', wert: `lotrechte Fläche ${grad(e.winkel)}, waagerechte Fläche ${grad(90 - e.winkel)}` },
+      ],
+      hinweis: `Neigung ${grad(e.winkel)}. Von der Mittellinie aus anreißen (Handbuch S. 102).${e.winkel > 45 ? ' Gehrungen über 45°: Zimmereisäge oder Schablone.' : ''}`,
+    });
+    teile.push({
+      pos: 'KN', laenge: knL, hoehe: e.strebe.b, links: 'belastetes Ende', rechts: 'Ende',
+      bohrungen: knX.map((x) => ({ x, d: d + 1 })),
+      angaben: [
+        { name: 'Länge', wert: m(knL) },
+        { name: `Bohrungen (${nKn} × Ø ${d + 1} mm, durchgehend mit dem Grundholz)`, wert: `${knX.map((x) => m(x)).join(' / ')} ab belastetem Ende, in der Achse` },
+      ],
+      hinweis: 'Muttern wandseitig eingelassen.',
+    });
+  }
+
   return {
+    teile,
     titel: spr ? 'Sprengwerk zwischen zwei Wänden' : 'Spreize zwischen zwei Wänden',
     kennwerte: [
       { name: 'Anzahl', wert: `${anz} im Achsabstand ${m(abst)}` },

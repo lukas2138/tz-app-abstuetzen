@@ -2,7 +2,7 @@
 import { biegungSchub, bolzenAbstaende, bolzenHolzHolz, bolzenHolzStarr, druckQuer, druckstab, nef, qsText, rechteck } from './ec5';
 import type { Flaechenlast } from './lasten';
 import { HOELZER, kmod as kmodF, type HolzId, type Kled, type Nkl } from './material';
-import { cm, grad, kN, m, RAD, zahl, type Bohrung, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
+import { cm, grad, kN, m, RAD, zahl, type Bohrung, type Teilkarte, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
 import { FARBE, Skizze } from './zeichnung';
 
 export interface SchraegEingabe {
@@ -138,7 +138,48 @@ export function berechneSchraeg(e: SchraegEingabe): Ergebnis {
     : `Stempel ${i + 1}: Mittellinie ${m(p.L, 3)}, lange Kante ${m(p.L + (e.stempel.b / 2) * Math.tan(be), 3)}; Kopf rechtwinklig (an den Streichbalken), Fuß mit ${grad(e.neigung)} Gehrung (waagerechte Auflage auf der Treiblade). Fußpunkt ${m(p.xFuss)} waagerecht vom unteren Plattenende.`);
   zus.push(`Sägeeinstellung Gehrung ${grad(e.neigung)}; Winkel zwischen Schnittfläche und Kante ${grad(90 - e.neigung)}.`);
 
+  // ---------- Zuschnittkarten (Issue #9) ----------
+  const hb = e.stempel.b / 2;
+  const knLs = Math.max(400, ab.a3t + (r.nKn - 1) * ab.a1 + ab.a4 + 20);
+  const knXs = Array.from({ length: r.nKn }, (_, k) => ab.a3t + k * ab.a1);
+  const teile: Teilkarte[] = st.map((p, i) => {
+    const lang = p.L + hb * Math.tan(be);
+    const kurz = p.L - hb * Math.tan(be);
+    return {
+      pos: `S${i + 1}`, laenge: p.L, laengeText: `Mittellinie ${m(p.L, 3)}`, hoehe: e.stempel.b,
+      links: lot ? 'Fuß' : 'Kopf', rechts: lot ? 'Kopf (Gehrung)' : 'Fuß (Gehrung)',
+      umriss: [[0, -hb], [kurz, -hb], [lang, hb], [0, hb]],
+      kanten: [{ y: hb, x1: 0, x2: lang, text: `lange Kante ${m(lang, 3)}` }],
+      winkel: [{ x: lang, y: hb, text: grad(90 - e.neigung), anker: 'end' }],
+      angaben: [
+        { name: 'lange Kante', wert: m(lang, 3) },
+        { name: 'Mittellinie', wert: m(p.L, 3) },
+        { name: lot ? 'Fuß' : 'Kopf', wert: lot ? 'rechtwinklig' : 'rechtwinklig (an den Streichbalken)' },
+        { name: lot ? 'Kopf' : 'Fuß', wert: `Gehrung ${grad(e.neigung)} ${lot ? '(passend zur Neigung des Streichbalkens)' : '(waagerechte Auflage auf der Treiblade)'}` },
+        { name: 'Sägeeinstellung', wert: `Gehrung ${grad(e.neigung)}; Winkel Schnittfläche–Kante ${grad(90 - e.neigung)}` },
+        { name: 'Lage', wert: lot ? `${m(p.x)} waagerecht vom unteren Plattenende` : `Fußpunkt ${m(p.xFuss)} waagerecht vom unteren Plattenende` },
+      ],
+    };
+  });
+  teile.push({
+    pos: 'SB', laenge: e.laenge, hoehe: e.streich.b, links: 'unteres Ende', rechts: 'oberes Ende',
+    angaben: [
+      { name: 'Länge', wert: m(e.laenge) },
+      { name: 'Stempel (Plattenmaß vom unteren Ende)', wert: posis.map((x) => m(x)).join(' / ') },
+    ],
+    ...(lot ? { bohrText: `Sicherungsbolzen M${d} (${nPlatte} je Reihe, Ø ${d + 1} mm, Holz durchgehend ${cm(e.streich.h)}): gleichmäßig über die Länge, Abstand ≥ ${cm(7 * d)}, nicht über den Stempeln.` } : {}),
+  });
+  teile.push({
+    pos: 'KN', laenge: knLs, hoehe: e.stempel.b, links: 'belastetes Ende', rechts: 'Ende',
+    bohrungen: knXs.map((x) => ({ x, d: d + 1 })),
+    angaben: [
+      { name: 'Länge', wert: m(knLs) },
+      { name: `Bohrungen (${r.nKn} × Ø ${d + 1} mm, durchgehend mit ${lot ? 'dem Streichbalken' : 'der Treiblade'})`, wert: `${knXs.map((x) => m(x)).join(' / ')} ab belastetem Ende, in der Achse` },
+    ],
+  });
+
   return {
+    teile,
     titel: `Abstützung schräge Decke – ${lot ? 'lotrechte Methode' : 'Rechtwinkelmethode'}`,
     kennwerte: [
       { name: 'Reihen', wert: `${nR} im Abstand ${m(eR)}` },

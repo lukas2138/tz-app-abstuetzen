@@ -3,7 +3,7 @@ import { bolzenAbstaende, bolzenHolzHolz, bolzenHolzStarr, druckQuer, druckstab,
 import { PRODUKT, STREBBOCK } from './handbuch';
 import { wandlast, CP_NETTO, type WandlastEingabe } from './lasten';
 import { GAMMA_G, GAMMA_Q, HOELZER, kmod as kmodF, type HolzId, type Kled, type Nkl } from './material';
-import { cm, grad, kN, last, m, RAD, zahl, type Bohrung, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
+import { cm, grad, kN, last, m, RAD, zahl, type Bohrung, type Ergebnis, type Hinweis, type Nachweis, type Position, type Teilkarte } from './typen';
 import { FARBE, Skizze } from './zeichnung';
 
 export interface StrebeEingabe {
@@ -248,6 +248,62 @@ export function berechneStrebe(e: StrebeEingabe): Ergebnis {
     bohr.push({ bauteil: `Fußknagge ${i + 1} + Treiblade`, lage: `Knagge-Vorderkante bei ${m(l.xFuss, 3)} von der Wand; erster Bolzen ${cm(ab.a3t)} hinter der Vorderkante, dann alle ${cm(ab.a1)}`, durchmesser: d + 1, tiefe: `durchgehend ${cm(tKnagge + e.treib.h)}`, anzahl: nKnagge[i]! * nB, verbindungsmittel: `Bolzen M${d}` });
   });
 
+  // ---------- Zuschnittkarten (Issue #9): dieselben Werte wie Zuschnitt und Bohrungen ----------
+  const reihe = (start: number, n: number): number[] => Array.from({ length: n }, (_, k) => start + k * ab.a1);
+  const mListe = (xs: number[]): string => xs.map((x) => m(x)).join(' / ');
+  const teile: Teilkarte[] = [];
+  lv.forEach((l, i) => {
+    teile.push({
+      pos: `S${i + 1}`, laenge: l.Lax, laengeText: `Länge auf der Mittellinie ${m(l.Lax, 3)}`, hoehe: e.strebe.h, links: 'Kopf', rechts: 'Fuß',
+      umriss: [[0, 0], [hh / tanA, hh], [l.Lax - hh * tanA, hh], [l.Lax, 0], [l.Lax - hh / tanA, -hh], [hh * tanA, -hh]],
+      kanten: [{ y: hh, x1: hh / tanA, x2: l.Lax - hh * tanA, text: `Kante ${m(l.kante, 3)}` }, { y: -hh, x1: hh * tanA, x2: l.Lax - hh / tanA, text: `Kante ${m(l.kante, 3)}` }],
+      winkel: [{ x: hh / tanA, y: hh, text: grad(e.winkel), anker: 'start' }, { x: hh * tanA, y: -hh, text: grad(90 - e.winkel), anker: 'start' }, { x: l.Lax - hh * tanA, y: hh, text: grad(90 - e.winkel), anker: 'end' }, { x: l.Lax - hh / tanA, y: -hh, text: grad(e.winkel), anker: 'end' }],
+      angaben: [
+        { name: 'Länge auf der Mittellinie (Klauenecke bis Klauenecke)', wert: m(l.Lax, 3) },
+        { name: 'beide Kanten zwischen den Klauen', wert: m(l.kante, 3) },
+        { name: 'Klaue an Kopf und Fuß', wert: `Ecke auf der Mittellinie; lotrechte Fläche ${cm(hh / cosA)}, waagerechte Fläche ${cm(hh / sinA)}` },
+        { name: 'Winkel zur Strebenkante', wert: `lotrechte Fläche ${grad(90 - e.winkel)}, waagerechte Fläche ${grad(e.winkel)}` },
+        { name: 'Sägeeinstellung (Gehrung)', wert: `lotrechte Fläche ${grad(e.winkel)}, waagerechte Fläche ${grad(90 - e.winkel)}` },
+      ],
+      hinweis: `Von der Mittellinie aus anreißen (Handbuch S. 102).${e.winkel > 45 ? ' Gehrungen über 45°: Zimmereisäge (bis 60°) oder Schablone.' : ''}`,
+    });
+  });
+  const sbWand = wandBolzenY.map((y) => y - yT);
+  const sbKnagge = lv.map((l, i) => reihe(kopfOben(l) + ab.a3t - yT, nKnagge[i]!));
+  teile.push({
+    pos: 'SB', laenge: streichLaenge, hoehe: e.streich.b, links: 'Unterkante', rechts: 'oben',
+    bohrungen: [...sbWand, ...sbKnagge.flat()].map((x) => ({ x, d: d + 1 })),
+    angaben: [
+      { name: 'Länge', wert: `${m(streichLaenge)}` },
+      { name: `Wandbolzen (${nWand} × Ø ${d + 1} mm, durchgehend ${cm(e.streich.t)})`, wert: `${mListe(sbWand)} ab Unterkante, mittig` },
+      ...lv.map((l, i) => ({ name: `Kopfknagge ${i + 1} (${nKnagge[i]} × Ø ${d + 1} mm, durch Knagge und Streichbalken ${cm(tKnagge + e.streich.t)})`, wert: `Knagge-Unterkante ${m(kopfOben(l) - yT, 3)} ab Unterkante; Bolzen ${mListe(sbKnagge[i]!)}` })),
+    ],
+    hinweis: 'Ansicht von vorn, Maße ab Unterkante Streichbalken (= Oberkante Treiblade). Wandseite der Bohrungen flächenbündig einlassen.',
+  });
+  const tlKnagge = lv.map((l, i) => reihe(l.xFuss + ab.a3t, nKnagge[i]!));
+  teile.push({
+    pos: 'TL', laenge: treibLaenge, hoehe: e.treib.b, links: 'Kopf (Wand)', rechts: 'Ende',
+    bohrungen: tlKnagge.flat().map((x) => ({ x, d: d + 1 })),
+    angaben: [
+      { name: 'Länge', wert: `${m(treibLaenge)}` },
+      ...lv.map((l, i) => ({ name: `Fußknagge ${i + 1} (${nKnagge[i]} × Ø ${d + 1} mm, durch Knagge und Treiblade ${cm(tKnagge + e.treib.h)})`, wert: `Knagge-Vorderkante ${m(l.xFuss, 3)} ab Kopf; Bolzen ${mListe(tlKnagge[i]!)}` })),
+    ],
+    hinweis: 'Draufsicht, Maße ab dem Kopf der Treiblade an der Wand.',
+  });
+  lv.forEach((_, i) => {
+    const xs = reihe(ab.a3t, nKnagge[i]!);
+    for (const [pos, ende, durch] of [[`KK${i + 1}`, 'Unterkante', cm(tKnagge + e.streich.t)], [`FK${i + 1}`, 'Vorderkante', cm(tKnagge + e.treib.h)]] as const) {
+      teile.push({
+        pos, laenge: knaggeL(nKnagge[i]!), hoehe: e.strebe.b, links: `${ende} (Strebe)`, rechts: 'Ende',
+        bohrungen: xs.map((x) => ({ x, d: d + 1 })),
+        angaben: [
+          { name: 'Länge', wert: `${m(knaggeL(nKnagge[i]!))}` },
+          { name: `Bohrungen (${nKnagge[i]} × Ø ${d + 1} mm, durchgehend ${durch} mit dem Grundholz)`, wert: `${mListe(xs)} ab ${ende}, in der Achse` },
+        ],
+      });
+    }
+  });
+
   // ---------- Montage ----------
   const montage = [
     `Trümmerschatten (mind. 1/3 der Objekthöhe) absperren; Arbeiten unterhalb der Montagestelle einstellen (Handbuch S. 45/74).`,
@@ -284,6 +340,7 @@ export function berechneStrebe(e: StrebeEingabe): Ergebnis {
     zuschnitt: zus,
     bohrungen: bohr,
     montage,
+    teile,
     zeichnungen,
     werte: { boecke: nB, bockAbstand: abstand, sumHd, sumVd, ...Object.fromEntries(lv.map((l, i) => [`Hd${i + 1}`, l.Hd])) },
     baugruppen: [

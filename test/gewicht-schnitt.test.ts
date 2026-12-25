@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { einzelgewicht, gewichte, baugruppenGewichte, rundschlinge, NASS_KG_M3 } from '../src/gewicht';
-import { schnittplaene, qsSchluessel, schnittZusammenfassung } from '../src/schnitt';
+import { STANDARD_EINSTELLUNGEN, schnittplaene, qsSchluessel, schnittZusammenfassung } from '../src/schnitt';
 import { rechne } from '../src/rechnen';
 import { standardwerte } from '../src/formular';
 import type { Position } from '../src/bemessung/typen';
@@ -64,5 +64,41 @@ describe('Schnittplan (Issue #5)', () => {
     const soll = r.material.filter((p) => /cm$/.test(p.querschnitt) && p.laenge > 0).reduce((s, p) => s + p.anzahl, 0);
     expect(stueck).toBe(soll);
     for (const p of plaene) for (const s of p.stangen) expect(s.schnitte.reduce((t, x) => t + x.laenge, 0)).toBeLessThanOrEqual(s.rohlaenge);
+  });
+});
+
+describe('Zuschnittkarten (Issue #9)', () => {
+  it('Strebstütze: Strebe mit Klaue, Streichbalken mit Bohrungen aus derselben Rechnung wie die Bohrungstabelle', async () => {
+    const { rechne } = await import('../src/rechnen');
+    const { standardwerte } = await import('../src/formular');
+    const { zuschnittkarten, bohrgruppen } = await import('../src/zuschnittkarten');
+    const e = rechne('wand', standardwerte('wand')).ergebnis;
+    const k = zuschnittkarten(e, []);
+    const s1 = k.find((x) => x.pos === 'S1')!;
+    expect(s1.umriss?.length).toBe(6);
+    expect(s1.angaben.some((a) => a.wert === '5,543 m')).toBe(true);
+    const sb = k.find((x) => x.pos === 'SB')!;
+    const anzahl = e.bohrungen.filter((b) => b.bauteil === 'Streichbalken' || b.bauteil.includes('Kopfknagge')).reduce((s, b) => s + b.anzahl, 0);
+    expect(sb.bohrungen!.length * sb.anzahl).toBe(anzahl);
+    // Kopfknagge: erste Bohrung a3t = max(7d, 80) = 140 mm über Knaggen-Unterkante, dann alle 5d = 100 mm
+    expect(k.find((x) => x.pos === 'KK1')!.bohrungen!.map((b) => b.x)).toEqual([140, 240, 340]);
+    expect(bohrgruppen([140, 240, 340, 2750])).toEqual([{ x: 140, n: 3, a: 100 }, { x: 2750, n: 1, a: 0 }]);
+    // keine Karte für Stahlteile und Stückgut
+    expect(k.some((x) => x.pos.startsWith('B') || x.pos === 'Ke' || x.pos === 'EN')).toBe(false);
+  });
+
+  it('jede Holzposition mit Länge bekommt eine Karte, mit Herkunft aus dem Schnittplan', async () => {
+    const { rechne } = await import('../src/rechnen');
+    const { ARTEN, standardwerte } = await import('../src/formular');
+    const { zuschnittkarten } = await import('../src/zuschnittkarten');
+    for (const a of ARTEN) {
+      const e = rechne(a.id, standardwerte(a.id)).ergebnis;
+      const plaene = schnittplaene(e.material, [], { ...STANDARD_EINSTELLUNGEN, bestelllaengen: [4, 5, 6, 8] });
+      const k = zuschnittkarten(e, plaene);
+      const holz = e.material.filter((p) => p.laenge > 0 && p.anzahl > 0 && /^\d+(,\d+)?\/\d+(,\d+)? cm$/.test(p.querschnitt));
+      expect(k.map((x) => x.pos)).toEqual([...new Set(holz.map((p) => p.pos))]);
+      for (const x of k) expect(x.rohlaenge).toMatch(/Bestellung|fehlt/);
+      for (const x of k) expect(x.svg.startsWith('<svg')).toBe(true);
+    }
   });
 });

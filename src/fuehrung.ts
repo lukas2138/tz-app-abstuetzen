@@ -88,9 +88,11 @@ export interface Ausfuehrung {
   material: Record<string, { bereit: boolean; gruppe: string }>;
   /** Hinweise für die Ablösung */
   abloesung: string;
+  /** Zuschnittkarten: Bauteil zugeschnitten und gebohrt (Schlüssel = Pos., Issue #9) */
+  zuschnitt?: Record<string, boolean>;
 }
 
-export const leereAusfuehrung = (): Ausfuehrung => ({ schritte: {}, material: {}, abloesung: '' });
+export const leereAusfuehrung = (): Ausfuehrung => ({ schritte: {}, material: {}, abloesung: '', zuschnitt: {} });
 
 export interface Stand {
   gesamt: number;
@@ -124,6 +126,7 @@ export function ausfuehrungsstand(montage: string[], material: Position[], a: Au
     montage.some((t) => a.schritte[t] && (a.schritte[t]!.status !== 'offen' || a.schritte[t]!.gruppe || a.schritte[t]!.bem)) ||
     Object.values(a.material).some((m) => m.bereit || m.gruppe) ||
     !!a.abloesung.trim() ||
+    Object.values(a.zuschnitt ?? {}).some(Boolean) ||
     gruppen.length > 0;
   return { gesamt: montage.length, erledigt, inArbeit, offen, materialFehlt, erfasst };
 }

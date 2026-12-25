@@ -319,3 +319,36 @@ details[open].karte summary::before { content: '▾ '; }
   .ausfuehrung .aktionen, .ausfuehrung button, #ergebnis button { display: none !important; }
   .tab tr.abweichend td, .af-tab tr td { background: none !important; color: #000 !important; }
 }
+
+/* Zuschnittkarten (Issue #9) */
+.zuschnittkarten .zk-stand { font-size: .88rem; margin: .3rem 0 .6rem; }
+.zkarte { border: 1px solid var(--linie); border-radius: 8px; padding: .7rem .8rem; margin-top: .8rem; }
+.zkarte.fertig { border-color: var(--ok-text); background: var(--ok-bg); }
+.zkarte header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem .8rem; margin-bottom: .5rem; }
+.zkarte header span { color: var(--grau); font-size: .88rem; }
+.zk-skizze svg { width: 100%; height: auto; max-height: 240px; display: block; background: #fbfcfe; border: 1px solid var(--linie); border-radius: 6px; }
+.zk-skizze svg text { paint-order: stroke; }
+.zkarte .kennwerte { margin-top: .6rem; }
+.zk-text { font-size: .86rem; margin: .5rem 0 0; }
+.zk-ok { display: flex; align-items: center; gap: .45rem; margin-top: .6rem; font-size: .9rem; }
+@media print {
+  .zkarte { break-inside: avoid; border: 1px solid #999; background: none !important; }
+  .zk-skizze svg { max-height: 60mm; border: 1px solid #999; }
+  .zk-ok input { appearance: auto; }
+  body.druck-karten div.ausgabe > *:not(#ergebnis), body.druck-karten #ergebnis > *:not(.druckkopf):not(#zuschnittkarten) { display: none !important; }
+  body.druck-karten #zuschnittkarten .zk-stand, body.druck-karten #zuschnittkarten > .hinweis { display: none; }
+}
+
+/* Vereinfachte Eingabe (Issue #8) */
+details.weitere > summary { cursor: pointer; font-size: .95rem; }
+details.weitere > summary small { display: block; color: var(--grau); font-size: .78rem; margin-top: .3rem; line-height: 1.45; }
+details.weitere > summary small strong { color: var(--gelb-text); }
+details.weitere h3 { font-size: .92rem; margin: 1rem 0 .3rem; }
+.dialog-mittel { width: min(640px, 96vw); }
+.as-schritte { list-style: none; display: flex; flex-wrap: wrap; gap: .35rem; margin: 0; padding: 0; }
+.as-chip { font: inherit; font-size: .82rem; padding: .3rem .7rem; border-radius: 999px; border: 1px solid var(--linie); background: none; color: var(--grau); cursor: pointer; }
+.as-chip.aktiv { border-color: var(--link); color: var(--link); font-weight: 700; }
+.as-frage { font-size: 1.05rem; font-weight: 700; margin: .2rem 0 .6rem; }
+.as-knoepfe { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .25rem; }
+.as-opt { font: inherit; font-size: .88rem; padding: .45rem .8rem; border-radius: 8px; border: 1px solid var(--linie); background: var(--eingabe); color: var(--text); cursor: pointer; text-align: left; }
+.as-opt[aria-pressed="true"] { border-color: var(--link); outline: 2px solid var(--link); color: var(--link); font-weight: 700; }

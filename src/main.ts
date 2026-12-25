@@ -1,9 +1,10 @@
 import './style.css';
 import './thema';
-import { ARTEN, FORMULARE, standardwerte, type ArtId, type Feld, type Wert } from './formular';
+import { ARTEN, FORMULARE, QUERSCHNITTE, WEITERE, qsOptionen, standardwerte, type ArtId, type Feld, type QsAuswahl, type Wert } from './formular';
+import { SCHRITTE } from './assistent';
 import { rechne, type Rechnung } from './rechnen';
 import type { HolzId, Nkl } from './bemessung/material';
-import { STATUS_TEXT, aenderungen, kennzahlen, leereAusfuehrung, type Ausfuehrung, type Einheit, type Status, type Variante } from './fuehrung';
+import { STATUS_TEXT, feldText, aenderungen, kennzahlen, leereAusfuehrung, type Ausfuehrung, type Einheit, type Status, type Variante } from './fuehrung';
 import { STANDARD_EINSTELLUNGEN, type Lagereinstellungen, type Lagerholz } from './schnitt';
 import { ausfuehrungDaten, standText, zusatzBerechnen, type AusfuehrungDaten, type Tabelle, type Zusatz } from './zusatz';
 import { ausnutzung, gesamtOk, zahl, type Ergebnis, type Position } from './bemessung/typen';
@@ -11,6 +12,7 @@ import { HAFTUNG, NACHWEIS_ERKLAERUNG, VERSCHNITT, fmtWert, holzbedarf, lastZeil
 import { ETB_ADRESSE, ETB_FENSTER, EtbBruecke, anEtbUebergeben } from './etb';
 import { etbGeraet } from './geraete';
 import { pdfErzeugen, skizzeAlsPng } from './pdf';
+import type { Karte } from './zuschnittkarten';
 import type { Flaechenlast } from './bemessung/lasten';
 
 // ---------- Zustand ----------
@@ -49,7 +51,7 @@ function laden(): Zustand {
       if (Array.isArray(g.gruppen)) z.gruppen = g.gruppen.filter((x) => x && typeof x.id === 'string').map((x) => ({ id: x.id, name: String(x.name ?? ''), staerke: String(x.staerke ?? '') }));
       for (const a of ARTEN_IDS) {
         const af = g.ausfuehrung?.[a];
-        if (af) z.ausfuehrung[a] = { schritte: af.schritte ?? {}, material: af.material ?? {}, abloesung: String(af.abloesung ?? '') };
+        if (af) z.ausfuehrung[a] = { schritte: af.schritte ?? {}, material: af.material ?? {}, abloesung: String(af.abloesung ?? ''), zuschnitt: af.zuschnitt && typeof af.zuschnitt === 'object' ? af.zuschnitt : {} };
       }
     }
   } catch {
@@ -101,8 +103,52 @@ function $<T extends Element = HTMLElement>(sel: string): T {
 const esc = (s: string | number): string => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // ---------- Formular ----------
-function feldHtml(f: Feld, w: Record<string, Wert>): string {
-  const sichtbar = !f.wenn || f.wenn(w);
+// Kurzmaske (Issue #8): Querschnitte als Auswahl, Felder mit Standardwert unter „Weitere Angaben“
+/** Querschnitt-Auswahlen, für die „eigene Maße …“ gewählt ist (`art:key`), nur für diese Sitzung */
+const eigeneQs = new Set<string>();
+let weitereOffen = false;
+const qsAktiv = (q: QsAuswahl, w: Record<string, Wert>): boolean => !q.wenn || q.wenn(w);
+/** Breite/Höhe-Feld wird durch eine aktive Querschnitt-Auswahl ersetzt */
+const verdeckt = (art: ArtId, id: string, w: Record<string, Wert>): boolean => QUERSCHNITTE[art].some((q) => (q.b === id || q.h === id) && qsAktiv(q, w) && !eigeneQs.has(`${art}:${q.key}`));
+const feldSichtbar = (art: ArtId, f: Feld, w: Record<string, Wert>): boolean => (!f.wenn || f.wenn(w)) && !verdeckt(art, f.id, w);
+const cmText = (x: number): string => x.toLocaleString('de-DE', { maximumFractionDigits: 1 });
+
+function qsHtml(art: ArtId, q: QsAuswahl, w: Record<string, Wert>, attr = 'data-qs'): string {
+  const eigen = eigeneQs.has(`${art}:${q.key}`);
+  const akt = `${w[q.b]}/${w[q.h]}`;
+  const opt = qsOptionen(art, q, w, lager.hoelzer.map((h) => [h.b, h.h]))
+    .map((x) => `<option value="${x.b}/${x.h}"${!eigen && `${x.b}/${x.h}` === akt ? ' selected' : ''}>${cmText(x.b)}/${cmText(x.h)} cm${x.lager ? ' (Lager)' : ''}</option>`)
+    .join('');
+  return `<label class="feld"${qsAktiv(q, w) ? '' : ' hidden'} data-qs-label="${q.key}"><span>${esc(q.label)}</span><select ${attr}="${q.key}">${opt}<option value="eigen"${eigen ? ' selected' : ''}>eigene Maße …</option></select></label>`;
+}
+
+/** Querschnitt aus der Auswahl übernehmen; true = Werte geändert */
+function qsWaehlen(art: ArtId, key: string, wert: string): void {
+  const q = QUERSCHNITTE[art].find((x) => x.key === key);
+  if (!q) return;
+  if (wert === 'eigen') {
+    eigeneQs.add(`${art}:${key}`);
+    return;
+  }
+  eigeneQs.delete(`${art}:${key}`);
+  const [b, h] = wert.split('/').map(Number);
+  if (b && h) {
+    zustand.werte[art][q.b] = b;
+    zustand.werte[art][q.h] = h;
+  }
+}
+
+function weitereZusammenfassung(art: ArtId, w: Record<string, Wert>): { n: number; html: string } {
+  const std = standardwerte(art);
+  const felder = FORMULARE[art].flatMap((g) => (g.wenn && !g.wenn(w) ? [] : g.felder)).filter((f) => WEITERE[art].includes(f.id) && (!f.wenn || f.wenn(w)));
+  const teile = felder.map((f) => {
+    const t = `${f.label.replace(/ \((?!0 =).*\)$/, '')}: ${feldText(art, f.id, w[f.id])}`;
+    return w[f.id] !== std[f.id] ? `<strong>${esc(t)} (geändert)</strong>` : esc(t);
+  });
+  return { n: felder.length, html: teile.join(' · ') };
+}
+
+function feldHtml(f: Feld, w: Record<string, Wert>, sichtbar = !f.wenn || f.wenn(w)): string {
   const hilfe = f.hilfe ? `<small>${esc(f.hilfe)}</small>` : '';
   if (f.typ === 'check') {
     return `<label class="feld feld-check"${sichtbar ? '' : ' hidden'}><span><input type="checkbox" data-id="${f.id}"${w[f.id] === true ? ' checked' : ''}> ${esc(f.label)}</span>${hilfe}</label>`;
@@ -119,28 +165,61 @@ function zeigeFormular(): void {
   const art = zustand.art;
   const w = zustand.werte[art];
   $('#formular').innerHTML =
-    `<section class="karte"><label class="feld"><span>Einsatzstelle / Objekt (erscheint auf dem Montageplan)</span><input type="text" id="einsatz" value="${esc(zustand.einsatz)}" autocomplete="off"></label></section>` +
+    `<section class="karte"><label class="feld"><span>Einsatzstelle / Objekt (erscheint auf dem Montageplan)</span><input type="text" id="einsatz" value="${esc(zustand.einsatz)}" autocomplete="off"></label>
+      <div class="aktionen"><button class="knopf" id="btn-assistent" type="button">🧭 Geführte Eingabe</button><span class="hinweis">Schritt für Schritt mit Fragen statt Feldlisten</span></div></section>` +
     FORMULARE[art]
-      .map((g, i) => `<section class="karte" data-gruppe="${i}"${g.wenn && !g.wenn(w) ? ' hidden' : ''}><h2>${esc(g.titel)}</h2>${g.hinweis ? `<p class="hinweis">${esc(g.hinweis)}</p>` : ''}<div class="felder">${g.felder.map((f) => feldHtml(f, w)).join('')}</div></section>`)
+      .map((g, i) => {
+        const felder = g.felder.filter((f) => !WEITERE[art].includes(f.id));
+        if (!felder.length) return '';
+        const inhalt = felder.map((f) => {
+          const q = QUERSCHNITTE[art].find((x) => x.b === f.id);
+          return (q ? qsHtml(art, q, w) : '') + feldHtml(f, w, feldSichtbar(art, f, w));
+        });
+        return `<section class="karte" data-gruppe="${i}"${g.wenn && !g.wenn(w) ? ' hidden' : ''}><h2>${esc(g.titel)}</h2>${g.hinweis ? `<p class="hinweis">${esc(g.hinweis)}</p>` : ''}<div class="felder">${inhalt.join('')}</div></section>`;
+      })
       .join('') +
+    weitereHtml(art, w) +
     `<section class="karte" id="varianten">${variantenHtml()}</section>` +
     `<section class="karte"><button class="knopf" id="btn-standard">Eingaben dieser Abstützart zurücksetzen</button></section>`;
   document.querySelectorAll('.art-wahl button').forEach((b) => b.classList.toggle('aktiv', (b as HTMLElement).dataset.art === art));
 }
 
-function sichtbarkeitAktualisieren(): void {
+function weitereHtml(art: ArtId, w: Record<string, Wert>): string {
+  const z = weitereZusammenfassung(art, w);
+  if (!WEITERE[art].length) return '';
+  const gruppen = FORMULARE[art]
+    .map((g, i) => {
+      const felder = g.felder.filter((f) => WEITERE[art].includes(f.id));
+      return felder.length ? `<div data-wgruppe="${i}"${g.wenn && !g.wenn(w) ? ' hidden' : ''}><h3>${esc(g.titel)}</h3><div class="felder">${felder.map((f) => feldHtml(f, w, feldSichtbar(art, f, w))).join('')}</div></div>` : '';
+    })
+    .join('');
+  return `<details class="karte weitere" id="weitere"${weitereOffen ? ' open' : ''}><summary><strong>Weitere Angaben (<span id="weitere-n">${z.n}</span>)</strong> – Standardwerte, bei Bedarf ändern<small id="weitere-werte">${z.html}</small></summary>${gruppen}</details>`;
+}
+
+function sichtbarkeitAktualisieren(root: ParentNode = document.querySelector('#formular') ?? document): void {
   const art = zustand.art;
   const w = zustand.werte[art];
   const alle = FORMULARE[art].flatMap((g) => g.felder);
-  document.querySelectorAll<HTMLElement>('#formular [data-id]').forEach((el) => {
+  root.querySelectorAll<HTMLElement>('[data-id]').forEach((el) => {
     const f = alle.find((x) => x.id === el.dataset.id);
     const lab = el.closest('label');
-    if (f && lab) lab.hidden = !!f.wenn && !f.wenn(w);
+    if (f && lab) lab.hidden = !feldSichtbar(art, f, w);
+    // Werte aus einer Querschnitt-Auswahl in die (verdeckten) Felder übernehmen
+    if (f && el instanceof HTMLInputElement && el.type === 'number' && document.activeElement !== el) el.value = String(w[f.id]);
   });
-  document.querySelectorAll<HTMLElement>('#formular [data-gruppe]').forEach((el) => {
-    const g = FORMULARE[art][Number(el.dataset.gruppe)];
+  root.querySelectorAll<HTMLElement>('[data-qs-label]').forEach((el) => {
+    const q = QUERSCHNITTE[art].find((x) => x.key === el.dataset.qsLabel);
+    if (q) el.hidden = !qsAktiv(q, w);
+  });
+  root.querySelectorAll<HTMLElement>('[data-gruppe], [data-wgruppe]').forEach((el) => {
+    const g = FORMULARE[art][Number(el.dataset.gruppe ?? el.dataset.wgruppe)];
     if (g) el.hidden = !!g.wenn && !g.wenn(w);
   });
+  const z = weitereZusammenfassung(art, w);
+  const n = document.querySelector('#weitere-n');
+  const t = document.querySelector('#weitere-werte');
+  if (n) n.textContent = String(z.n);
+  if (t) t.innerHTML = z.html;
 }
 
 // ---------- Varianten und Planstände (Issues #4, #6) ----------
@@ -244,11 +323,29 @@ function ergebnisHtml(r: Rechnung, zus: Zusatz): string {
     <p class="gewicht-summe">Gewicht gesamt: Holz ${zahl(zus.gewichte.holz, 0)} kg, Stahlteile ${zahl(zus.gewichte.stahl, 0)} kg, zusammen <strong>${zahl(zus.gewichte.summe, 0)} kg</strong></p></section>` : ''}
   ${zus.vormontage ? `<section class="karte">${tabelleHtml(zus.vormontage).replace('<h4>', '<h3>').replace('</h4>', '</h3>')}</section>` : ''}
   ${zus.schnitt.length ? `<section class="karte"><h3>Schnittplan</h3>${zus.schnitt.map((t) => tabelleHtml(t)).join('')}${zus.schnittText.map((t) => `<p class="hinweis">${esc(t)}</p>`).join('')}<button class="knopf" type="button" data-aktion="lager">▦ Holzlager bearbeiten</button></section>` : ''}
+  ${zus.karten.length ? kartenHtml(zus.karten) : ''}
   ${e.montage.length ? `<section class="karte"><h3>Montageablauf</h3><ol class="liste-text">${e.montage.map((t) => `<li>${esc(t)}</li>`).join('')}</ol></section>` : ''}
   ${e.nachweise.length ? `<section class="karte"><h3>Nachweise</h3><p class="hinweis">${NACHWEIS_ERKLAERUNG}</p><div class="tab-rahmen"><table class="tab nachweise"><thead><tr><th>Nachweis</th><th>Art</th><th class="r">vorhanden</th><th class="r">zulässig</th><th>Ausnutzung</th></tr></thead><tbody>${e.nachweise.map((n) => `<tr class="${ausnutzung(n) > 1 ? 'zu-hoch' : ''}"><td>${esc(n.titel)}<small>${esc(n.quelle)}${n.detail ? ' · ' + esc(n.detail) : ''}</small></td><td>${n.art}</td><td class="r">${fmtWert(n, n.ed)}</td><td class="r">${fmtWert(n, n.rd)}</td><td class="eta-zelle">${balken(ausnutzung(n))}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
   ${last ? lastHtml(last) : ''}
   ${info.length ? `<section class="karte"><h3>Hinweise</h3><ul class="liste-text">${info.map((h) => `<li>${esc(h.text)}</li>`).join('')}</ul></section>` : ''}
   <section class="karte haftung"><p><strong>Hilfsmittel für die Einsatzplanung.</strong> ${HAFTUNG}</p></section>`;
+}
+
+/** Zuschnittkarten je Bauteil (Issue #9) */
+function kartenHtml(karten: Karte[]): string {
+  const fertig = zustand.ausfuehrung[zustand.art].zuschnitt ?? {};
+  const n = karten.filter((k) => fertig[k.pos]).length;
+  return `<section class="karte zuschnittkarten" id="zuschnittkarten"><h3>Zuschnittkarten</h3>
+    <p class="hinweis">Je Bauteil Skizze, Maße, Winkel, Sägeeinstellung und Bohrbild – dieselben Werte wie „Zuschnitt, Maße und Winkel“ und „Bohrungen“. Bohrungen sind schwarz, Anrisse rot gestrichelt; Maße ab dem links genannten Ende.</p>
+    <p class="zk-stand" id="zk-stand">${n} von ${karten.length} Bauteilen zugeschnitten und gebohrt</p>
+    <button class="knopf" type="button" data-aktion="karten-drucken">⎙ Zuschnittkarten drucken</button>
+    ${karten.map((k) => `<article class="zkarte${fertig[k.pos] ? ' fertig' : ''}">
+      <header><strong>${esc(k.pos)} · ${esc(k.bezeichnung)}</strong><span>${esc(k.querschnitt)} · ${k.anzahl} Stück</span></header>
+      <div class="zk-skizze">${k.svg}</div>
+      <dl class="kennwerte">${k.angaben.map((a) => `<dt>${esc(a.name)}</dt><dd>${esc(a.wert)}</dd>`).join('')}${k.rohlaenge ? `<dt>Rohholz (Schnittplan)</dt><dd>${esc(k.rohlaenge)}</dd>` : ''}</dl>
+      ${k.bohrText ? `<p class="zk-text">${esc(k.bohrText)}</p>` : ''}${k.hinweis ? `<p class="hinweis">${esc(k.hinweis)}</p>` : ''}
+      <label class="zk-ok"><input type="checkbox" data-zk="${esc(k.pos)}"${fertig[k.pos] ? ' checked' : ''}> zugeschnitten und gebohrt</label>
+    </article>`).join('')}</section>`;
 }
 
 function zusatzpruefung(e: Ergebnis): void {
@@ -402,12 +499,124 @@ function ausfuehrungKlick(ev: Event): void {
   } else if (t.dataset.aktion === 'af-reset') {
     if (!window.confirm('Fortschritt, Materialbereitstellung und Hinweise dieser Abstützart zurücksetzen? Gruppen und Planstände bleiben erhalten.')) return;
     zustand.ausfuehrung[zustand.art] = leereAusfuehrung();
+    sichern();
+    berechnen();
+    return;
+  } else if (t.dataset.aktion === 'karten-drucken') {
+    document.body.classList.add('druck-karten');
+    window.print();
+    return;
   } else if (t.dataset.aktion === 'lager') {
     lagerOeffnen();
     return;
   } else return;
   sichern();
   ausfuehrungZeichnen();
+}
+
+// ---------- Geführte Eingabe (Issue #8, Variante B) ----------
+let asSchritt = 0;
+
+function asFeldHtml(f: Feld, w: Record<string, Wert>): string {
+  const hilfe = f.hilfe ? `<small>${esc(f.hilfe)}</small>` : '';
+  const wahl = f.typ === 'check' ? ([['true', 'ja'], ['false', 'nein']] as [string, string][]) : f.typ === 'auswahl' && (f.optionen?.length ?? 0) <= 4 ? f.optionen! : null;
+  if (wahl) {
+    return `<div class="feld as-wahl"><span>${esc(f.label)}</span><div class="as-knoepfe" role="group" aria-label="${esc(f.label)}">${wahl
+      .map(([v, t]) => `<button type="button" class="as-opt" data-as-id="${f.id}" data-as-wert="${esc(v)}" aria-pressed="${String(w[f.id]) === v}">${esc(t)}</button>`)
+      .join('')}</div>${hilfe}</div>`;
+  }
+  return feldHtml(f, w, true).replace('data-id=', 'data-as-id=');
+}
+
+function assistentZeichnen(): void {
+  const art = zustand.art;
+  const w = zustand.werte[art];
+  const schritte = SCHRITTE[art];
+  asSchritt = Math.min(Math.max(asSchritt, 0), schritte.length - 1);
+  const s = schritte[asSchritt]!;
+  const alle = FORMULARE[art].flatMap((g) => (g.wenn && !g.wenn(w) ? [] : g.felder));
+  const teile = s.felder
+    .map((id) => {
+      if (id.startsWith('qs:')) {
+        const q = QUERSCHNITTE[art].find((x) => `qs:${x.key}` === id);
+        return q && qsAktiv(q, w) ? qsHtml(art, q, w, 'data-as-qs') : '';
+      }
+      const f = alle.find((x) => x.id === id);
+      return f && feldSichtbar(art, f, w) ? asFeldHtml(f, w) : '';
+    })
+    .filter(Boolean);
+  $('#as-schritte').innerHTML = schritte
+    .map((x, i) => `<li><button type="button" class="as-chip${i === asSchritt ? ' aktiv' : ''}" data-as-schritt="${i}"${i === asSchritt ? ' aria-current="step"' : ''}>${i + 1}&nbsp;${esc(x.titel)}</button></li>`)
+    .join('');
+  $('#as-inhalt').innerHTML = `<p class="as-frage">${esc(s.frage)}</p>${teile.length ? `<div class="felder">${teile.join('')}</div>` : '<p class="hinweis">Mit der bisherigen Wahl ist in diesem Schritt nichts einzugeben.</p>'}`;
+  $('#as-zurueck').hidden = asSchritt === 0;
+  $('#as-weiter').hidden = asSchritt === schritte.length - 1;
+}
+
+function assistentInit(): void {
+  const dlg = $<HTMLDialogElement>('#dlg-assistent');
+  let zumErgebnis = false;
+  const neu = (): void => {
+    sichern();
+    spaeter();
+    assistentZeichnen();
+  };
+  $('#formular').addEventListener('click', (ev) => {
+    if ((ev.target as HTMLElement).closest('#btn-assistent')) {
+      asSchritt = 0;
+      zumErgebnis = false;
+      assistentZeichnen();
+      dlg.showModal();
+    }
+  });
+  dlg.addEventListener('click', (ev) => {
+    const t = ev.target as HTMLElement;
+    const chip = t.closest<HTMLElement>('[data-as-schritt]');
+    const opt = t.closest<HTMLElement>('.as-opt');
+    const w = zustand.werte[zustand.art];
+    if (chip) {
+      asSchritt = Number(chip.dataset.asSchritt);
+      assistentZeichnen();
+    } else if (opt?.dataset.asId) {
+      const f = FORMULARE[zustand.art].flatMap((g) => g.felder).find((x) => x.id === opt.dataset.asId);
+      if (!f) return;
+      w[f.id] = f.typ === 'check' ? opt.dataset.asWert === 'true' : String(opt.dataset.asWert);
+      neu();
+    } else if (t.id === 'as-zurueck') {
+      asSchritt--;
+      assistentZeichnen();
+    } else if (t.id === 'as-weiter') {
+      asSchritt++;
+      assistentZeichnen();
+    } else if (t.id === 'as-fertig') {
+      zumErgebnis = true;
+      dlg.close();
+    }
+  });
+  const eingabe = (ev: Event, fertig: boolean): void => {
+    const el = ev.target as HTMLInputElement | HTMLSelectElement;
+    const w = zustand.werte[zustand.art];
+    if (el.dataset.asQs) {
+      qsWaehlen(zustand.art, el.dataset.asQs, el.value);
+      neu();
+      return;
+    }
+    const id = el.dataset.asId;
+    if (!id) return;
+    if (el instanceof HTMLInputElement && el.type === 'number') {
+      if (!Number.isFinite(el.valueAsNumber)) return;
+      w[id] = el.valueAsNumber;
+    } else w[id] = el.value;
+    if (fertig) neu();
+    else spaeter();
+  };
+  dlg.addEventListener('input', (ev) => eingabe(ev, false));
+  dlg.addEventListener('change', (ev) => eingabe(ev, true));
+  dlg.addEventListener('close', () => {
+    zeigeFormular();
+    berechnen();
+    if (zumErgebnis) $('#ergebnis').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
 }
 
 // ---------- Holzlager-Dialog (Issue #5) ----------
@@ -492,7 +701,10 @@ async function montageplan(): Promise<Uint8Array> {
   const einsatzstelle = zustand.einsatz.trim();
   const skizzen = [];
   for (const z of ergebnis.zeichnungen) skizzen.push({ titel: z.titel, png: await skizzeAlsPng(z.svg) });
-  return pdfErzeugen({ einsatzstelle, art, ergebnis, last, erstellt: new Date(), skizzen, zusatz, ausfuehrung: aktuelleAusfuehrung() ?? undefined });
+  const kartenBilder: Record<string, Uint8Array> = {};
+  for (const k of zusatz.karten) kartenBilder[k.pos] = await skizzeAlsPng(k.svg, 1400);
+  const fertig = zustand.ausfuehrung[zustand.art].zuschnitt ?? {};
+  return pdfErzeugen({ einsatzstelle, art, ergebnis, last, erstellt: new Date(), skizzen, zusatz, kartenBilder, zugeschnitten: zusatz.karten.filter((k) => fertig[k.pos]).map((k) => k.pos), ausfuehrung: aktuelleAusfuehrung() ?? undefined });
 }
 
 function etbInit(): void {
@@ -554,6 +766,12 @@ function init(): void {
       spaeter();
       return;
     }
+    if (el.dataset.qs) {
+      qsWaehlen(zustand.art, el.dataset.qs, el.value);
+      sichtbarkeitAktualisieren();
+      spaeter();
+      return;
+    }
     const id = el.dataset.id;
     if (!id) return;
     const w = zustand.werte[zustand.art];
@@ -593,6 +811,9 @@ function init(): void {
       berechnen();
     }
   });
+  form.addEventListener('toggle', (ev) => {
+    if ((ev.target as HTMLElement).id === 'weitere') weitereOffen = (ev.target as HTMLDetailsElement).open;
+  }, true);
   form.addEventListener('input', (ev) => {
     if ((ev.target as HTMLElement).id !== 'var-name') aenderung(ev);
   });
@@ -606,7 +827,22 @@ function init(): void {
   af.addEventListener('change', ausfuehrungAenderung);
   af.addEventListener('click', ausfuehrungKlick);
   $('#ergebnis').addEventListener('click', ausfuehrungKlick);
+  $('#ergebnis').addEventListener('change', (ev) => {
+    const el = ev.target as HTMLInputElement;
+    const pos = el.dataset.zk;
+    if (!pos || !letztes) return;
+    const a = zustand.ausfuehrung[zustand.art];
+    (a.zuschnitt ??= {})[pos] = el.checked;
+    sichern();
+    el.closest('.zkarte')?.classList.toggle('fertig', el.checked);
+    const n = letztes.zusatz.karten.filter((k) => a.zuschnitt?.[k.pos]).length;
+    $('#zk-stand').textContent = `${n} von ${letztes.zusatz.karten.length} Bauteilen zugeschnitten und gebohrt`;
+    const d = aktuelleAusfuehrung();
+    if (d && document.querySelector('#af-stand')) $('#af-stand').innerHTML = standHtml(d);
+  });
+  window.addEventListener('afterprint', () => document.body.classList.remove('druck-karten'));
   lagerInit();
+  assistentInit();
   form.addEventListener('click', (ev) => {
     if ((ev.target as HTMLElement).id === 'btn-standard') {
       zustand.werte[zustand.art] = standardwerte(zustand.art);

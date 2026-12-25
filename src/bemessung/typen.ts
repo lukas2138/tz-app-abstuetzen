@@ -47,6 +47,48 @@ export interface Baugruppe {
   teile: { pos: string; anzahl: number }[];
 }
 
+/** Bohrung in einem Bauteil (Zuschnittkarte, Issue #9); x in mm vom linken Ende der Ansicht, in der Achse */
+export interface TeilBohrung {
+  x: number;
+  /** Bohrdurchmesser in mm */
+  d: number;
+}
+
+/**
+ * Zuschnittkarte eines Bauteils (Issue #9) – dieselben Werte wie Zuschnitt und Bohrungen, als Zahlen.
+ * Ansicht: Bauteil waagerecht, x längs (mm, 0 = linkes Ende), y quer (mm, 0 = Mittellinie, oben positiv).
+ */
+export interface Teilkarte {
+  /** Position der Materialliste */
+  pos: string;
+  /** Länge für die Bemaßung (mm), z. B. auf der Mittellinie */
+  laenge: number;
+  /** Beschriftung der Längenbemaßung (Standard „Länge …“) */
+  laengeText?: string;
+  /** Maß quer zur Achse in der Ansicht (mm) */
+  hoehe: number;
+  /** eigene Kontur (Klaue, Gehrung); sonst Rechteck laenge × hoehe */
+  umriss?: [number, number][];
+  /** Bezeichnung der Enden in der Ansicht */
+  links?: string;
+  rechts?: string;
+  /** Maße, Winkel und Sägeeinstellung */
+  angaben: Kennwert[];
+  /** zusätzliche Bemaßung der Kanten (y-Lage, x von, x bis, Text) */
+  kanten?: { y: number; x1: number; x2: number; text: string }[];
+  /** Winkelangaben an Punkten der Kontur */
+  winkel?: { x: number; y: number; text: string; anker?: 'start' | 'end' }[];
+  bohrungen?: TeilBohrung[];
+  /** Anrisse quer zur Achse (z. B. Stützenachsen), x in mm vom linken Ende */
+  anrisse?: number[];
+  /** Tiefe und Verbindungsmittel der Bohrungen */
+  bohrTiefe?: string;
+  bohrMittel?: string;
+  /** Bohrungen ohne feste Lage (nur Text) */
+  bohrText?: string;
+  hinweis?: string;
+}
+
 export interface Kennwert {
   name: string;
   wert: string;
@@ -65,6 +107,8 @@ export interface Ergebnis {
   werte?: Record<string, number>;
   /** Vormontage-Baugruppen (Issue #5): Teile mit Positionsnummer der Materialliste und Anzahl je Baugruppe */
   baugruppen?: Baugruppe[];
+  /** Zuschnittkarten je Bauteil (Issue #9); Holzpositionen ohne Eintrag erhalten eine einfache Karte */
+  teile?: Teilkarte[];
   /** SVG-Quelltext der Montageskizze(n) */
   zeichnungen: { titel: string; svg: string }[];
 }

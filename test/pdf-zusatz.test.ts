@@ -40,7 +40,8 @@ describe('Montageplan-PDF mit Zusatzauswertungen', () => {
     const doc = await PDFDocument.create();
     const zeichen = new Set((await doc.embedFont(StandardFonts.Helvetica)).getCharacterSet());
     const z = p.zusatz!;
-    const text = JSON.stringify([z.gewichtSpalten, z.vormontage, z.schnitt, z.schnittText]);
+    const text = JSON.stringify([z.gewichtSpalten, z.vormontage, z.schnitt, z.schnittText, z.karten.map((k) => [k.bezeichnung, k.querschnitt, k.angaben, k.rohlaenge, k.bohrText, k.hinweis])]);
+    expect(z.karten.length).toBeGreaterThan(0);
     const verloren = [...new Set([...text])].filter((c) => c !== '?' && bereinigen(c, zeichen) === '?');
     expect(verloren).toEqual([]);
   });

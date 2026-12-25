@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ARTEN, FORMULARE } from '../src/formular';
+import { SCHRITTE } from '../src/assistent';
 
 const lies = (d: string): string => readFileSync(resolve(import.meta.dirname, '..', d), 'utf8');
 const nurText = (html: string): string =>
@@ -25,6 +26,11 @@ describe('Anleitung', () => {
       .filter((t) => t.length > 2);
     expect(knoepfe.length).toBeGreaterThan(2);
     expect(knoepfe.filter((k) => !anleitung.includes(k))).toEqual([]);
+  });
+
+  it('beschreibt Kurzmaske, geführte Eingabe und Zuschnittkarten (Issues #8, #9)', () => {
+    for (const t of ['Weitere Angaben', 'eigene Maße', '(geändert)', 'Geführte Eingabe', 'Zuschnittkarten', 'zugeschnitten und gebohrt', 'Rohholz (Schnittplan)']) expect(anleitung).toContain(t);
+    for (const a of ARTEN) for (const s of SCHRITTE[a.id]) expect(anleitung).toContain(s.titel);
   });
 
   it('beschreibt jede Abstützart', () => {

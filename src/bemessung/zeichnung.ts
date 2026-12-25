@@ -32,6 +32,12 @@ export class Skizze {
     this.maxY = Math.max(this.maxY, y);
   }
 
+  /** Zeichenbereich um einen Punkt erweitern (z. B. für lange gedrehte Beschriftungen) */
+  punkt(x: number, y: number): this {
+    this.erweitere(x, y);
+    return this;
+  }
+
   /** gefülltes Polygon (Punkte in mm) */
   poly(pkte: [number, number][], fill: string, stroke = FARBE.holzRand, sw = 1.2, extra = ''): this {
     pkte.forEach(([x, y]) => this.erweitere(x, y));

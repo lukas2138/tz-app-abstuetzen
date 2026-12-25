@@ -123,6 +123,20 @@
     </div>
   </dialog>
 
+  <dialog id="dlg-assistent" class="dialog dialog-mittel" aria-labelledby="as-titel">
+    <form method="dialog" class="dialog-kopf">
+      <h2 id="as-titel">Geführte Eingabe</h2>
+      <button class="knopf-flach" value="abbruch" aria-label="Schließen">✕</button>
+    </form>
+    <ol class="as-schritte" id="as-schritte"></ol>
+    <div id="as-inhalt"></div>
+    <div class="aktionen dialog-fuss">
+      <button class="knopf" id="as-zurueck" type="button">← Zurück</button>
+      <button class="knopf" id="as-weiter" type="button">Weiter →</button>
+      <button class="knopf primaer" id="as-fertig" type="button">Ergebnis anzeigen</button>
+    </div>
+  </dialog>
+
   <div id="toast" class="meldung" role="status" aria-live="polite"></div>
 
   <footer class="fuss">
