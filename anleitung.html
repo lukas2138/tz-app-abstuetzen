@@ -46,7 +46,7 @@
         <li><a href="#ergebnis">Das Ergebnis lesen</a></li>
         <li><a href="#varianten">Varianten und Variantenvergleich</a></li>
         <li><a href="#gewicht">Gewichte, Vormontage und Anschlagmittel</a></li>
-        <li><a href="#lager">Holzlager und Schnittplan</a></li>
+        <li><a href="#lager">Holzlager, EGS-Lager und Schnittplan</a></li>
         <li><a href="#karten">Zuschnittkarten</a></li>
         <li><a href="#drucken">Montageplan drucken / PDF</a></li>
         <li><a href="#ausfuehrung">Ausführung: Gruppen, Fortschritt, Planstände, Ablösung</a></li>
@@ -80,6 +80,7 @@
       <ul>
         <li><strong>„→ An ETB übergeben“</strong> und <strong>„⇆ Mit ETB verbinden“</strong> – siehe <a href="#etb">Übergabe an das Einsatztagebuch</a>.</li>
         <li><strong>„▦ Holzlager“</strong> – vorhandene Hölzer und Einstellungen für Schnittplan und Gewichte (<a href="#lager">Holzlager</a>).</li>
+        <li><strong>„▦ EGS-Lager“</strong> – vorhandene EGS-Teile für den Abgleich mit der Materialliste (<a href="#egslager">EGS-Lager</a>).</li>
       </ul>
       <h3>Abstützart wählen</h3>
       <p>Unter der Kopfzeile stehen die sieben Abstützarten als Kacheln: <strong>Decke</strong>, <strong>Kreuzstapel</strong>,
@@ -582,7 +583,7 @@
     </section>
 
     <section class="karte" id="lager">
-      <h2>18. Holzlager und Schnittplan</h2>
+      <h2>18. Holzlager, EGS-Lager und Schnittplan</h2>
       <h3>Holzlager</h3>
       <p><strong>„▦ Holzlager“</strong> (über dem Ergebnis) bzw. <strong>„▦ Holzlager bearbeiten“</strong> (unter dem Schnittplan) öffnet das Lager.
         Es gilt für alle Abstützarten und bleibt auf diesem Gerät gespeichert.</p>
@@ -592,7 +593,50 @@
         <li><strong>Schnittfuge je Schnitt</strong> in mm (vorbelegt 4 mm) wird bei jedem Zuschnitt abgezogen.</li>
         <li><strong>Bestelllängen</strong> in m, mit Semikolon getrennt (z. B. das Lieferprogramm des Händlers). Leer = nur das Lager verwenden.</li>
         <li><strong>Traglast je Einsatzkraft</strong> in kg für die Zahl der Träger (siehe <a href="#gewicht">Gewichte</a>).</li>
+        <li><strong>„⤓ CSV einlesen“</strong>, <strong>„⤒ Als CSV speichern“</strong> und <strong>„Beispieldatei“</strong>: Lagerliste aus einer
+          CSV-Datei übernehmen, das Lager als CSV-Datei speichern oder die Beispieldatei herunterladen (<a href="#csv">Aufbau der CSV-Dateien</a>).
+          <strong>„Beim Einlesen vorhandene Hölzer ersetzen“</strong>: mit Haken ersetzt die Datei das Lager, ohne Haken werden die Einträge angehängt.
+          Unter den Knöpfen steht, wie viele Einträge übernommen wurden und welche Zeilen übersprungen wurden.</li>
         <li><strong>„Schließen“</strong> beendet die Eingabe; das Ergebnis wird neu berechnet.</li>
+      </ul>
+      <h3 id="egslager">EGS-Lager</h3>
+      <p><strong>„▦ EGS-Lager“</strong> (über dem Ergebnis) bzw. <strong>„▦ EGS-Lager bearbeiten“</strong> (unter der Tabelle „EGS-Lager: Bedarf und
+        Bestand“) öffnet das Lager der EGS-Teile. Es gilt für alle Abstützarten und bleibt auf diesem Gerät gespeichert.</p>
+      <ul>
+        <li><strong>„＋ Teil hinzufügen“</strong> legt eine Zeile an: Teil (Vorschlagsliste mit den Bezeichnungen der Materialliste, z. B.
+          „Vertikalstiel 200“), Anzahl, Bemerkung. „✕“ entfernt die Zeile.</li>
+        <li>CSV-Knöpfe wie beim Holzlager; <strong>„Beim Einlesen vorhandene Teile ersetzen“</strong> ersetzt das Lager durch die Datei.
+          Gleiche Teile in der Datei werden zusammengezählt.</li>
+        <li>Bei EGS-Abstützungen (Stütztürme, Wandabstützung, Schnellabstützung PKW) zeigt das Ergebnis unter „Vormontage und Anschlagmittel“
+          die Tabelle <strong>„EGS-Lager: Bedarf und Bestand“</strong>: je Teil Positionen der Materialliste, Bedarf, Bestand und fehlende Stückzahl;
+          gleiche Teile verschiedener Positionen sind zusammengefasst. Die Tabelle steht auch im Ausdruck. Ist das EGS-Lager leer, entfällt sie.</li>
+        <li>Abgeglichen wird über die Bezeichnung: Groß- und Kleinschreibung, Leerzeichen, „x“ statt „×“ und Zusätze in Klammern (z. B. „(Ausleger)“)
+          spielen keine Rolle. Das Lager wird durch den Abgleich nicht verändert.</li>
+      </ul>
+      <h3 id="csv">Aufbau der CSV-Dateien</h3>
+      <ul>
+        <li>Textdatei mit der Endung <code>.csv</code> (UTF-8, z. B. aus Excel „CSV UTF-8“ oder LibreOffice), höchstens 1 MB.</li>
+        <li>Die <strong>erste Zeile</strong> enthält die Spaltenköpfe, jede weitere Zeile einen Eintrag. Die Reihenfolge der Spalten ist beliebig,
+          weitere Spalten werden ignoriert, leere Zeilen übersprungen.</li>
+        <li>Trennzeichen <strong>Semikolon</strong> (empfohlen); Komma oder Tabulator werden an der ersten Zeile erkannt. Zahlen mit Dezimalkomma
+          oder Dezimalpunkt, ohne Einheit. Texte mit Semikolon in Anführungszeichen setzen.</li>
+        <li><strong>Holzlager</strong> – Spalten <code>Breite_cm</code>, <code>Hoehe_cm</code>, <code>Laenge_m</code>, <code>Anzahl</code> und
+          optional <code>Bemerkung</code> (auch „Breite [cm]“, „Höhe“, „Länge“, „Stück“ werden erkannt). Breite und Höhe in cm, Länge in m,
+          Anzahl als ganze Zahl:
+          <pre class="code">Breite_cm;Hoehe_cm;Laenge_m;Anzahl;Bemerkung
+10;10;4;12;Stempel
+14;16;4,5;4;Unterzug</pre>
+          Beispieldatei: <a href="beispiele/holzlager-beispiel.csv" download>holzlager-beispiel.csv</a>.</li>
+        <li><strong>EGS-Lager</strong> – Spalten <code>Teil</code>, <code>Anzahl</code> und optional <code>Bemerkung</code> (auch „Bezeichnung“,
+          „Bestand“, „Stück“). Teil mit der Bezeichnung wie in der Materialliste, z. B. „Gewindefußplatte 40 cm“, „Riegel 100“,
+          „Vertikaldiagonale 200 × H“, „Gewindefußplatte schwenkbar mit Schäkel“:
+          <pre class="code">Teil;Anzahl;Bemerkung
+Vertikalstiel 200;16;
+Riegel 100;40;</pre>
+          Beispieldatei: <a href="beispiele/egs-lager-beispiel.csv" download>egs-lager-beispiel.csv</a>. Unbekannte Bezeichnungen werden übernommen
+          und gemeldet; sie zählen nur, wenn sie genau so in der Materialliste stehen.</li>
+        <li>Zeilen mit fehlenden oder ungültigen Werten (z. B. Text statt Zahl, Anzahl mit Nachkommastellen) werden übersprungen und gemeldet.</li>
+        <li>„⤒ Als CSV speichern“ schreibt eine Datei in genau diesem Aufbau – so lässt sich ein Lager auf ein anderes Gerät übertragen.</li>
       </ul>
       <h3>Schnittplan</h3>
       <ul>

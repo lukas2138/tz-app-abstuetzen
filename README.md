@@ -37,6 +37,8 @@ EGS-Skizzen zeigen die Systemteile (Stiele mit Lochscheiben, Riegel, Diagonalen,
 - **Gewichte** in der Materialliste (ρ_mean nach DIN EN 338 / EN 14080, NKL 3 mit 10 kN/m³, Stahl 7850 kg/m³), **Vormontage** mit Trägern
   und Rundschlinge nach DIN EN 1492-2, **Holzlager** und **Schnittplan** (Best-Fit-Decreasing, Schnittfuge, Bestelllängen).
   `src/gewicht.ts`, `src/schnitt.ts`, `src/zusatz.ts`.
+- **CSV-Import** für Holzlager und **EGS-Lager** (Bedarf/Bestand/fehlende Teile bei EGS-Abstützungen), Speichern als CSV, Beispieldateien in
+  `public/beispiele/` (Aufbau in der Anleitung). `src/csvlager.ts`.
 - **Zuschnittkarten** je Holzbauteil: maßstäbliche Skizze (Klaue/Gehrung, Winkel, Bohrungen, Anrisse), Maße, Sägeeinstellung, Bohrbild,
   Rohholz aus dem Schnittplan, Abhaken „zugeschnitten und gebohrt“; eigener Druck und eigener Abschnitt in der PDF. Werte aus `Ergebnis.teile`
   der Bemessung, aufbereitet in `src/zuschnittkarten.ts`.

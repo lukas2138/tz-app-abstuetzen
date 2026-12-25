@@ -270,6 +270,7 @@ export async function pdfErzeugen(p: Plan): Promise<Uint8Array> {
     if (t.hinweis) z.text(t.hinweis, { g: 8, farbe: GRAU });
   };
   if (p.zusatz?.vormontage) tab(p.zusatz.vormontage);
+  if (p.zusatz?.egs) tab(p.zusatz.egs);
   if (p.zusatz?.schnitt.length) {
     for (const t of p.zusatz.schnitt) tab(t);
     for (const t of p.zusatz.schnittText) z.text(t, { g: 8, farbe: GRAU });

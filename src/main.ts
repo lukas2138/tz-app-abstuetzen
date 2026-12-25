@@ -6,6 +6,7 @@ import { rechne, type Rechnung } from './rechnen';
 import type { HolzId, Nkl } from './bemessung/material';
 import { STATUS_TEXT, feldText, aenderungen, kennzahlen, leereAusfuehrung, type Ausfuehrung, type Einheit, type Status, type Variante } from './fuehrung';
 import { STANDARD_EINSTELLUNGEN, type Lagereinstellungen, type Lagerholz } from './schnitt';
+import { BEISPIEL_EGSLAGER, BEISPIEL_HOLZLAGER, EGS_TEILE, egsLagerAusCsv, egsLagerZuCsv, holzlagerAusCsv, holzlagerZuCsv, type CsvErgebnis, type EgsLagerteil } from './csvlager';
 import { ausfuehrungDaten, standText, zusatzBerechnen, type AusfuehrungDaten, type Tabelle, type Zusatz } from './zusatz';
 import { ausnutzung, gesamtOk, zahl, type Ergebnis, type Position } from './bemessung/typen';
 import { HAFTUNG, NACHWEIS_ERKLAERUNG, VERSCHNITT, fmtWert, holzbedarf, lastZeilen } from './darstellung';
@@ -86,6 +87,53 @@ function lagerLaden(): LagerZustand {
   return l;
 }
 const lager = lagerLaden();
+
+// ---------- EGS-Lager (Issue #19), gilt für alle Abstützarten ----------
+const EGSLAGER = 'tz-abstuetzen-egslager-v1';
+function egsLagerLaden(): EgsLagerteil[] {
+  try {
+    const g = JSON.parse(localStorage.getItem(EGSLAGER) ?? 'null') as EgsLagerteil[] | null;
+    if (Array.isArray(g)) return g.filter((x) => x && typeof x.teil === 'string').map((x) => ({ id: String(x.id ?? neueId()), teil: x.teil, anzahl: Math.max(0, Math.round(Number(x.anzahl) || 0)), bemerkung: String(x.bemerkung ?? '') }));
+  } catch { /* leer */ }
+  return [];
+}
+let egsLager: EgsLagerteil[] = egsLagerLaden();
+function egsLagerSichern(): void {
+  try {
+    localStorage.setItem(EGSLAGER, JSON.stringify(egsLager));
+  } catch { /* Speicher voll oder gesperrt */ }
+}
+
+/** Textdatei zum Herunterladen anbieten (CSV mit BOM, damit Excel die Umlaute erkennt) */
+function textSpeichern(name: string, text: string): void {
+  const url = URL.createObjectURL(new Blob(['\uFEFF' + text], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** CSV-Knöpfe eines Lagerdialogs verdrahten (Präfix lg bzw. egs) */
+function csvKnoepfe<T>(pre: string, dateiname: string, beispiel: string, lesen: (t: string) => CsvErgebnis<T>, schreiben: () => string, uebernehmen: (e: T[], ersetzen: boolean) => void): void {
+  const datei = $<HTMLInputElement>(`#${pre}-datei`);
+  const meldung = $(`#${pre}-meldung`);
+  $(`#${pre}-csv-ein`).addEventListener('click', () => datei.click());
+  $(`#${pre}-csv-aus`).addEventListener('click', () => textSpeichern(`${dateiname}.csv`, schreiben()));
+  $(`#${pre}-csv-bsp`).addEventListener('click', () => textSpeichern(`${dateiname}-beispiel.csv`, beispiel));
+  datei.addEventListener('change', async () => {
+    const f = datei.files?.[0];
+    datei.value = '';
+    if (!f) return;
+    if (f.size > 1_000_000) { meldung.textContent = 'Die Datei ist größer als 1 MB – keine Lagerliste.'; return; }
+    const r = lesen(await f.text());
+    const ersetzen = $<HTMLInputElement>(`#${pre}-ersetzen`).checked;
+    if (r.eintraege.length) uebernehmen(r.eintraege, ersetzen);
+    meldung.textContent = `${r.eintraege.length} ${r.eintraege.length === 1 ? 'Eintrag' : 'Einträge'} aus „${f.name}“ ${r.eintraege.length ? (ersetzen ? 'übernommen (Lager ersetzt)' : 'angehängt') : 'übernommen'}.${r.meldungen.length ? ' ' + r.meldungen.join(' ') : ''}`;
+  });
+}
 function lagerSichern(): void {
   try {
     localStorage.setItem(LAGER, JSON.stringify(lager));
@@ -324,6 +372,7 @@ function ergebnisHtml(r: Rechnung, zus: Zusatz): string {
   ${e.material.length ? `<section class="karte"><h3>Materialliste</h3><div class="tab-rahmen"><table class="tab"><thead><tr><th>Pos.</th><th>Bauteil</th><th>Querschnitt</th><th class="r">Länge</th><th class="r">Stück</th><th class="r">Gewicht je Stück</th><th class="r">Gewicht gesamt</th><th>Bemerkung</th></tr></thead><tbody>${e.material.map((p, i) => `<tr><td>${esc(p.pos)}</td><td>${esc(p.bezeichnung)}</td><td>${esc(p.querschnitt)}</td><td class="r">${p.laenge > 0 ? zahl(p.laenge / 1000, 3) + ' m' : '–'}</td><td class="r">${p.anzahl > 0 ? p.anzahl : 'n. B.'}</td><td class="r">${zus.gewichtSpalten[i]?.[0] ?? '–'}</td><td class="r">${zus.gewichtSpalten[i]?.[1] ?? '–'}</td><td>${esc(p.bemerkung ?? '')}</td></tr>`).join('')}</tbody></table></div>${materialSumme(e.material)}
     <p class="gewicht-summe">Gewicht gesamt: Holz ${zahl(zus.gewichte.holz, 0)} kg, Stahlteile ${zahl(zus.gewichte.stahl, 0)} kg, zusammen <strong>${zahl(zus.gewichte.summe, 0)} kg</strong></p></section>` : ''}
   ${zus.vormontage ? `<section class="karte">${tabelleHtml(zus.vormontage).replace('<h4>', '<h3>').replace('</h4>', '</h3>')}</section>` : ''}
+  ${zus.egs ? `<section class="karte">${tabelleHtml(zus.egs).replace('<h4>', '<h3>').replace('</h4>', '</h3>')}<button class="knopf" type="button" data-aktion="egslager">▦ EGS-Lager bearbeiten</button></section>` : ''}
   ${zus.schnitt.length ? `<section class="karte"><h3>Schnittplan</h3>${zus.schnitt.map((t) => tabelleHtml(t)).join('')}${zus.schnittText.map((t) => `<p class="hinweis">${esc(t)}</p>`).join('')}<button class="knopf" type="button" data-aktion="lager">▦ Holzlager bearbeiten</button></section>` : ''}
   ${zus.karten.length ? kartenHtml(zus.karten) : ''}
   ${e.montage.length ? `<section class="karte"><h3>Montageablauf</h3><ol class="liste-text">${e.montage.map((t) => `<li>${esc(t)}</li>`).join('')}</ol></section>` : ''}
@@ -362,7 +411,7 @@ let letztes: (Rechnung & { zusatz: Zusatz }) | null = null;
 
 function zusatzFuer(e: Ergebnis): Zusatz {
   const w = zustand.werte[zustand.art];
-  return zusatzBerechnen(e, String(w.holz ?? 'C24') as HolzId, Number(w.nkl ?? 2) as Nkl, lager.hoelzer, lager.ein);
+  return zusatzBerechnen(e, String(w.holz ?? 'C24') as HolzId, Number(w.nkl ?? 2) as Nkl, lager.hoelzer, lager.ein, egsLager);
 }
 
 function berechnen(): void {
@@ -510,6 +559,8 @@ function ausfuehrungKlick(ev: Event): void {
     return;
   } else if (t.dataset.aktion === 'lager') {
     lagerOeffnen();
+  } else if (t.dataset.aktion === 'egslager') {
+    egsLagerOeffnen();
     return;
   } else return;
   sichern();
@@ -669,6 +720,61 @@ function lagerInit(): void {
     lager.hoelzer = lager.hoelzer.filter((h) => h.id !== id);
     lagerSichern();
     lagerZeichnen();
+  });
+  csvKnoepfe('lg', 'holzlager', BEISPIEL_HOLZLAGER, holzlagerAusCsv, () => holzlagerZuCsv(lager.hoelzer), (e, ersetzen) => {
+    lager.hoelzer = ersetzen ? e : [...lager.hoelzer, ...e];
+    lagerSichern();
+    lagerZeichnen();
+  });
+}
+
+// ---------- EGS-Lager-Dialog (Issue #19) ----------
+function egsLagerZeichnen(): void {
+  $('#egs-liste').innerHTML = egsLager.length
+    ? `<div class="tab-rahmen"><table class="tab lager-tab"><thead><tr><th>Teil</th><th>Anzahl</th><th>Bemerkung</th><th></th></tr></thead><tbody>${egsLager
+        .map((t) => `<tr><td><input type="text" list="egs-teile" data-egs="teil" data-id="${esc(t.id)}" value="${esc(t.teil)}" maxlength="80" aria-label="Teil"></td><td><input type="number" inputmode="numeric" min="0" step="1" data-egs="anzahl" data-id="${esc(t.id)}" value="${t.anzahl}" aria-label="Anzahl"></td><td><input type="text" data-egs="bemerkung" data-id="${esc(t.id)}" value="${esc(t.bemerkung)}" maxlength="60" aria-label="Bemerkung"></td><td><button class="knopf-flach" type="button" data-egs-loeschen="${esc(t.id)}" aria-label="Löschen" title="Löschen">✕</button></td></tr>`)
+        .join('')}</tbody></table></div>`
+    : '<p class="hinweis">Noch keine EGS-Teile im Lager.</p>';
+}
+
+function egsLagerOeffnen(): void {
+  egsLagerZeichnen();
+  $<HTMLDialogElement>('#dlg-egslager').showModal();
+}
+
+function egsLagerInit(): void {
+  const dlg = $<HTMLDialogElement>('#dlg-egslager');
+  $('#egs-teile').innerHTML = EGS_TEILE.map((t) => `<option value="${esc(t)}"></option>`).join('');
+  $('#btn-egslager').addEventListener('click', egsLagerOeffnen);
+  $('#egs-schliessen').addEventListener('click', () => dlg.close());
+  dlg.addEventListener('close', () => berechnen());
+  $('#egs-neu').addEventListener('click', () => {
+    egsLager.push({ id: neueId(), teil: '', anzahl: 0, bemerkung: '' });
+    egsLagerSichern();
+    egsLagerZeichnen();
+    dlg.querySelector<HTMLInputElement>('#egs-liste tr:last-child input')?.focus();
+  });
+  dlg.addEventListener('change', (ev) => {
+    const el = ev.target as HTMLInputElement;
+    const t = egsLager.find((x) => x.id === el.dataset.id);
+    const k = el.dataset.egs;
+    if (!t || !k) return;
+    if (k === 'anzahl') t.anzahl = Math.max(0, Math.round(Number(el.value) || 0));
+    else if (k === 'teil') t.teil = el.value.trim();
+    else t.bemerkung = el.value;
+    egsLagerSichern();
+  });
+  dlg.addEventListener('click', (ev) => {
+    const id = (ev.target as HTMLElement).closest<HTMLElement>('[data-egs-loeschen]')?.dataset.egsLoeschen;
+    if (!id) return;
+    egsLager = egsLager.filter((x) => x.id !== id);
+    egsLagerSichern();
+    egsLagerZeichnen();
+  });
+  csvKnoepfe('egs', 'egs-lager', BEISPIEL_EGSLAGER, egsLagerAusCsv, () => egsLagerZuCsv(egsLager.filter((x) => x.teil)), (e, ersetzen) => {
+    egsLager = ersetzen ? e : [...egsLager, ...e];
+    egsLagerSichern();
+    egsLagerZeichnen();
   });
 }
 
@@ -844,6 +950,7 @@ function init(): void {
   });
   window.addEventListener('afterprint', () => document.body.classList.remove('druck-karten'));
   lagerInit();
+  egsLagerInit();
   assistentInit();
   form.addEventListener('click', (ev) => {
     if ((ev.target as HTMLElement).id === 'btn-standard') {

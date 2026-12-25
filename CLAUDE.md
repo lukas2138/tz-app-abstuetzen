@@ -62,3 +62,6 @@ Ausnahme: rein interne Änderungen ohne sichtbare Auswirkung (Refactoring, Tests
 - Weitere Bauformen (Issues #17, #18): einfache Strebstütze mit Erdwiderlager (`fuss: 'erde'` in `src/bemessung/strebe.ts`), verstärkte Spreize und
   klassisches Sprengwerk (`bauform`, `gestossen` in `src/bemessung/spreize.ts`), Fenster- und Türsicherung (`src/bemessung/oeffnung.ts`, konstruktiv,
   ohne Lastnachweis), Europaletten-Stapel, Sonderform und Überblattung (`src/bemessung/kreuzstapel.ts`), Einzelstütze (`einzel` in `src/bemessung/lotrecht.ts`).
+- Holzlager/EGS-Lager als CSV (Issue #19): `src/csvlager.ts` (Einlesen, Speichern, Abgleich `egsAbgleich`, Tabelle `Zusatz.egs` für Bildschirm und PDF).
+  Beispieldateien `public/beispiele/*.csv` müssen den Konstanten `BEISPIEL_*` entsprechen (`test/csvlager.test.ts`). Spaltenaufbau nur zusammen mit der
+  Anleitung (Abschnitt „Aufbau der CSV-Dateien“) ändern.

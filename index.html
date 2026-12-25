@@ -30,6 +30,7 @@
         <button class="knopf" id="btn-etb">→ An ETB übergeben</button>
         <button class="knopf" id="btn-verbinden">⇆ <span id="btn-verbinden-text">Mit ETB verbinden</span></button>
         <button class="knopf" id="btn-lager" title="Vorhandene Hölzer für den Schnittplan erfassen">▦ Holzlager</button>
+        <button class="knopf" id="btn-egslager" title="Vorhandene EGS-Teile für den Abgleich mit der Materialliste erfassen">▦ EGS-Lager</button>
       </section>
       <section class="ausgabe" id="ergebnis" aria-live="polite"></section>
       <section class="karte" id="vergleich" hidden></section>
@@ -112,6 +113,15 @@
     <p class="hinweis">Vorhandene Hölzer erfassen – der Schnittplan verteilt die Zuschnitte zuerst auf diese Hölzer, danach auf die Bestelllängen. Das Lager gilt für alle Abstützarten und bleibt auf diesem Gerät gespeichert.</p>
     <div id="lager-liste"></div>
     <div class="aktionen"><button class="knopf" id="lg-neu" type="button">＋ Holz hinzufügen</button></div>
+    <div class="aktionen csv-aktionen">
+      <button class="knopf" id="lg-csv-ein" type="button">⤓ CSV einlesen</button>
+      <button class="knopf" id="lg-csv-aus" type="button">⤒ Als CSV speichern</button>
+      <button class="knopf" id="lg-csv-bsp" type="button">Beispieldatei</button>
+      <input type="file" id="lg-datei" accept=".csv,text/csv,text/plain" hidden>
+    </div>
+    <label class="csv-ersetzen"><input type="checkbox" id="lg-ersetzen"> <span>Beim Einlesen vorhandene Hölzer ersetzen</span></label>
+    <p class="hinweis">Ohne Haken werden die Einträge der Datei angehängt. Aufbau der Datei: siehe Anleitung.</p>
+    <p class="hinweis" id="lg-meldung" role="status"></p>
     <h3 class="dialog-zwischen">Einstellungen für Schnittplan und Gewichte</h3>
     <div class="felder">
       <label class="feld"><span>Schnittfuge je Schnitt <em>[mm]</em></span><input type="number" id="lg-fuge" min="0" max="20" step="1" inputmode="numeric"></label>
@@ -120,6 +130,29 @@
     </div>
     <div class="aktionen dialog-fuss">
       <button class="knopf" id="lg-schliessen" type="button">Schließen</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-egslager" class="dialog">
+    <form method="dialog" class="dialog-kopf">
+      <h2>EGS-Lager</h2>
+      <button class="knopf-flach" value="abbruch" aria-label="Schließen">✕</button>
+    </form>
+    <p class="hinweis">Vorhandene EGS-Teile erfassen – bei EGS-Abstützungen (Stütztürme, Wandabstützung, Schnellabstützung PKW) zeigt das Ergebnis dann Bedarf, Bestand und fehlende Teile. Das Lager gilt für alle Abstützarten und bleibt auf diesem Gerät gespeichert.</p>
+    <div id="egs-liste"></div>
+    <datalist id="egs-teile"></datalist>
+    <div class="aktionen"><button class="knopf" id="egs-neu" type="button">＋ Teil hinzufügen</button></div>
+    <div class="aktionen csv-aktionen">
+      <button class="knopf" id="egs-csv-ein" type="button">⤓ CSV einlesen</button>
+      <button class="knopf" id="egs-csv-aus" type="button">⤒ Als CSV speichern</button>
+      <button class="knopf" id="egs-csv-bsp" type="button">Beispieldatei</button>
+      <input type="file" id="egs-datei" accept=".csv,text/csv,text/plain" hidden>
+    </div>
+    <label class="csv-ersetzen"><input type="checkbox" id="egs-ersetzen"> <span>Beim Einlesen vorhandene Teile ersetzen</span></label>
+    <p class="hinweis">Ohne Haken werden die Einträge der Datei angehängt. Aufbau der Datei: siehe Anleitung.</p>
+    <p class="hinweis" id="egs-meldung" role="status"></p>
+    <div class="aktionen dialog-fuss">
+      <button class="knopf" id="egs-schliessen" type="button">Schließen</button>
     </div>
   </dialog>
 

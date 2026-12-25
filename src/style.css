@@ -352,3 +352,9 @@ details.weitere h3 { font-size: .92rem; margin: 1rem 0 .3rem; }
 .as-knoepfe { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .25rem; }
 .as-opt { font: inherit; font-size: .88rem; padding: .45rem .8rem; border-radius: 8px; border: 1px solid var(--linie); background: var(--eingabe); color: var(--text); cursor: pointer; text-align: left; }
 .as-opt[aria-pressed="true"] { border-color: var(--link); outline: 2px solid var(--link); color: var(--link); font-weight: 700; }
+/* CSV-Beispiele in der Anleitung und CSV-Knöpfe der Lager (Issue #19) */
+pre.code { font: .85rem/1.45 ui-monospace, 'SFMono-Regular', Menlo, monospace; background: var(--flaeche, rgba(127,127,127,.08)); border: 1px solid var(--linie); border-radius: var(--radius); padding: .5rem .7rem; overflow-x: auto; margin: .4rem 0; }
+.csv-aktionen { flex-wrap: wrap; }
+#lg-meldung:empty, #egs-meldung:empty { display: none; }
+.csv-ersetzen { display: flex; align-items: center; gap: .5rem; margin: .3rem 0 0; font-weight: 600; }
+.csv-ersetzen input { width: auto; margin: 0; }

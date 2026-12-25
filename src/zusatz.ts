@@ -4,6 +4,7 @@ import { zahl, type Ergebnis } from './bemessung/typen';
 import type { HolzId, Nkl } from './bemessung/material';
 import { baugruppenGewichte, gewichte, schwerstesTeil, type Gewichte } from './gewicht';
 import { zuschnittkarten, type Karte } from './zuschnittkarten';
+import { egsAbgleich, type EgsLagerteil } from './csvlager';
 import { schnittplaene, schnittZusammenfassung, type Lagereinstellungen, type Lagerholz } from './schnitt';
 import { STATUS_TEXT, ausfuehrungsstand, type Aenderung, type Ausfuehrung, type AusfuehrungEckdaten, type Einheit, type Stand } from './fuehrung';
 
@@ -26,9 +27,11 @@ export interface Zusatz {
   schnittText: string[];
   /** Zuschnittkarten je Bauteil (Issue #9) */
   karten: Karte[];
+  /** EGS-Teile: Bedarf gegen Bestand im EGS-Lager (Issue #19); null ohne EGS-Teile oder bei leerem Lager */
+  egs: Tabelle | null;
 }
 
-export function zusatzBerechnen(e: Ergebnis, holz: HolzId, nkl: Nkl, lager: Lagerholz[], ein: Lagereinstellungen): Zusatz {
+export function zusatzBerechnen(e: Ergebnis, holz: HolzId, nkl: Nkl, lager: Lagerholz[], ein: Lagereinstellungen, egsLager: EgsLagerteil[] = []): Zusatz {
   const g = gewichte(e, holz, nkl);
   const gewichtSpalten = g.positionen.map((p) => [kg(p.einzel), kg(p.gesamt)] as [string, string]);
   const bg = baugruppenGewichte(e, g, ein.tragelast);
@@ -97,7 +100,24 @@ export function zusatzBerechnen(e: Ergebnis, holz: HolzId, nkl: Nkl, lager: Lage
   const schnittText = [
     `Schnittfuge ${zahl(ein.fuge, 0)} mm je Schnitt. ${lager.length ? 'Zuerst Hölzer aus dem Holzlager, dann ' : 'Holzlager leer – '}${ein.bestelllaengen.length ? `Bestelllängen ${ein.bestelllaengen.map((x) => zahl(x, 2)).join(' / ')} m` : 'keine Bestelllängen eingestellt'}.`,
   ];
-  return { gewichte: g, gewichtSpalten, vormontage, schnitt, schnittText, karten: zuschnittkarten(e, plaene) };
+  const ab = egsAbgleich(e.material, egsLager);
+  const egs: Tabelle | null = ab
+    ? {
+        titel: 'EGS-Lager: Bedarf und Bestand',
+        spalten: [
+          { titel: 'Pos.', b: 0.12 },
+          { titel: 'Teil', b: 0.46 },
+          { titel: 'Bedarf', b: 0.14, rechts: true },
+          { titel: 'Bestand', b: 0.14, rechts: true },
+          { titel: 'fehlt', b: 0.14, rechts: true },
+        ],
+        zeilen: ab.zeilen.map((z) => [z.pos, z.teil, String(z.bedarf), String(z.bestand), z.fehlt ? String(z.fehlt) : '–']),
+        hinweis: ab.fehltSumme
+          ? `${ab.fehltSumme === 1 ? 'Es fehlt 1 Teil' : `Es fehlen ${ab.fehltSumme} Teile`} – nachfordern oder aus einem anderen Lager beschaffen. Gleiche Teile verschiedener Positionen sind zusammengefasst.`
+          : 'Alle EGS-Teile sind im EGS-Lager vorhanden. Gleiche Teile verschiedener Positionen sind zusammengefasst.',
+      }
+    : null;
+  return { gewichte: g, gewichtSpalten, vormontage, schnitt, schnittText, karten: zuschnittkarten(e, plaene), egs };
 }
 
 // ---------- Ausführungsstand ----------
