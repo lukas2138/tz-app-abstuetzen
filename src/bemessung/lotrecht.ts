@@ -311,8 +311,8 @@ function berechneEgs(e: LotrechtEingabe): Ergebnis {
   const mat: Position[] = regel
     ? [
         { pos: 'T', bezeichnung: `EGS-Stützturm 1 × 1 m – ${regel.name}`, querschnitt: 'Regelausführung', laenge: Math.round(H), anzahl: nT, bemerkung: `Systemhöhe; Bausatz ${regel.bausatz}` },
-        ...regel.teile.map(([b, n], i): Position => ({ pos: `E${i + 1}`, bezeichnung: b, querschnitt: '–', laenge: 0, anzahl: n * nT, bemerkung: `${n} je Turm` })),
-        { pos: 'KP', bezeichnung: 'Kopfplatte (statt oberer Gewindefußplatte, bei Bedarf)', querschnitt: '–', laenge: 0, anzahl: 0 },
+        ...regel.teile.map(([b, n], i): Position => ({ pos: `E${i + 1}`, bezeichnung: b, querschnitt: 'EGS', laenge: 0, anzahl: n * nT, bemerkung: `${n} je Turm` })),
+        { pos: 'KP', bezeichnung: 'Kopfplatte (statt oberer Gewindefußplatte, bei Bedarf)', querschnitt: 'EGS', laenge: 0, anzahl: 0 },
         { pos: 'U', bezeichnung: 'Kantholz/Bohle zwischen Gerüst und Decke', querschnitt: '12/12 cm', laenge: 1500, anzahl: nT * 2 },
         { pos: 'UB', bezeichnung: `Holzbohle unter den Fußplatten (Dicke ≥ ${cm(EGS_BOHLE_MIN_MM)})`, querschnitt: '–', laenge: 0, anzahl: 0, bemerkung: 'nach Bedarf, Fläche nach Untergrund' },
       ]
@@ -350,8 +350,49 @@ function berechneEgs(e: LotrechtEingabe): Ergebnis {
       'Kein Material werfen, nichts auf dem Gerüst ablegen.',
     ],
     werte: { tuerme: nT },
-    zeichnungen: [{ titel: 'Grundriss – Turmraster', svg: zeichneGrundriss(e.laenge, e.breite, gy, e.breite / gy, gx, gx > 1 ? (e.laenge - turmB) / (gx - 1) : 0, turmB) }],
+    zeichnungen: [
+      { titel: 'Grundriss – Turmraster', svg: zeichneGrundriss(e.laenge, e.breite, gy, e.breite / gy, gx, gx > 1 ? (e.laenge - turmB) / (gx - 1) : 0, turmB) },
+      { titel: 'Seitenansicht EGS-Turm', svg: zeichneEgsTurm(e.lichteHoehe, holz, H, turmB, !!regel?.ausleger) },
+    ],
   };
+}
+
+/** Seitenansicht eines EGS-Turms (schematisch): Riegelebenen im 2-m-Raster, Diagonalen je Feld, Hölzer, Decke, ggf. Ausleger */
+function zeichneEgsTurm(lichte: number, holz: number, H: number, B: number, ausleger: boolean): string {
+  const s = new Skizze(1.0);
+  const unten = Math.min(holz, 60); // Bohle unten (schematisch höchstens 6 cm)
+  const oben = Math.max(holz - unten, 0);
+  const z0 = unten + 250; // unterste Riegelebene (Anfangsstück auf Fußplatte, schematisch)
+  const zTop = unten + H - 250; // oberste Lochscheibe (schematisch)
+  const xa = ausleger ? -2000 : 0;
+  const xe = ausleger ? B + 2000 : B;
+  s.boden(xa - 600, xe + 600, 0);
+  s.rect(xa - 600, lichte, xe - xa + 1200, 200, FARBE.wand, FARBE.wandRand);
+  for (const x of [0, B]) {
+    s.rect(x - 250, 0, 500, unten, FARBE.holz);
+    s.linie(x, unten, x, unten + H, FARBE.stahl, 2.4);
+  }
+  s.rect(-150, unten + H, B + 300, oben, FARBE.holz2);
+  const ebenen: number[] = [z0];
+  for (let z = z0 + 2000; z < zTop - 300; z += 2000) ebenen.push(z);
+  ebenen.push(zTop);
+  ebenen.forEach((z) => s.linie(0, z, B, z, FARBE.stahl, 2));
+  for (let i = 0; i + 1 < ebenen.length; i++) s.linie(i % 2 ? B : 0, ebenen[i]!, i % 2 ? 0 : B, ebenen[i + 1]!, FARBE.stahl, 1.3);
+  if (ausleger) {
+    for (const [x1, x2] of [[xa, 0], [B, xe]] as const) {
+      s.linie(x1, z0, x2, z0, FARBE.stahl, 2);
+      const xf = x1 === xa ? xa : xe;
+      s.rect(xf - 250, 0, 500, unten, FARBE.holz);
+      s.linie(xf, unten, xf, z0, FARBE.stahl, 2.4);
+      s.linie(xf, z0, x1 === xa ? 0 : B, z0 + 2000, FARBE.stahl, 1.3);
+    }
+    s.text((xa + 0) / 2, z0 + 150, 'Ausleger', { groesse: 0.75 });
+  }
+  s.mass(xe, 0, xe, lichte, -500, `lichte Höhe ${m(lichte)}`);
+  s.mass(xa, unten, xa, unten + H, 500, `System ${m(H)}`);
+  s.mass(0, -150, B, -150, -300, m(B, 0));
+  s.text(xe + 500, -650, 'schematisch', { anker: 'end', groesse: 0.75 });
+  return s.svg(0.06);
 }
 
 function fehlerErgebnis(titel: string, text: string): Ergebnis {

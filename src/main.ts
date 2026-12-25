@@ -29,16 +29,16 @@ interface Zustand {
   ausfuehrung: Record<ArtId, Ausfuehrung>;
 }
 
-const ARTEN_IDS = ['decke', 'kreuz', 'wand', 'spreize', 'schraeg'] as const;
+const ARTEN_IDS = ['decke', 'kreuz', 'wand', 'spreize', 'schraeg', 'pkw'] as const;
 
 function laden(): Zustand {
   const z: Zustand = {
     art: 'decke',
     einsatz: '',
-    werte: { decke: standardwerte('decke'), kreuz: standardwerte('kreuz'), wand: standardwerte('wand'), spreize: standardwerte('spreize'), schraeg: standardwerte('schraeg') },
+    werte: Object.fromEntries(ARTEN_IDS.map((a) => [a, standardwerte(a)])) as Record<ArtId, Record<string, Wert>>,
     varianten: [],
     gruppen: [],
-    ausfuehrung: { decke: leereAusfuehrung(), kreuz: leereAusfuehrung(), wand: leereAusfuehrung(), spreize: leereAusfuehrung(), schraeg: leereAusfuehrung() },
+    ausfuehrung: Object.fromEntries(ARTEN_IDS.map((a) => [a, leereAusfuehrung()])) as Record<ArtId, Ausfuehrung>,
   };
   try {
     const roh = localStorage.getItem(SPEICHER);
@@ -360,7 +360,7 @@ let letztes: (Rechnung & { zusatz: Zusatz }) | null = null;
 
 function zusatzFuer(e: Ergebnis): Zusatz {
   const w = zustand.werte[zustand.art];
-  return zusatzBerechnen(e, String(w.holz) as HolzId, Number(w.nkl) as Nkl, lager.hoelzer, lager.ein);
+  return zusatzBerechnen(e, String(w.holz ?? 'C24') as HolzId, Number(w.nkl ?? 2) as Nkl, lager.hoelzer, lager.ein);
 }
 
 function berechnen(): void {

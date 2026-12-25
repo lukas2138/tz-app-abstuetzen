@@ -233,3 +233,33 @@ describe('EGS-Türme nach Ausbildungshandbuch EGS 2019 (Issue #11)', () => {
     expect(hoch.hinweise.some((h) => h.stufe === 'warnung' && h.text.includes('keine Regelausführung'))).toBe(true);
   });
 });
+
+describe('EGS-Wandabstützung und Schnellabstützung PKW (Issue #12)', () => {
+  it('Grundvariante 4 × 2 m entspricht der Materialliste des Handbuchs', async () => {
+    const { egsWandTeile } = await import('../src/bemessung/egswand');
+    const t = egsWandTeile('egs42', 3);
+    const n = (name: string) => t.find((x) => x[0].startsWith(name))?.[1];
+    expect(n('Anfangsstück')).toBe(9);
+    expect(n('Gewindefußplatte 60')).toBe(6);
+    expect(n('Fußplattenkonsole')).toBe(6);
+    expect(n('Riegel 100')).toBe(12);
+    expect(n('Riegel 200')).toBe(9);
+    expect(n('Vertikaldiagonale 200')).toBe(18);
+    expect(n('Vertikalstiel 200')).toBe(8);
+    expect(n('Vertikalstiel 300')).toBe(1);
+  });
+  it('Wandabstützung: Grenzwerte, Ballast und Verschiebesicherung', () => {
+    const w = { ...standardwerte('wand'), wandSystem: 'egs42', wandHoehe: 4.5 };
+    const r = rechne('wand', w).ergebnis;
+    expect(r.hinweise.some((h) => h.stufe === 'fehler')).toBe(false);
+    expect(r.kennwerte.some((k) => k.name.startsWith('Ballast'))).toBe(true);
+    const klein = rechne('wand', { ...w, wandSystem: 'egs21', wandHoehe: 6 }).ergebnis;
+    expect(klein.hinweise.some((h) => h.stufe === 'fehler')).toBe(true);
+  });
+  it('PKW: 10 kN je Abstützung, Gewichte aus der EGS-Tabelle', () => {
+    const r = rechne('pkw', { ...standardwerte('pkw'), pkwLast: 25 }).ergebnis;
+    expect(r.material.find((m) => m.pos === 'P1')?.anzahl).toBe(3);
+    const tf = rechne('pkw', { ...standardwerte('pkw'), modus: 'tragfaehigkeit', festPkw: 2 });
+    expect(tf.tragfaehigkeit?.text).toContain('20,0 kN');
+  });
+});

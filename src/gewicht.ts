@@ -4,7 +4,8 @@
 //       Nasses oder frisches Holz (NKL 3): oberer Handbuchwert 10 kN/m³ (Praxishandbuch, Lastbeispiele) ≙ 1020 kg/m³ –
 //       bewusst hoch, damit Träger- und Hebemittelbedarf nicht unterschätzt werden.
 // Stahl: 7850 kg/m³ (DIN EN 1991-1-1, Tab. A.4: 77–78,5 kN/m³). Bolzen als Vollzylinder mit Nenndurchmesser,
-//       Scheiben als Platten mit den angegebenen Maßen. Muttern, Keile, Lochband, Schrauben und Systemteile sind nicht erfasst.
+//       Scheiben als Platten mit den angegebenen Maßen. Muttern, Keile, Lochband, Schrauben und Schalungsstützen sind nicht erfasst;
+//       EGS-Teile mit Richtwerten aus EGS_GEWICHTE.
 // Rundschlingen: DIN EN 1492-2, Kennfarben und Tragfähigkeiten nach DGUV/BG BAU h 905.
 import type { Baugruppe, Ergebnis, Position } from './bemessung/typen';
 import { HOELZER, type HolzId, type Nkl } from './bemessung/material';
@@ -24,8 +25,46 @@ export function holzQuerschnitt(q: string): [number, number] | null {
   return m ? [zahlDe(m[1]!) * 10, zahlDe(m[2]!) * 10] : null;
 }
 
+/**
+ * Gewichte der EGS-Teile in kg (Issue #12) – Richtwerte, herstellerabhängig. EGS-Handbuch 2005 (3. Auflage), Materialtabelle S. I/6–I/8
+ * und Bausatzlisten S. II/4–II/9; bei abweichenden Angaben jeweils der höhere Wert. Schwenkbare Gewindefußplatte mit Schäkel: Summe beider Teile.
+ */
+export const EGS_GEWICHTE: Record<string, number> = {
+  'Anfangsstück': 2.7,
+  'Gewindefußplatte 40 cm': 2.9,
+  'Gewindefußplatte 60 cm': 3.6,
+  'Gewindefußplatte schwenkbar mit Schäkel': 9.1,
+  'Vertikalstiel 100': 6.4,
+  'Vertikalstiel 150': 8.2,
+  'Vertikalstiel 200': 10.3,
+  'Vertikalstiel 300': 15.4,
+  'Riegel 100': 5.8,
+  'Riegel 150': 6.0,
+  'Riegel 200': 7.9,
+  'Riegel 300': 11.7,
+  'Doppelrohrriegel 200': 12.4,
+  'Vertikaldiagonale 100 × H': 8.2,
+  'Vertikaldiagonale 200 × H': 9.9,
+  'Vertikaldiagonale 300 × H': 12.1,
+  'Stahlboden 100 × 32 cm': 8.0,
+  'Stahlboden 100 × 24 cm': 5.8,
+  'Fußplattenadapter': 2.0,
+  'Fußplattenkonsole': 6.0,
+  'Kopfplatte (statt oberer Gewindefußplatte, bei Bedarf)': 2.5,
+  'Normalkupplung': 1.1,
+  'Drehkupplung': 1.3,
+  'EGS-Gewinderohr': 4.0,
+  'Zurrgurt 2000 daN': 2.5,
+};
+
+/** Gewicht eines EGS-Teils (Bezeichnung ohne Zusatz in Klammern); null = nicht bekannt */
+export function egsGewicht(bezeichnung: string): number | null {
+  return EGS_GEWICHTE[bezeichnung] ?? EGS_GEWICHTE[bezeichnung.replace(/\s*\([^)]*\)$/, '')] ?? null;
+}
+
 /** Einzelgewicht einer Position in kg; null = nicht erfasst */
 export function einzelgewicht(p: Position, dichteHolz: number): number | null {
+  if (p.querschnitt === 'EGS') return egsGewicht(p.bezeichnung);
   if (p.laenge <= 0) return null;
   const hq = holzQuerschnitt(p.querschnitt);
   if (hq) return (hq[0] / 1000) * (hq[1] / 1000) * (p.laenge / 1000) * dichteHolz;

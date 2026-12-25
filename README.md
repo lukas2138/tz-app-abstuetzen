@@ -12,9 +12,10 @@ Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“**
 |---|---|
 | Decke lotrecht | Holzstützen/Schwelljoch, Schalungsstützen (EN 1065), EGS-Stütztürme (Regelausführungen nach Ausbildungshandbuch EGS 2019, 20 kN je Stiel) |
 | Kreuzholzstapel | Cribbing 2×2 … 10×10, Schlankheit, solid plate |
-| Wand – Strebstütze | Strebstützbock 1- bis 3-fach, Klauenschnitt, Knaggen, Zangen, Verbolzung |
+| Wand – Strebstütze | Strebstützbock 1- bis 3-fach, Klauenschnitt, Knaggen, Zangen, Verbolzung; EGS-Wandabstützung 4 × 2 m und 2 × 1 m (Plettac) mit Ballast und Verschiebesicherung |
 | Spreize / Sprengwerk | waagerechte Abstützung zwischen zwei Wänden |
 | Schräge Decke | lotrechte und Rechtwinkelmethode |
+| PKW (EGS) | Schnellabstützung PKW nach Ausbildungshandbuch EGS 2019 (10 kN je Abstützung) |
 
 ## Eingabe
 

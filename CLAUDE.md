@@ -47,4 +47,6 @@ Ausnahme: rein interne Änderungen ohne sichtbare Auswirkung (Refactoring, Tests
   Karten, Skizze und Rohholz in `src/zuschnittkarten.ts`, gemeinsam für Bildschirm und PDF über `Zusatz.karten`.
 - EGS (Issue #11): Werte der Regelausführungen nach dem Ausbildungshandbuch EGS der THW-Leitung (09/2019) in `src/bemessung/egs.ts`.
   Nur Zahlenwerte mit Quelle übernehmen, keine Texte oder Bilder im Wortlaut (Veröffentlichung nur mit Genehmigung der THW-Leitung, Referat EA 3).
-  Gewichte der EGS-Teile nur als Richtwerte (EGS-Handbuch 2005, herstellerabhängig).
+  Gewichte der EGS-Teile nur als Richtwerte (EGS-Handbuch 2005, herstellerabhängig, `EGS_GEWICHTE` in `src/gewicht.ts`).
+- EGS-Wandabstützung und Schnellabstützung PKW (Issue #12): `src/bemessung/egswand.ts` (Abstützsystem `wandSystem` in der Strebstütze) und
+  `src/bemessung/pkw.ts` (eigene Abstützart `pkw`). Teilelisten über mehr Scheiben sind aus der Regelausführung abgeleitet – als Richtwerte kennzeichnen.

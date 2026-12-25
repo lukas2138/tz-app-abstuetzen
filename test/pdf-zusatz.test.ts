@@ -41,7 +41,7 @@ describe('Montageplan-PDF mit Zusatzauswertungen', () => {
     const zeichen = new Set((await doc.embedFont(StandardFonts.Helvetica)).getCharacterSet());
     const z = p.zusatz!;
     const text = JSON.stringify([z.gewichtSpalten, z.vormontage, z.schnitt, z.schnittText, z.karten.map((k) => [k.bezeichnung, k.querschnitt, k.angaben, k.rohlaenge, k.bohrText, k.hinweis])]);
-    expect(z.karten.length).toBeGreaterThan(0);
+    if (art !== 'pkw') expect(z.karten.length).toBeGreaterThan(0); // PKW: nur Systemteile, keine Zuschnittkarten
     const verloren = [...new Set([...text])].filter((c) => c !== '?' && bereinigen(c, zeichen) === '?');
     expect(verloren).toEqual([]);
   });

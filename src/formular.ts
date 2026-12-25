@@ -38,7 +38,7 @@ const ziel = (fest: Feld | null, hinweis: string): Gruppe => ({
 });
 const ZIEL_HINWEIS = 'Bei unbekannter Last wird der Aufbau festgelegt und die größte aufnehmbare Last ermittelt. Die Last wird dabei vollständig als veränderliche Last angesetzt (γ = 1,5) – das liegt für jede Zusammensetzung auf der sicheren Seite.'
 
-export type ArtId = 'decke' | 'kreuz' | 'wand' | 'spreize' | 'schraeg';
+export type ArtId = 'decke' | 'kreuz' | 'wand' | 'spreize' | 'schraeg' | 'pkw';
 
 export const ARTEN: { id: ArtId; titel: string; kurz: string; text: string }[] = [
   { id: 'decke', titel: 'Decke lotrecht abstützen', kurz: 'Decke', text: 'Holzstützen/Schwelljoch, Schalungsstützen oder EGS-Türme unter einer Decke' },
@@ -46,9 +46,12 @@ export const ARTEN: { id: ArtId; titel: string; kurz: string; text: string }[] =
   { id: 'wand', titel: 'Wand – Strebstütze', kurz: 'Strebstütze', text: 'Strebstützbock 1- bis 3-fach gegen Umkippen einer Wand' },
   { id: 'spreize', titel: 'Spreize / Sprengwerk', kurz: 'Sprengwerk', text: 'waagerechte Abstützung zwischen zwei Wänden' },
   { id: 'schraeg', titel: 'Schräge Decke', kurz: 'Schräge Decke', text: 'Rutschfläche – lotrechte oder Rechtwinkelmethode' },
+  { id: 'pkw', titel: 'Schnellabstützung PKW (EGS)', kurz: 'PKW (EGS)', text: 'kurzfristige Sicherung eines Fahrzeugs mit EGS-Teilen' },
 ];
 
 const nachbeben = (w: Record<string, Wert>): boolean => w.nachbeben === true;
+/** Wand mit EGS-Wandabstützung statt Holz-Strebstützbock (Issue #12) */
+export const egsWand = (w: Record<string, Wert>): boolean => w.wandSystem === 'egs42' || w.wandSystem === 'egs21';
 void nachbeben;
 
 export const HOLZ: Gruppe = {
@@ -143,10 +146,11 @@ export const FORMULARE: Record<ArtId, Gruppe[]> = {
     HOLZ,
   ],
   wand: [
-    ziel({ id: 'festBoecke', label: 'Anzahl Böcke (fest)', typ: 'zahl', standard: 4, min: 1, max: 100, schritt: 1 }, ZIEL_HINWEIS + ' Ergebnis: aufnehmbare Horizontalkraft je Bock und Kippmoment je m Wand.'),
+    ziel({ id: 'festBoecke', label: 'Anzahl Böcke (fest)', typ: 'zahl', standard: 4, min: 1, max: 100, schritt: 1, wenn: (w) => !egsWand(w) }, ZIEL_HINWEIS + ' Ergebnis: aufnehmbare Horizontalkraft je Bock (Holz) bzw. Kippmoment je m Wand (EGS) und Kippmoment je m Wand.'),
     {
       titel: 'Wand',
       felder: [
+        { id: 'wandSystem', label: 'Abstützsystem', typ: 'auswahl', standard: 'holz', optionen: [['holz', 'Strebstützbock aus Holz'], ['egs42', 'EGS-Wandabstützung 4 × 2 m (Plettac)'], ['egs21', 'EGS-Wandabstützung 2 × 1 m (Plettac)']], hilfe: 'EGS nach Regelausführung des Ausbildungshandbuchs EGS 2019; nur Material von Plettac.' },
         { id: 'wandHoehe', label: 'Wandhöhe über Gelände', typ: 'zahl', einheit: 'm', standard: 6, min: 1, max: 25, schritt: 0.05 },
         { id: 'wandDicke', label: 'Wanddicke (tragend)', typ: 'zahl', einheit: 'cm', standard: 36.5, min: 10, max: 100, schritt: 0.5, hilfe: 'Handbuch: Außenwände Altbau 36–50 cm, tragende Innenwände 24 cm' },
         { id: 'wandBreite', label: 'abzustützende Wandbreite', typ: 'zahl', einheit: 'm', standard: 4, min: 0.5, max: 60, schritt: 0.05 },
@@ -158,7 +162,16 @@ export const FORMULARE: Record<ArtId, Gruppe[]> = {
       ],
     },
     {
+      titel: 'EGS-Wandabstützung',
+      wenn: egsWand,
+      felder: [
+        { id: 'egsAbstand', label: 'Abstand Gerüst – Vorderkante Streichbalken', typ: 'zahl', einheit: 'cm', standard: 60, min: 55, max: 150, schritt: 1, hilfe: 'Außenkante Gerüstrohr bis Vorderkante Streichbalken, mindestens 55 cm (EGS 2019).' },
+        { id: 'egsAufgleiten', label: 'Sicherung gegen Aufgleiten', typ: 'auswahl', standard: 'ballast', optionen: [['ballast', 'Ballast an den wandseitigen Stielen'], ['verbindung', 'schubfeste Verbindung mit der Wand / Verankerung nach unten']] },
+      ],
+    },
+    {
       titel: 'Strebstützbock',
+      wenn: (w) => !egsWand(w),
       felder: [
         { id: 'h1', label: 'Anschlusshöhe Strebe 1', typ: 'zahl', einheit: 'm', standard: 5, min: 0.5, max: 20, schritt: 0.05, hilfe: 'Druckpunkt in Höhe der Deckenauflager ansetzen (Handbuch S. 17)' },
         { id: 'h2', label: 'Anschlusshöhe Strebe 2 (0 = keine)', typ: 'zahl', einheit: 'm', standard: 0, min: 0, max: 20, schritt: 0.05 },
@@ -235,6 +248,23 @@ export const FORMULARE: Record<ArtId, Gruppe[]> = {
     { ...LAST, titel: 'Lastermittlung (je m² Plattenfläche)' },
     HOLZ,
   ],
+  pkw: [
+    ziel({ id: 'festPkw', label: 'Anzahl Schnellabstützungen (fest)', typ: 'zahl', standard: 2, min: 1, max: 10, schritt: 1 }, ZIEL_HINWEIS + ' Ergebnis: aufnehmbare Last aller Schnellabstützungen.'),
+    {
+      titel: 'Last am Fahrzeug',
+      wenn: lastBekannt,
+      felder: [
+        { id: 'pkwLast', label: 'abzustützende Last (geschätzt)', typ: 'zahl', einheit: 'kN', standard: 10, min: 0.5, max: 100, schritt: 0.5, hilfe: 'Anteil des Fahrzeuggewichts, den die Schnellabstützungen halten müssen – vor Ort abschätzen (1 t ≙ 9,81 kN).' },
+      ],
+    },
+    {
+      titel: 'Schnellabstützung',
+      felder: [
+        { id: 'pkwStiel', label: 'Vertikalstiel', typ: 'auswahl', standard: '1500', optionen: [['1500', 'Vertikalstiel 150'], ['2000', 'Vertikalstiel 200 (größte zulässige Länge)']] },
+        { id: 'pkwGurte', label: 'Zurrgurte je Abstützung', typ: 'auswahl', standard: '2', optionen: [['2', '2 Zurrgurte (gegen seitliches Verrutschen)'], ['1', '1 Zurrgurt (Fußplatte zusätzlich sichern)']] },
+      ],
+    },
+  ],
 };
 
 export function standardwerte(art: ArtId): Record<string, Wert> {
@@ -255,6 +285,7 @@ export const WEITERE: Record<ArtId, string[]> = {
   wand: ['windzone', 'gebaeudehoehe', 'cp', 'winkel', 'bockAbstand', 'bolzen', 'holz', 'nkl', 'kled'],
   spreize: ['windzone', 'gebaeudehoehe', 'cp', 'versatz', 'winkel', 'bolzen', 'verschwertet', 'holz', 'nkl', 'kled'],
   schraeg: ['keilmass', 'bolzen', 'holz', 'nkl', 'kled'],
+  pkw: [],
 };
 
 /** Querschnitt als Auswahl („20/24 cm“) statt zweier Felder Breite und Höhe */
@@ -276,9 +307,9 @@ export const QUERSCHNITTE: Record<ArtId, QsAuswahl[]> = {
   ],
   kreuz: [{ key: 'k', label: 'Kantholz (liegend) – Querschnitt', b: 'kB', h: 'kH' }],
   wand: [
-    { key: 'strebe', label: 'Strebe – Querschnitt', b: 'strebeB', h: 'strebeH' },
-    { key: 'streich', label: 'Streichbalken – Querschnitt', b: 'streichB', h: 'streichT' },
-    { key: 'treib', label: 'Treiblade – Querschnitt', b: 'treibB', h: 'treibH' },
+    { key: 'strebe', label: 'Strebe – Querschnitt', b: 'strebeB', h: 'strebeH', wenn: (w) => !egsWand(w) },
+    { key: 'streich', label: 'Streichbalken – Querschnitt', b: 'streichB', h: 'streichT', wenn: (w) => !egsWand(w) },
+    { key: 'treib', label: 'Treiblade – Querschnitt', b: 'treibB', h: 'treibH', wenn: (w) => !egsWand(w) },
   ],
   spreize: [
     { key: 'spreiz', label: 'Spreizbalken – Querschnitt', b: 'spreizB', h: 'spreizH' },
@@ -290,6 +321,7 @@ export const QUERSCHNITTE: Record<ArtId, QsAuswahl[]> = {
     { key: 'streich', label: 'Streichbalken – Querschnitt', b: 'streichB', h: 'streichH' },
     { key: 'schwelle', label: 'Schwelle / Treiblade – Querschnitt', b: 'schwelleB', h: 'schwelleH' },
   ],
+  pkw: [],
 };
 
 /** Auswahlliste gängiger Kantholz-/Balkenquerschnitte in cm (beide Lagen); eigene Maße bleiben möglich */

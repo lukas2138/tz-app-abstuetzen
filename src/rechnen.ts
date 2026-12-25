@@ -7,6 +7,8 @@ import { GAMMA_G, GAMMA_Q, type HolzId, type Kled, type Nkl, type NutzlastId } f
 import { berechneSchraeg } from './bemessung/schraeg';
 import { berechneSpreize } from './bemessung/spreize';
 import { berechneStrebe } from './bemessung/strebe';
+import { berechneEgsWand, type EgsWandVariante } from './bemessung/egswand';
+import { berechnePkw } from './bemessung/pkw';
 import { kN, last as lastT, zahl, type Ergebnis, type Kennwert } from './bemessung/typen';
 import { groessteLast } from './bemessung/tragfaehigkeit';
 import type { ArtId, Wert } from './formular';
@@ -140,6 +142,32 @@ export function rechne(art: ArtId, w: Record<string, Wert>): Rechnung {
     gebaeudehoeheM: z(w, 'gebaeudehoehe'),
     cp: s(w, 'cp') as CpId,
   };
+
+  if (art === 'wand' && (w.wandSystem === 'egs42' || w.wandSystem === 'egs21')) {
+    const ein = (momentK?: number): Ergebnis =>
+      berechneEgsWand({
+        wand,
+        breite: mm(w, 'wandBreite'),
+        variante: s(w, 'wandSystem') as EgsWandVariante,
+        abstand: cmmm(w, 'egsAbstand'),
+        aufgleiten: w.egsAufgleiten === 'verbindung' ? 'verbindung' : 'ballast',
+        momentK,
+      });
+    if (!tf) return { ergebnis: ein() };
+    return grenze(ein, 1, (M) => ({
+      text: `M ≤ ${lastT(M, 'kNm/m', 2, true)}`,
+      kennwerte: [{ name: 'aufnehmbares Kippmoment je m Wand (Gebrauchslast)', wert: lastT(M, 'kNm/m', 2, true) }],
+    }));
+  }
+
+  if (art === 'pkw') {
+    const ein = (F: number): Ergebnis => berechnePkw({ last: F, stiel: Number(w.pkwStiel) || 1500, gurte: Number(w.pkwGurte) || 2, fest: tf ? Math.max(1, Math.round(z(w, 'festPkw'))) : undefined });
+    if (!tf) return { ergebnis: ein(z(w, 'pkwLast')) };
+    return grenze(ein, 1, (F) => ({
+      text: `F ≤ ${lastT(F, 'kN', 1, true)}`,
+      kennwerte: [{ name: 'aufnehmbare Last aller Schnellabstützungen (Gebrauchslast)', wert: lastT(F, 'kN', 1, true) }],
+    }));
+  }
 
   if (art === 'wand') {
     const ein = (momentD?: number): Ergebnis =>

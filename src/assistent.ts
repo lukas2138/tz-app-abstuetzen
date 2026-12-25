@@ -28,9 +28,9 @@ export const SCHRITTE: Record<ArtId, Schritt[]> = {
     { titel: 'Holz', frage: 'Welche Holzgüte, wie feucht, wie lange?', felder: HOLZ },
   ],
   wand: [
-    { titel: 'Wand', frage: 'Wie groß ist die Wand, und wie schief steht sie?', felder: ['modus', 'festBoecke', 'wandHoehe', 'wandDicke', 'wandBreite', 'wichte', 'auslenkung'] },
+    { titel: 'Wand', frage: 'Wie groß ist die Wand, und wie schief steht sie?', felder: ['modus', 'wandSystem', 'festBoecke', 'wandHoehe', 'wandDicke', 'wandBreite', 'wichte', 'auslenkung'] },
     { titel: 'Wind', frage: 'Wie stark kann der Wind angreifen?', felder: WIND },
-    { titel: 'Bock', frage: 'Wo setzen die Streben an der Wand an?', felder: ['h1', 'h2', 'h3', 'winkel', 'bockAbstand'] },
+    { titel: 'Bock', frage: 'Wo setzt die Abstützung an der Wand an?', felder: ['egsAbstand', 'egsAufgleiten', 'h1', 'h2', 'h3', 'winkel', 'bockAbstand'] },
     { titel: 'Holz', frage: 'Welches Holz steht zur Verfügung, und wie fest ist der Boden?', felder: ['qs:strebe', 'strebeB', 'strebeH', 'qs:streich', 'streichB', 'streichT', 'qs:treib', 'treibB', 'treibH', 'bolzen', 'sigma', ...HOLZ] },
   ],
   spreize: [
@@ -38,6 +38,11 @@ export const SCHRITTE: Record<ArtId, Schritt[]> = {
     { titel: 'Wind', frage: 'Wie stark kann der Wind angreifen?', felder: WIND },
     { titel: 'Bauform', frage: 'Spreize oder Sprengwerk – und in welcher Höhe?', felder: ['bauform', 'hoehe', 'versatz', 'winkel', 'achsabstand', 'verschwertet'] },
     { titel: 'Holz', frage: 'Welches Holz steht zur Verfügung?', felder: ['qs:spreiz', 'spreizB', 'spreizH', 'qs:strebe', 'strebeB', 'strebeH', 'qs:streich', 'streichB', 'streichT', 'bolzen', ...HOLZ] },
+  ],
+  pkw: [
+    { titel: 'Ziel', frage: 'Ist die Last am Fahrzeug bekannt?', felder: ['modus', 'festPkw'] },
+    { titel: 'Last', frage: 'Welche Last müssen die Schnellabstützungen halten?', felder: ['pkwLast'] },
+    { titel: 'Abstützung', frage: 'Welcher Stiel und wie viele Zurrgurte?', felder: ['pkwStiel', 'pkwGurte'] },
   ],
   schraeg: [
     { titel: 'Platte', frage: 'Wie liegt die schräge Platte, und kann sie noch rutschen?', felder: ['modus', 'fest', 'methode', 'neigung', 'hoeheUnten', 'laenge', 'breite', 'reihenabstand'] },

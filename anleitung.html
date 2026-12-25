@@ -38,8 +38,10 @@
         <li><a href="#decke">Decke lotrecht abstützen</a></li>
         <li><a href="#kreuz">Kreuzholzstapel</a></li>
         <li><a href="#wand">Wand – Strebstütze</a></li>
+        <li><a href="#egswand">EGS-Wandabstützung</a></li>
         <li><a href="#spreize">Spreize / Sprengwerk</a></li>
         <li><a href="#schraeg">Schräge Decke</a></li>
+        <li><a href="#pkw">Schnellabstützung PKW (EGS)</a></li>
         <li><a href="#ergebnis">Das Ergebnis lesen</a></li>
         <li><a href="#varianten">Varianten und Variantenvergleich</a></li>
         <li><a href="#gewicht">Gewichte, Vormontage und Anschlagmittel</a></li>
@@ -70,8 +72,8 @@
       <ul>
         <li><strong>„← Alle Apps“</strong> führt zur Übersicht der TZ-Apps.</li>
         <li><strong>„Anleitung“</strong> (auf dem Handy „?“) öffnet diese Seite.</li>
-        <li><strong>„Darstellung: Automatisch“</strong> schaltet zwischen hellem und dunklem Layout um (<a href="#darstellung">Abschnitt 21</a>).</li>
-        <li><strong>„⎙ Montageplan drucken / PDF“</strong> (auf dem Handy „⎙ PDF“) druckt das Ergebnis oder speichert es als PDF (<a href="#drucken">Abschnitt 17</a>).</li>
+        <li><strong>„Darstellung: Automatisch“</strong> schaltet zwischen hellem und dunklem Layout um (<a href="#darstellung">Abschnitt 23</a>).</li>
+        <li><strong>„⎙ Montageplan drucken / PDF“</strong> (auf dem Handy „⎙ PDF“) druckt das Ergebnis oder speichert es als PDF (<a href="#drucken">Abschnitt 19</a>).</li>
       </ul>
       <h3>Über dem Ergebnis</h3>
       <ul>
@@ -79,8 +81,8 @@
         <li><strong>„▦ Holzlager“</strong> – vorhandene Hölzer und Einstellungen für Schnittplan und Gewichte (<a href="#lager">Holzlager</a>).</li>
       </ul>
       <h3>Abstützart wählen</h3>
-      <p>Unter der Kopfzeile stehen die fünf Abstützarten als Kacheln: <strong>Decke</strong>, <strong>Kreuzstapel</strong>,
-        <strong>Strebstütze</strong>, <strong>Sprengwerk</strong> und <strong>Schräge Decke</strong>. Die gewählte Kachel ist
+      <p>Unter der Kopfzeile stehen die sechs Abstützarten als Kacheln: <strong>Decke</strong>, <strong>Kreuzstapel</strong>,
+        <strong>Strebstütze</strong>, <strong>Sprengwerk</strong>, <strong>Schräge Decke</strong> und <strong>PKW (EGS)</strong>. Die gewählte Kachel ist
         blau unterstrichen.</p>
       <h3>Eingeben</h3>
       <ul>
@@ -122,7 +124,7 @@
         mit einer Frage je Schritt, z. B. „Wie groß ist die Wand, und wie schief steht sie?“.</p>
       <ul>
         <li>Oben stehen die Schritte (Decke: Ziel, Raum, Last, Holz; Kreuzstapel: Ziel, Last, Stapel, Holz; Strebstütze: Wand, Wind, Bock, Holz;
-          Sprengwerk: Wände, Wind, Bauform, Holz; schräge Decke: Platte, Last, Holz). Ein Tipp auf einen Schritt springt dorthin.</li>
+          Sprengwerk: Wände, Wind, Bauform, Holz; schräge Decke: Platte, Last, Holz; PKW: Ziel, Last, Abstützung). Ein Tipp auf einen Schritt springt dorthin.</li>
         <li>Auswahlen mit wenigen Möglichkeiten und Ja/Nein-Fragen erscheinen als Knöpfe, Zahlen als Eingabefelder, Querschnitte als Auswahl
           wie in der Kurzmaske.</li>
         <li><strong>„Weiter →“</strong> und <strong>„← Zurück“</strong> blättern, <strong>„Ergebnis anzeigen“</strong> schließt den Assistenten und
@@ -141,7 +143,8 @@
         <li><strong>Last unbekannt – Tragfähigkeit ermitteln</strong>: Der Aufbau wird festgelegt, die App ermittelt die
           <strong>größte Last</strong>, die er aufnehmen kann. Festgelegt wird mit <strong>Stützen je Joch (fest)</strong> (Decke; bei
           EGS-Türmen ergibt sich das Turmraster aus dem Abstand), der <strong>Stapelgröße</strong> (Kreuzstapel; „automatisch“ ist dann der
-          größte Stapel, den die Holzlänge zulässt, höchstens 10 × 10), <strong>Anzahl Böcke (fest)</strong> (Strebstütze),
+          größte Stapel, den die Holzlänge zulässt, höchstens 10 × 10), <strong>Anzahl Böcke (fest)</strong> (Strebstütze aus Holz; bei der
+          EGS-Wandabstützung ergibt sich die Zahl der Gerüstscheiben aus der Wandbreite), <strong>Anzahl Schnellabstützungen (fest)</strong> (PKW),
           <strong>Anzahl Spreizen (fest)</strong> (Sprengwerk) bzw. <strong>Stempel je Reihe (fest)</strong> (schräge Decke).
           Die Lastangaben (Lastermittlung, Last auf den Stapel; bei Wänden Baustoff, Schiefstellung, Windzone, Gebäudehöhe und
           Lage der Wand) werden dabei ausgeblendet.</li>
@@ -151,7 +154,7 @@
         <li>Grüner Kasten <strong>„✔ Tragfähigkeit ermittelt: …“</strong> mit der aufnehmbaren Last als <strong>Gebrauchslast</strong>:
           Decke – Flächenlast in kN/m² und die Summe auf der Abstützfläche; Kreuzstapel – Last in kN; Strebstütze – Horizontalkraft je Bock
           (bei mehreren Streben auch je Strebe) und Kippmoment je m Wand; Sprengwerk – Horizontalkraft je Spreize und Kippmoment je m Wand;
-          schräge Decke – Last je m² Plattenfläche.</li>
+          schräge Decke – Last je m² Plattenfläche; EGS-Wandabstützung – Kippmoment je m Wand; PKW – Last aller Schnellabstützungen.</li>
         <li>Skizzen, Zuschnitt, Materialliste und Nachweise gelten für genau diese größte Last; der maßgebende Nachweis ist dann zu 100 % ausgenutzt.</li>
         <li>Roter Kasten <strong>„✖ Nicht nachweisbar – so nicht bauen“</strong>, wenn der Aufbau schon ohne nennenswerte Last nicht
           nachweisbar ist (z. B. Handbuch-Mindestmaße, Schlankheit, Bockabstand). Die roten Meldungen nennen die Ursache.</li>
@@ -236,6 +239,8 @@
           bzw. Deckenabstützung 3 m / 4 m mit Stiellänge 2,5 / 3,0 / 3,5 / 4,0 m (bis 4,92 m), jeweils mit der Kombination der
           Gewindefußplatten 40/60 cm, die am wenigsten ausgespindelt werden muss. Die Materialliste nennt die Teile der
           Regelausführung je Turm und gesamt sowie den benötigten Bausatz; bei 3 m / 4 m mit den vier Auslegern am Grundrahmen.</li>
+        <li>Skizzen bei EGS: Grundriss mit Turmraster und <strong>Seitenansicht EGS-Turm</strong> (schematisch) mit lichter Höhe, Systemhöhe,
+          Riegelebenen, Diagonalen und ggf. Auslegern.</li>
         <li>Systemhöhe unter 2,08 m: Fehler (keine Regelausführung). Über 4,92 m: Warnung – modulare Erweiterung im 2-m-Raster wie die
           Deckenabstützung 4 m, keine Regelausführung im EGS-Handbuch 2019; Aufbau mit der befähigten Person EGS bzw. dem Baufachberater
           abstimmen. Dann gelten Höhe ≤ 3 × Turmbreite (Praxishandbuch) und höchstens 9 m, die Stückzahlen sind Richtwerte.</li>
@@ -268,6 +273,11 @@
         <li><strong>Windzone</strong>, <strong>Gebäudehöhe</strong> (bis 25 m) und <strong>Lage der Wand</strong>: Außenwand eines
           Gebäudes, freistehende Wand / Giebel oder kein Wind.</li>
       </ul>
+      <h3>Abstützsystem</h3>
+      <p>Das Feld <strong>Abstützsystem</strong> (Gruppe Wand) wählt zwischen <strong>Strebstützbock aus Holz</strong> und den
+        EGS-Regelausführungen <strong>EGS-Wandabstützung 4 × 2 m</strong> und <strong>2 × 1 m</strong> (nur Material von Plettac). Beim EGS
+        entfallen die Gruppe Strebstützbock und die Holzquerschnitte; dafür erscheint die Gruppe EGS-Wandabstützung
+        (<a href="#egswand">Abschnitt 10</a>).</p>
       <h3>Strebstützbock</h3>
       <ul>
         <li><strong>Anschlusshöhe Strebe 1</strong> bis <strong>3</strong> (0 = keine): je Strebe die Höhe des Druckpunkts an der
@@ -291,8 +301,39 @@
       </ul>
     </section>
 
+    <section class="karte" id="egswand">
+      <h2>10. EGS-Wandabstützung</h2>
+      <p>Regelausführungen des Einsatzgerüstsystems nach dem Ausbildungshandbuch EGS der THW-Leitung (Stand 2019), gewählt über
+        <strong>Abstützsystem</strong> bei der Strebstütze. Die Wandangaben (Höhe, Dicke, Breite, Baustoff, Schiefstellung, Wind) gelten wie beim
+        Holz-Strebstützbock.</p>
+      <h3>Eingaben (Gruppe EGS-Wandabstützung)</h3>
+      <ul>
+        <li><strong>Abstand Gerüst – Vorderkante Streichbalken</strong>: Außenkante Gerüstrohr bis Vorderkante Streichbalken, mindestens 55 cm.</li>
+        <li><strong>Sicherung gegen Aufgleiten</strong>: Ballast an den wandseitigen Stielen oder schubfeste Verbindung mit der Wand bzw.
+          Verankerung nach unten.</li>
+      </ul>
+      <h3>Was die App bestimmt</h3>
+      <ul>
+        <li><strong>Gerüstscheiben</strong> im Abstand 1 m: mindestens 3 (4 × 2 m) bzw. 2 (2 × 1 m), seitlich erweitert, bis die abzustützende
+          Wandbreite abgedeckt ist.</li>
+        <li><strong>Horizontalkräfte</strong> je Gerüstscheibe an den Lasteinleitungsebenen (4 × 2 m: 2 m und 4 m; 2 × 1 m: 2 m) aus dem
+          charakteristischen Kippmoment der Wand (Schiefstellung, Mindesthorizontallast, Wind), verteilt proportional zur Höhe; Einzugsbreite
+          1 m je Scheibe, auch an den Rändern.</li>
+        <li>Nachweise (Gebrauchslast): höchstens 10 kN je Gewindefußplatte am Wandanschluss und insgesamt 20 kN (4 × 2 m) bzw. 10 kN (2 × 1 m) je
+          Gerüstscheibe; die Wand muss bis zur obersten Anschlussebene reichen; Abstand mindestens 55 cm. Werden die Grenzwerte überschritten,
+          helfen weitere Scheiben nicht – dann die größere Variante oder den Holz-Strebstützbock wählen.</li>
+        <li><strong>Verschiebesicherung</strong>: erforderliche Aufnahme als 1,5-Faches der Summe der eingeleiteten Horizontalkräfte.</li>
+        <li><strong>Ballast</strong> je wandseitigem Stiel nach der Tabelle des EGS-Handbuchs (Wert mit Sicherheit für die nächsthöhere
+          Tabellenzeile: 2,5 / 5 / 7,5 / 10 kN → 0,8 / 1,5 / 2,3 / 3 t) und die Summe für alle Scheiben.</li>
+        <li><strong>Materialliste</strong> der Regelausführung; bei mehr Scheiben aus der Grundvariante abgeleitet (Richtwerte), wandparallele
+          Diagonalen mindestens in jedem dritten Feld. Dazu Streichbalken je Scheibe (Querschnitt nach Baufachberater), Unterbauholz,
+          Verschiebesicherung und Ballast.</li>
+        <li><strong>Skizze</strong> „Seitenansicht Gerüstscheibe“ (schematisch) mit Tiefe, Anschlusshöhen und Wandabstand.</li>
+      </ul>
+    </section>
+
     <section class="karte" id="spreize">
-      <h2>10. Spreize / Sprengwerk</h2>
+      <h2>11. Spreize / Sprengwerk</h2>
       <ul>
         <li><strong>Wände:</strong> lichter Abstand der Wände, Höhe der abzustützenden Wand, Wanddicke, abzustützende Wandbreite,
           Baustoff, Schiefstellung am Wandkopf, Windzone, Gebäudehöhe, Lage der Wand.</li>
@@ -307,7 +348,7 @@
     </section>
 
     <section class="karte" id="schraeg">
-      <h2>11. Schräge Decke</h2>
+      <h2>12. Schräge Decke</h2>
       <p>Eingabegruppen: <strong>Schräge Platte</strong>, Querschnitte, Lastermittlung (je m² Plattenfläche), Holz und Einsatzdauer.</p>
       <ul>
         <li><strong>Methode:</strong> <em>Lotrechte Methode</em>, wenn die Platte noch rutschen kann (lotrechte Stempel, Platte
@@ -322,8 +363,25 @@
       </ul>
     </section>
 
+    <section class="karte" id="pkw">
+      <h2>13. Schnellabstützung PKW (EGS)</h2>
+      <p>Kurzfristige Sicherung eines Fahrzeugs mit EGS-Teilen (schwenkbare Gewindefußplatte mit Schäkel, Vertikalstiel, EGS-Gewinderohr,
+        Zurrgurt) nach dem Ausbildungshandbuch EGS 2019.</p>
+      <ul>
+        <li><strong>abzustützende Last (geschätzt)</strong> in kN (Gruppe Last am Fahrzeug): der Anteil des Fahrzeuggewichts, den die
+          Schnellabstützungen halten müssen – vor Ort abschätzen.</li>
+        <li><strong>Vertikalstiel</strong> 150 oder 200 (größte zulässige Länge) und <strong>Zurrgurte je Abstützung</strong> (1 oder 2;
+          zwei verhindern das seitliche Verrutschen) in der Gruppe Schnellabstützung.</li>
+        <li>Die App bestimmt die Zahl der Schnellabstützungen mit höchstens 10 kN je Abstützung. Das EGS-Handbuch 2019 gibt in der Statikskizze
+          „P = 10“ mit der Einheit kN/m² an, die für eine Einzelstütze nicht passt; das Handbuch 2005 nennt 10 kN – die App setzt 10 kN je
+          Abstützung an.</li>
+        <li>Die Belastbarkeit hängt vor allem vom Festpunkt am Fahrzeug ab; die Hinweise nennen die Sicherheitsregeln. Materialliste mit Gewichten
+          und eine Prinzipskizze; Zuschnittkarten gibt es hier nicht (nur Systemteile).</li>
+      </ul>
+    </section>
+
     <section class="karte" id="ergebnis">
-      <h2>12. Das Ergebnis lesen</h2>
+      <h2>14. Das Ergebnis lesen</h2>
       <ul>
         <li><strong>Grüner Kasten „✔ Alle Nachweise erfüllt“</strong> mit der höchsten Ausnutzung – oder <strong>roter Kasten
           „✖ Nicht nachgewiesen – so nicht bauen“</strong>.</li>
@@ -353,7 +411,7 @@
     </section>
 
     <section class="karte" id="varianten">
-      <h2>13. Varianten und Variantenvergleich</h2>
+      <h2>15. Varianten und Variantenvergleich</h2>
       <p>Unter den Eingaben steht die Karte <strong>„Varianten und Planstände“</strong>. Damit lassen sich verschiedene
         Konstruktionen (z. B. andere Querschnitte, Winkel oder Anzahlen) vergleichen.</p>
       <ul>
@@ -369,7 +427,7 @@
     </section>
 
     <section class="karte" id="gewicht">
-      <h2>14. Gewichte, Vormontage und Anschlagmittel</h2>
+      <h2>16. Gewichte, Vormontage und Anschlagmittel</h2>
       <ul>
         <li>Die <strong>Materialliste</strong> zeigt je Position <strong>Gewicht je Stück</strong> und <strong>Gewicht gesamt</strong>,
           darunter die Summe für Holz, Stahlteile und zusammen.</li>
@@ -377,7 +435,10 @@
           D30 640 kg/m³). Bei <strong>NKL 3</strong> (nasses oder frisches Holz) gilt der obere Handbuchwert 10 kN/m³ ≙ rund 1020 kg/m³ –
           bewusst hoch, damit Träger und Hebemittel nicht zu knapp geplant werden.</li>
         <li>Stahl: 7850 kg/m³; Bolzen als Vollstab mit Nenndurchmesser, Scheiben mit ihren Maßen. <strong>Nicht enthalten</strong> sind Muttern,
-          Keile, Lochband, Schrauben, Windrispenband, Schalungsstützen und EGS-Systemteile („–“ in der Gewichtsspalte).</li>
+          Keile, Lochband, Schrauben, Windrispenband und Schalungsstützen („–“ in der Gewichtsspalte).</li>
+        <li><strong>EGS-Teile</strong> mit Richtwerten aus dem EGS-Handbuch 2005 (Materialtabelle und Bausatzlisten, jeweils der höhere Wert,
+          z. B. Vertikalstiel 200 10,3 kg, Riegel 100 5,8 kg, Vertikaldiagonale 200 × H 9,9 kg). Die Gewichte sind herstellerabhängig;
+          Vertikalstiele 250, 350 und 400 haben keinen Wert.</li>
         <li><strong>Vormontage und Anschlagmittel</strong> listet die Baugruppen, die vormontiert bewegt werden, z. B. „Joch vormontiert:
           Unterzug mit Stempeln“, „Streichbalken mit Kopfknaggen“, „Treiblade mit Fußknaggen“, „Strebe“, „Spreizbalken“: Anzahl, Gewicht je Stück,
           nötige <strong>Träger</strong> und die kleinste passende <strong>Rundschlinge nach DIN EN 1492-2</strong> – direkt angeschlagen und im
@@ -389,7 +450,7 @@
     </section>
 
     <section class="karte" id="lager">
-      <h2>15. Holzlager und Schnittplan</h2>
+      <h2>17. Holzlager und Schnittplan</h2>
       <h3>Holzlager</h3>
       <p><strong>„▦ Holzlager“</strong> (über dem Ergebnis) bzw. <strong>„▦ Holzlager bearbeiten“</strong> (unter dem Schnittplan) öffnet das Lager.
         Es gilt für alle Abstützarten und bleibt auf diesem Gerät gespeichert.</p>
@@ -416,7 +477,7 @@
     </section>
 
     <section class="karte" id="karten">
-      <h2>16. Zuschnittkarten</h2>
+      <h2>18. Zuschnittkarten</h2>
       <p>Unter dem Schnittplan steht je Holzbauteil der Materialliste eine <strong>Zuschnittkarte</strong> – zum Arbeiten am Sägeplatz.
         Sie enthält dieselben Werte wie „Zuschnitt, Maße und Winkel“ und „Bohrungen“, nur je Bauteil aufbereitet.</p>
       <ul>
@@ -440,14 +501,14 @@
     </section>
 
     <section class="karte" id="drucken">
-      <h2>17. Montageplan drucken / PDF</h2>
+      <h2>19. Montageplan drucken / PDF</h2>
       <p><strong>„⎙ Montageplan drucken / PDF“</strong> öffnet den Druckdialog des Browsers. Gedruckt wird nur das Ergebnis mit
         einem Kopf aus Abstützart, Einsatzstelle und Datum/Uhrzeit, immer schwarz auf weiß. Als „Drucker“ <em>„Als PDF
         speichern“</em> wählen, um eine PDF-Datei zu erhalten. Diese Anleitung lässt sich über „⎙ Drucken“ ebenfalls drucken.</p>
     </section>
 
     <section class="karte" id="ausfuehrung">
-      <h2>18. Ausführung: Gruppen, Fortschritt, Planstände, Ablösung</h2>
+      <h2>20. Ausführung: Gruppen, Fortschritt, Planstände, Ablösung</h2>
       <p>Unter dem Ergebnis steht die Karte <strong>„Ausführung“</strong> für Einsatzleitung, Einsatzabschnitt und Ablösung.</p>
       <ul>
         <li>Oben steht der <strong>Fortschritt</strong> („3 von 10 Montageschritten erledigt, 1 in Arbeit“) und wie viele Materialpositionen
@@ -472,7 +533,7 @@
     </section>
 
     <section class="karte" id="etb">
-      <h2>19. Übergabe an das Einsatztagebuch</h2>
+      <h2>21. Übergabe an das Einsatztagebuch</h2>
       <p>Der Montageplan kann in ein Einsatztagebuch der App „Einsatztagebuch“ übernommen werden – als neuer Eintrag, mit dem
         Montageplan als PDF-<strong>Anlage</strong>. Übergeben wird der Stand von jetzt; spätere Änderungen hier ändern den Eintrag nicht.</p>
       <ul>
@@ -540,7 +601,7 @@
     </section>
 
     <section class="karte" id="grundlagen">
-      <h2>20. Rechengrundlagen</h2>
+      <h2>22. Rechengrundlagen</h2>
       <p>Jede Abstützung wird <strong>doppelt</strong> nachgewiesen; maßgebend ist das ungünstigere Ergebnis:</p>
       <table class="vergleich">
         <thead><tr><th>Art</th><th>Last</th><th>Widerstand</th></tr></thead>
@@ -561,13 +622,15 @@
         <li>Gewichte: mittlere Rohdichte nach DIN EN 338 / EN 14080 (nach EC5-Formelsammlung des BuBiZa), nasses Holz 10 kN/m³ (Handbuch), Stahl 7850 kg/m³
           (DIN EN 1991-1-1); Rundschlingen nach DIN EN 1492-2 (Kennfarben und Faktoren nach BG BAU h 905).</li>
         <li>Umrechnung kN → t mit der Normfallbeschleunigung g<sub>n</sub> = 9,80665 m/s² (DIN 1305): 1 t ≙ 9,80665 kN (Gewichtskraft).</li>
+        <li>EGS (Ausbildungshandbuch EGS 2019, Gebrauchslasten): 20 kN je Vertikalstiel im Turm; Wandabstützung 10 kN je Gewindefußplatte,
+          20 kN bzw. 10 kN je Gerüstscheibe, Verschiebesicherung 1,5-fach, Ballasttabelle; Schnellabstützung PKW 10 kN je Abstützung.</li>
         <li>Tragfähigkeit bei unbekannter Last: größte Last, bei der alle Nachweise erfüllt sind, vollständig als veränderliche Last (γ = 1,5).</li>
         <li>Bei Durchlaufträgern (Unterzug, Streichbalken) mit drei und mehr Stützen wird mit 1,25-facher Stützenlast (q·a) und M = q·a²/8 gerechnet (sichere Seite).</li>
       </ul>
     </section>
 
     <section class="karte" id="darstellung">
-      <h2>21. Darstellung hell/dunkel</h2>
+      <h2>23. Darstellung hell/dunkel</h2>
       <p>Oben im Kopf schaltet der Knopf <strong>„Darstellung: Automatisch“</strong> (auf dem Handy nur das Symbol: halber Kreis / Sonne / Mond)
         bei jedem Tippen weiter: <strong>Automatisch → Hell → Dunkel</strong> → Automatisch …</p>
       <ul>
@@ -580,7 +643,7 @@
     </section>
 
     <section class="karte" id="wichtig">
-      <h2>22. Wichtig zu wissen</h2>
+      <h2>24. Wichtig zu wissen</h2>
       <ul>
         <li>Nicht berechnet werden: die Tragfähigkeit der geschädigten Bauteile selbst, die Verankerung der Bolzen im Mauerwerk
           oder Beton (nur die Holzseite ist nachgewiesen) und Bodenkennwerte (Eingabe). Windwerte gelten nicht für Küste, Inseln
