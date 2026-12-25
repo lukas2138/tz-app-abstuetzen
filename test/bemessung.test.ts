@@ -191,3 +191,18 @@ describe('Spreize / Sprengwerk und schräge Decke liefern nachweisbare Ergebniss
     for (let i = 1; i < s.length; i++) expect(s[i]!).toBeGreaterThan(s[i - 1]!);
   });
 });
+
+describe('Skizzen mit Schnittwinkeln (Issue #10)', () => {
+  it('Klauen der Sprengwerkstrebe: Flächen rechtwinklig zueinander, Kanten im Abstand h/2 von der Achse', async () => {
+    const { klaueStrebe } = await import('../src/bemessung/spreize');
+    const b = (40 * Math.PI) / 180;
+    const xk = 1000 / Math.tan(b);
+    for (const [xw, yw, xs, ys] of [[0, 1000, xk, 0], [0, -1000, xk, 0], [6000, 1000, 6000 - xk, 0]] as const) {
+      const p = klaueStrebe(xw, yw, xs, ys, 60, b);
+      const ab = (q: readonly number[]): number => Math.abs((xs - xw) * (yw - q[1]!) - (xw - q[0]!) * (ys - yw)) / Math.hypot(xs - xw, ys - yw);
+      for (const i of [1, 2, 4, 5]) expect(ab(p[i]!)).toBeCloseTo(60, 6);
+      expect(p[0]).toEqual([xw, yw]);
+      expect(p[3]).toEqual([xs, ys]);
+    }
+  });
+});

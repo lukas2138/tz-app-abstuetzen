@@ -227,9 +227,24 @@ function zeichne(e: SchraegEingabe, st: { x: number; yKopf: number; L: number; x
   const lot = e.methode === 'lotrecht';
   if (lot) s.rect(-200, 0, L * c + 400, e.schwelle.h, FARBE.holz2);
   else s.rect(st[0]!.xFuss - 600, 0, st[st.length - 1]!.xFuss - st[0]!.xFuss + 1200, e.schwelle.h, FARBE.holz2);
+  const hb = e.stempel.b / 2;
+  const tB = Math.tan(be);
   for (const p of st) {
-    if (lot) s.balken(p.x, e.schwelle.h + e.keilmass, p.x, p.yKopf, e.stempel.b);
-    else s.balken(p.x, p.yKopf, p.xFuss, e.schwelle.h, e.stempel.b);
+    if (lot) {
+      // lotrechter Stempel: Fuß rechtwinklig auf dem Keilpaar, Kopf mit Gehrung β unter dem geneigten Streichbalken
+      const yF = e.schwelle.h + e.keilmass;
+      s.poly([[p.x - hb, yF], [p.x + hb, yF], [p.x + hb, p.yKopf + hb * tB], [p.x - hb, p.yKopf - hb * tB]], FARBE.holz);
+    } else {
+      // Stempel rechtwinklig zur Platte: Kopf rechtwinklig am Streichbalken, Fuß mit Gehrung β waagerecht auf der Treiblade
+      const seite = (v: number): [[number, number], [number, number]] => {
+        const ax = p.x + v * hb * c, ay = p.yKopf + v * hb * si;
+        const t = (ay - e.schwelle.h) / c;
+        return [[ax, ay], [ax + t * si, e.schwelle.h]];
+      };
+      const [k1, f1] = seite(1);
+      const [k2, f2] = seite(-1);
+      s.poly([k1, f1, f2, k2], FARBE.holz);
+    }
   }
   s.winkel(0, e.hoeheUnten, 900, 0, e.neigung, grad(e.neigung));
   s.mass(-400, 0, -400, e.hoeheUnten, 0, '');

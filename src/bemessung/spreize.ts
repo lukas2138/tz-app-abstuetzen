@@ -253,8 +253,8 @@ function zeichne(e: SpreizeEingabe, xk: number, lStrebe: number): string {
     for (const seite of [0, 1]) {
       const xw = seite === 0 ? ts : L - ts;
       const xs = seite === 0 ? ts + xk : L - ts - xk;
-      s.balken(xw, e.hoehe + e.versatz, xs, e.hoehe, e.strebe.h, 'rgba(233,196,143,.9)');
-      s.balken(xw, e.hoehe - e.versatz, xs, e.hoehe, e.strebe.h, 'rgba(233,196,143,.9)');
+      // Streben mit Klauen wie bei der Strebstütze: Ecke auf der Mittellinie, lotrechte Fläche hh/cos β, waagerechte hh/sin β
+      for (const yw of [e.hoehe + e.versatz, e.hoehe - e.versatz]) s.poly(klaueStrebe(xw, yw, xs, e.hoehe, e.strebe.h / 2, e.winkel * RAD), 'rgba(233,196,143,.9)');
     }
     s.winkel(ts, e.hoehe - e.versatz, 500, 0, e.winkel, grad(e.winkel));
     s.mass(L - ts, e.hoehe, L - ts, e.hoehe + e.versatz, 400, m(e.versatz));
@@ -264,4 +264,16 @@ function zeichne(e: SpreizeEingabe, xk: number, lStrebe: number): string {
   s.mass(0, e.hoehe + e.spreiz.h / 2, L, e.hoehe + e.spreiz.h / 2, e.versatz + 700, `lichter Abstand ${m(L)}`);
   s.mass(-tw, 0, -tw, e.hoehe, -300, m(e.hoehe));
   return s.svg(0.05);
+}
+
+/**
+ * Umriss einer Strebe mit Klauen an beiden Enden (Seitenansicht, mm): Klauenecke (xw, yw) am Streichbalken, (xs, ys) am Spreizbalken.
+ * Wie zeichneBock der Strebstütze, gespiegelt je nach Lage (rechts/links, oben/unten).
+ */
+export function klaueStrebe(xw: number, yw: number, xs: number, ys: number, hh: number, b: number): [number, number][] {
+  const sx = Math.sign(xs - xw) || 1;
+  const sy = Math.sign(yw - ys) || 1;
+  const w = hh / Math.sin(b); // waagerechte Fläche
+  const l = hh / Math.cos(b); // lotrechte Fläche
+  return [[xw, yw], [xw + sx * w, yw], [xs, ys + sy * l], [xs, ys], [xs - sx * w, ys], [xw, yw - sy * l]];
 }
