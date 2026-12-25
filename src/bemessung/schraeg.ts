@@ -114,7 +114,7 @@ export function berechneSchraeg(e: SchraegEingabe): Ergebnis {
   } else {
     const Hfuss = r.Nd * sinB;
     hinweise.push({ stufe: 'warnung', text: `Rechtwinkelmethode nur, wenn die Platte sicher nicht mehr rutschen kann (Widerlager am Fußpunkt oder Zwangslage). Abtriebskraft der Platte W·sin β = ${kN(Wd * sinB)} je Reihe muss vom vorhandenen Widerlager aufgenommen werden (Handbuch S. 57/58).` });
-    hinweise.push({ stufe: 'warnung', text: `Treiblade gegen Verschieben fixieren (Dübel, Erdnägel, Verstrebung zu Widerlagern): Horizontalkraft ${kN(Hfuss)} je Stempel (Bemessungswert).` });
+    hinweise.push({ stufe: 'warnung', text: `Treiblade gegen Verschieben fixieren (Dübel, Erdnägel, Verstrebung zu Widerlagern): Horizontalkraft je Stempel (Bemessungswert) ${kN(Hfuss)}.` });
   }
   hinweise.push({ stufe: 'info', text: `Aussteifung: Kreuzverband für mind. ${e.nachbeben ? 10 : 2} % der Vertikallast (FEMA) – ${kN(((e.nachbeben ? 10 : 2) / 100) * Wd)} je Reihe. Holzquerschnitte ab 15/15 cm empfohlen (Handbuch S. 59).` });
 

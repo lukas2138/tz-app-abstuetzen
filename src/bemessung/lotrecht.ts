@@ -3,7 +3,7 @@ import { biegungSchub, druckQuer, druckstab, qsText, rechteck, type Querschnitt 
 import { DOPPELSCHWELLJOCH, PRODUKT, zulStuetze } from './handbuch';
 import type { Flaechenlast } from './lasten';
 import { HOELZER, kmod as kmodF, type HolzId, type Kled, type Nkl } from './material';
-import { cm, kN, m, zahl, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
+import { cm, kN, last, m, zahl, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
 import { FARBE, Skizze } from './zeichnung';
 
 export type LotrechtSystem = 'holz' | 'schalung' | 'egs';
@@ -139,7 +139,7 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
     const streifen = lineK; // kN/m
     const zeile = DOPPELSCHWELLJOCH.find((z) => streifen <= z.lastKnM + 1e-9);
     if (!zeile) {
-      hinweise.push({ stufe: 'info', text: `Streifenlast ${zahl(streifen, 1)} kN/m liegt über der Handbuchtabelle Doppelschwelljoch (bis 30 kN/m) – Bemessung nur nach EC5.` });
+      hinweise.push({ stufe: 'info', text: `Streifenlast ${last(streifen, 'kN/m', 1)} liegt über der Handbuchtabelle Doppelschwelljoch (bis 30 kN/m) – Bemessung nur nach EC5.` });
     } else {
       const stempelMin = e.stempel.art === 'rund' ? zeile.rund : zeile.stempel;
       const stMass = Math.round(Math.min(e.stempel.b, e.stempel.h) / 10);
@@ -160,7 +160,7 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
     const s = Math.sqrt(flaeche);
     hinweise.push({ stufe: 'fehler', text: `Bodenpressung zu hoch: je Stütze Lastverteilplatte von mindestens ${cm(Math.ceil(s / 50) * 50)} × ${cm(Math.ceil(s / 50) * 50)} (kreuzweise Bohlen/Kanthölzer) unter der Schwelle anordnen.` });
   }
-  hinweise.push({ stufe: 'info', text: `Aussteifung: Horizontalkraft ${hProzent} % der Vertikallast je Joch = ${kN(hLat)} (FEMA US&R, Mindestwert ${e.nachbeben ? 'bei Nachbeben' : 'ohne Nachbeben'}). Verschwertung mit zwei gekreuzten Bohlen über alle Stempel, je Anschluss mind. 3 Schrauben/Nägel, Länge ≥ 3 × Bohlendicke (Handbuch S. 41).` });
+  hinweise.push({ stufe: 'info', text: `Aussteifung: Horizontalkraft je Joch nach FEMA US&R ${hProzent} % der Vertikallast (Mindestwert ${e.nachbeben ? 'bei Nachbeben' : 'ohne Nachbeben'}) = ${kN(hLat)}. Verschwertung mit zwei gekreuzten Bohlen über alle Stempel, je Anschluss mind. 3 Schrauben/Nägel, Länge ≥ 3 × Bohlendicke (Handbuch S. 41).` });
   hinweise.push({ stufe: 'info', text: 'Abgehängte Decken öffnen und die Stütze an die tragende Decke setzen; bei Holzbalkendecken Unterzug quer zu den Balken legen, Füllungen nicht belasten (Handbuch S. 23/24).' });
 
   // ---------- Material ----------
@@ -224,8 +224,8 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
   return {
     titel: istHolz ? 'Lotrechte Abstützung – Holzstützen / Schwelljoch' : 'Lotrechte Abstützung – Schalungsstützen',
     kennwerte: [
-      { name: 'Flächenlast g_k / q_k', wert: `${zahl(e.last.gk)} / ${zahl(e.last.qk)} kN/m²` },
-      { name: 'Bemessungslast 1,35 g_k + 1,5 q_k', wert: `${zahl(e.last.ed)} kN/m²` },
+      { name: 'Flächenlast g_k / q_k', wert: `${last(e.last.gk, 'kN/m²')} / ${last(e.last.qk, 'kN/m²')}` },
+      { name: 'Bemessungslast 1,35 g_k + 1,5 q_k', wert: last(e.last.ed, 'kN/m²') },
       { name: 'Joche', wert: `${nJ} × im Abstand ${m(e.jochabstand)}` },
       { name: 'Stützen je Joch', wert: `${feld.n} (Achsabstand ${m(feld.a)})` },
       { name: 'Stützen gesamt', wert: String(nGesamt) },
@@ -285,7 +285,7 @@ function berechneEgs(e: LotrechtEingabe): Ergebnis {
     titel: 'Lotrechte Abstützung – EGS-Stütztürme',
     kennwerte: [
       { name: 'Abstützfläche', wert: `${zahl(flaeche, 1)} m²` },
-      { name: 'Gebrauchslast gesamt', wert: `${zahl(lastK, 1)} kN` },
+      { name: 'Gebrauchslast gesamt', wert: last(lastK, 'kN', 1) },
       { name: 'Türme', wert: `${nT} (Raster ${gx} × ${gy})` },
       { name: 'Last je Turm', wert: kN(jeTurm) },
       { name: 'Turmgrundriss (H ≤ 3 × B)', wert: `${m(turmB, 0)} × ${m(turmB, 0)}` },

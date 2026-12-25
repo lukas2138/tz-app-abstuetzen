@@ -280,6 +280,11 @@
         <li><strong>Rote Meldungen</strong> sind Fehler (z. B. Handbuch-Mindestquerschnitt unterschritten, Stapel zu schlank),
           <strong>gelbe</strong> sind Warnungen, die bei der Ausführung zwingend zu beachten sind.</li>
         <li><strong>Ergebnis:</strong> die wichtigsten Werte (Anzahl, Abstände, Längen, Kräfte, k<sub>mod</sub>).</li>
+        <li><strong>Lasten in t:</strong> Hinter jeder berechneten Last in kN, kN/m, kN/m², kNm oder kNm/m steht in Klammern der Wert in
+          t, t/m, t/m², t·m bzw. t·m/m – im Ergebnis, in der Lastermittlung, in den Nachweisen, in den Hinweisen und im Ausdruck, z. B.
+          „12,0 kN (1,22 t)“. Umgerechnet wird mit 1 t ≙ 9,80665 kN; ab 100 t mit einer, ab 1 t mit zwei, darunter mit drei Nachkommastellen.
+          Aufnehmbare Lasten bei „Last unbekannt“ werden auch in t abgerundet. Eingabefelder und feste Tabellen- oder Normwerte in den
+          Texten (z. B. „bis 25 kN/m³“) bleiben in kN.</li>
         <li><strong>Skizzen</strong> maßstäblich: Bemaßung blau, Winkel rot. Die Skizzen bleiben auch im dunklen Layout hell.</li>
         <li><strong>Zuschnitt, Maße und Winkel</strong> – Ablängmaße, Schnittwinkel und Sägeeinstellungen.</li>
         <li><strong>Bohrungen</strong> – Bauteil, Lage, Durchmesser (Holz: Bolzen + 1 mm), Tiefe, Anzahl, Verbindungsmittel.</li>
@@ -479,6 +484,7 @@
           (2 %, bei Nachbeben 10 % des Wandgewichts nach FEMA) und Wind; Verteilung auf die Streben im Verhältnis der Anschlusshöhen.</li>
         <li>Gewichte: mittlere Rohdichte nach DIN EN 338 / EN 14080 (nach EC5-Formelsammlung des BuBiZa), nasses Holz 10 kN/m³ (Handbuch), Stahl 7850 kg/m³
           (DIN EN 1991-1-1); Rundschlingen nach DIN EN 1492-2 (Kennfarben und Faktoren nach BG BAU h 905).</li>
+        <li>Umrechnung kN → t mit der Normfallbeschleunigung g<sub>n</sub> = 9,80665 m/s² (DIN 1305): 1 t ≙ 9,80665 kN (Gewichtskraft).</li>
         <li>Tragfähigkeit bei unbekannter Last: größte Last, bei der alle Nachweise erfüllt sind, vollständig als veränderliche Last (γ = 1,5).</li>
         <li>Bei Durchlaufträgern (Unterzug, Streichbalken) mit drei und mehr Stützen wird mit 1,25-facher Stützenlast (q·a) und M = q·a²/8 gerechnet (sichere Seite).</li>
       </ul>

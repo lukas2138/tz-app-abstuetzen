@@ -35,6 +35,9 @@ Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“**
   auf einem anderen PC (WebRTC über PeerJS, Internet nötig). „→ An ETB übergeben“ geht dann in dessen Posteingang.
   Ohne Internet, im selben WLAN: „Ohne Internet koppeln“ per QR-Code, Datei oder Handscanner in beide Richtungen.
 
+Berechnete Lasten stehen in kN-Einheiten mit dem Wert in t in Klammern (1 t ≙ 9,80665 kN, g_n nach DIN 1305; `inT`/`last` in
+`src/bemessung/typen.ts`, aufnehmbare Lasten abgerundet).
+
 ## Rechengrundlagen
 
 Jede Abstützung wird **doppelt** nachgewiesen; maßgebend ist der ungünstigere Wert:

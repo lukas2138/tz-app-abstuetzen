@@ -2,7 +2,7 @@
 import { druckQuer } from './ec5';
 import { PRODUKT } from './handbuch';
 import { GAMMA_G, GAMMA_Q, HOELZER, kmod as kmodF, type HolzId, type Kled, type Nkl } from './material';
-import { cm, kN, m, zahl, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
+import { cm, kN, last, m, zahl, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
 import { FARBE, Skizze } from './zeichnung';
 
 export interface KreuzEingabe {
@@ -101,7 +101,7 @@ export function berechneKreuzstapel(e: KreuzEingabe): Ergebnis {
   return {
     titel: 'Kreuzholzstapel (Cribbing)',
     kennwerte: [
-      { name: 'Last G_k / Q_k', wert: `${zahl(e.gk, 1)} / ${zahl(e.qk, 1)} kN` },
+      { name: 'Last G_k / Q_k', wert: `${last(e.gk, 'kN', 1)} / ${last(e.qk, 'kN', 1)}` },
       { name: 'Bemessungslast / Gebrauchslast', wert: `${kN(Ed)} / ${kN(Ek)}` },
       { name: 'Stapel', wert: `${n} × ${n} (${kreuz} Kreuzungspunkte)` },
       { name: 'Grundfläche', wert: `${m(S)} × ${m(S)}` },

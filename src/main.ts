@@ -7,7 +7,7 @@ import { STATUS_TEXT, aenderungen, kennzahlen, leereAusfuehrung, type Ausfuehrun
 import { STANDARD_EINSTELLUNGEN, type Lagereinstellungen, type Lagerholz } from './schnitt';
 import { ausfuehrungDaten, standText, zusatzBerechnen, type AusfuehrungDaten, type Tabelle, type Zusatz } from './zusatz';
 import { ausnutzung, gesamtOk, zahl, type Ergebnis, type Position } from './bemessung/typen';
-import { HAFTUNG, NACHWEIS_ERKLAERUNG, VERSCHNITT, fmtWert, holzbedarf } from './darstellung';
+import { HAFTUNG, NACHWEIS_ERKLAERUNG, VERSCHNITT, fmtWert, holzbedarf, lastZeilen } from './darstellung';
 import { ETB_ADRESSE, ETB_FENSTER, EtbBruecke, anEtbUebergeben } from './etb';
 import { etbGeraet } from './geraete';
 import { pdfErzeugen, skizzeAlsPng } from './pdf';
@@ -209,10 +209,8 @@ function materialSumme(mat: Position[]): string {
 }
 
 function lastHtml(l: Flaechenlast): string {
-  return `<section class="karte"><h3>Lastermittlung</h3><table class="tab"><tbody>${l.aufschluesselung.map((a) => `<tr><td>${esc(a.name)}</td><td class="r">${zahl(a.wert)} kN/m²</td></tr>`).join('')}
-    <tr class="summe"><td>g_k (ständig) / q_k (veränderlich)</td><td class="r">${zahl(l.gk)} / ${zahl(l.qk)} kN/m²</td></tr>
-    <tr><td>Gebrauchslast g_k + q_k</td><td class="r">${zahl(l.ek)} kN/m²</td></tr>
-    <tr><td>Bemessungslast 1,35 g_k + 1,5 q_k</td><td class="r">${zahl(l.ed)} kN/m²</td></tr></tbody></table></section>`;
+  const n = l.aufschluesselung.length;
+  return `<section class="karte"><h3>Lastermittlung</h3><table class="tab"><tbody>${lastZeilen(l).map(([a, b], i) => `<tr${i === n ? ' class="summe"' : ''}><td>${esc(a)}</td><td class="r">${esc(b)}</td></tr>`).join('')}</tbody></table></section>`;
 }
 
 function tabelleHtml(t: Tabelle, extra = ''): string {

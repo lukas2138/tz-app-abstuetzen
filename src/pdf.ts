@@ -5,7 +5,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import { ausnutzung, gesamtOk, zahl, type Ergebnis } from './bemessung/typen';
 import type { Flaechenlast } from './bemessung/lasten';
-import { HAFTUNG, NACHWEIS_ERKLAERUNG, VERSCHNITT, fmtWert, holzbedarf } from './darstellung';
+import { HAFTUNG, NACHWEIS_ERKLAERUNG, VERSCHNITT, fmtWert, holzbedarf, lastZeilen } from './darstellung';
 import { PDF_DATEN_ABSTUETZUNG, datenEinbetten } from './pdfdaten';
 import { ausfuehrungEckdaten, standText, type AusfuehrungDaten, type Tabelle, type Zusatz } from './zusatz';
 
@@ -292,7 +292,7 @@ export async function pdfErzeugen(p: Plan): Promise<Uint8Array> {
     z.text(NACHWEIS_ERKLAERUNG, { g: 8, farbe: GRAU });
     z.y -= 4;
     z.tabelle(
-      [{ titel: 'Nachweis', b: 0.5 }, { titel: 'Art', b: 0.1 }, { titel: 'vorhanden', b: 0.14, rechts: true }, { titel: 'zulässig', b: 0.14, rechts: true }, { titel: 'Ausnutzung', b: 0.12, rechts: true }],
+      [{ titel: 'Nachweis', b: 0.45 }, { titel: 'Art', b: 0.09 }, { titel: 'vorhanden', b: 0.17, rechts: true }, { titel: 'zulässig', b: 0.17, rechts: true }, { titel: 'Ausnutzung', b: 0.12, rechts: true }],
       e.nachweise.map((x) => {
         const a = ausnutzung(x);
         return [`${x.titel} (${x.quelle}${x.detail ? ` · ${x.detail}` : ''})`, x.art, fmtWert(x, x.ed), fmtWert(x, x.rd), `${Number.isFinite(a) ? Math.round(a * 100) : '∞'} %`];
@@ -304,13 +304,8 @@ export async function pdfErzeugen(p: Plan): Promise<Uint8Array> {
     const l = p.last;
     z.titel('Lastermittlung');
     z.tabelle(
-      [{ titel: 'Last', b: 0.65 }, { titel: 'kN/m²', b: 0.35, rechts: true }],
-      [
-        ...l.aufschluesselung.map((a) => [a.name, zahl(a.wert)]),
-        ['g_k (ständig) / q_k (veränderlich)', `${zahl(l.gk)} / ${zahl(l.qk)}`],
-        ['Gebrauchslast g_k + q_k', zahl(l.ek)],
-        ['Bemessungslast 1,35 g_k + 1,5 q_k', zahl(l.ed)],
-      ]
+      [{ titel: 'Last', b: 0.5 }, { titel: 'Wert', b: 0.5, rechts: true }],
+      lastZeilen(l)
     );
   }
   const info = hinweise('info');

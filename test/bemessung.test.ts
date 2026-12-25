@@ -139,7 +139,7 @@ describe('Strebstütze', () => {
   it('Kraftzerlegung 60° nach Handbuch S. 84: N = 2·H, V = 0,87·N', () => {
     const r = berechneStrebe(strebeBasis);
     const k = r.kennwerte.find((x) => x.name.startsWith('Strebe 1: H_d'))!.wert;
-    const [h, n, v] = k.split(' / ').map((s) => Number(s.replace(' kN', '').replace(',', '.')));
+    const [h, n, v] = k.split(' / ').map((s) => Number(s.replace(/ kN.*$/, '').replace(',', '.')));
     expect(n! / h!).toBeCloseTo(2, 1);
     expect(v! / n!).toBeCloseTo(0.866, 1);
   });

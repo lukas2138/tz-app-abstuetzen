@@ -3,7 +3,7 @@ import { bolzenAbstaende, bolzenHolzHolz, bolzenHolzStarr, druckQuer, druckstab,
 import { PRODUKT, STREBBOCK } from './handbuch';
 import { wandlast, CP_NETTO, type WandlastEingabe } from './lasten';
 import { GAMMA_G, GAMMA_Q, HOELZER, kmod as kmodF, type HolzId, type Kled, type Nkl } from './material';
-import { cm, grad, kN, m, RAD, zahl, type Bohrung, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
+import { cm, grad, kN, last, m, RAD, zahl, type Bohrung, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
 import { FARBE, Skizze } from './zeichnung';
 
 export interface StrebeEingabe {
@@ -173,10 +173,10 @@ export function berechneStrebe(e: StrebeEingabe): Ergebnis {
 
   const sumHd = lv.reduce((s, l) => s + l.Hd, 0);
   const sumVd = lv.reduce((s, l) => s + l.Vd, 0);
-  hinweise.push({ stufe: 'warnung', text: `Treiblade gegen Verschieben sichern: Horizontalkraft je Bock ${kN(sumHd)} (Bemessungswert) über Erdnägel hinter Füllhölzern, Querbalken am Treibladenende oder feste Widerlager (Gehwegkante, Fundament) ableiten (Handbuch S. 75/76). Erdnägel oben gegen Ausknicken sichern.` });
+  hinweise.push({ stufe: 'warnung', text: `Treiblade gegen Verschieben sichern: Horizontalkraft je Bock (Bemessungswert) ${kN(sumHd)} über Erdnägel hinter Füllhölzern, Querbalken am Treibladenende oder feste Widerlager (Gehwegkante, Fundament) ableiten (Handbuch S. 75/76). Erdnägel oben gegen Ausknicken sichern.` });
   hinweise.push({ stufe: 'warnung', text: `Auftreibende Kraft je Bock ${kN(sumVd)}: Streichbalken mehrfach mit der Wand verbolzen (Gewindestange ≥ M20, innen Kantholz zur Lastverteilung, Scheiben/Karosseriescheiben beidseitig) – Bohrung im Mauerwerk erschütterungsfrei mit Diamant-Kernbohrgerät (Handbuch S. 85). Bei Fenster-/Türöffnungen alternativ Knagge unter dem Sturz.` });
   hinweise.push({ stufe: 'info', text: 'Strebstützböcke immer mindestens paarweise errichten und über Kreuz verschwerten (Bohlen/Kanthölzer, keine Zugbänder) – reduziert die seitliche Knicklänge (Handbuch S. 81). Die Knicklänge quer zur Strebenebene ist hier gleich dem Zangenabstand angesetzt; das setzt diese Verschwertung an jeder Zangenebene voraus.' });
-  hinweise.push({ stufe: 'info', text: `Lastansatz je m Wand: Wandgewicht ${zahl(wl.gewicht, 1)} kN/m; Kippmoment aus Schiefstellung ${zahl(wl.mSchief, 2)} kNm/m; Mindesthorizontallast ${e.wand.mindestProzent} % (FEMA) = ${zahl(wl.hMin, 2)} kN/m; Wind q_p = ${zahl(wl.qp ?? 0)} kN/m² × c_p,net ${zahl(CP_NETTO[e.wand.cp].wert, 1)} = ${zahl(wl.w)} kN/m². Wand als starrer Körper, Drehung um den Fußpunkt; Verteilung auf die Streben proportional zur Anschlusshöhe.` });
+  hinweise.push({ stufe: 'info', text: `Lastansatz je m Wand: Wandgewicht ${last(wl.gewicht, 'kN/m', 1)}; Kippmoment aus Schiefstellung ${last(wl.mSchief, 'kNm/m')}; Mindesthorizontallast ${e.wand.mindestProzent} % (FEMA) = ${last(wl.hMin, 'kN/m')}; Wind q_p = ${zahl(wl.qp ?? 0)} kN/m² × c_p,net ${zahl(CP_NETTO[e.wand.cp].wert, 1)} = ${last(wl.w, 'kN/m²')}. Wand als starrer Körper, Drehung um den Fußpunkt; Verteilung auf die Streben proportional zur Anschlusshöhe.` });
   hinweise.push({ stufe: 'info', text: 'Zwischenräume zwischen Streichbalken und Wand mit Hölzern/Keilen ausfüllen; bei mehrschaligem Mauerwerk Dämm-/Luftschichten an den Druckpunkten auffüttern (Handbuch S. 23/77).' });
 
   // ---------- Zangen ----------
@@ -275,7 +275,7 @@ export function berechneStrebe(e: StrebeEingabe): Ergebnis {
       { name: 'Strebenwinkel', wert: grad(e.winkel) },
       ...lv.map((l, i) => ({ name: `Strebe ${i + 1}: Anschluss / Fußabstand`, wert: `${m(l.h)} / ${m(l.xFuss)} (Wand bis Fußknagge)` })),
       ...lv.map((l, i) => ({ name: `Strebe ${i + 1}: H_d / N_d / auftreibend V_d`, wert: `${kN(l.Hd)} / ${kN(l.Nd)} / ${kN(l.Vd)}` })),
-      { name: 'Bemessungs-Kippmoment je m Wand', wert: `${zahl(mD, 2)} kNm/m` },
+      { name: 'Bemessungs-Kippmoment je m Wand', wert: last(mD, 'kNm/m') },
       { name: 'kmod / Holz', wert: `${zahl(km)} / ${holz.id}` },
     ],
     nachweise,

@@ -41,3 +41,15 @@ describe('Tragfähigkeit bei unbekannter Last (Issue #4)', () => {
     expect(rechne('kreuz', w).tragfaehigkeit?.ok).toBe(false);
   });
 });
+
+describe('t-Angabe neben kN (Issue #7)', () => {
+  it('rechnet mit g_n = 9,80665 m/s² um und rundet aufnehmbare Lasten ab', async () => {
+    const { inT, kN, last } = await import('../src/bemessung/typen');
+    expect(kN(9806.65)).toBe('9,8 kN (1,00 t)');
+    expect(last(12, 'kN/m²')).toBe('12,00 kN/m² (1,22 t/m²)');
+    expect(last(1000, 'kNm', 0)).toBe('1.000 kNm (102,0 t·m)');
+    expect(last(0.72, 'kN/m²')).toBe('0,72 kN/m² (0,073 t/m²)');
+    expect(inT(10, 'kN')).toBe(' (1,02 t)'); // 1,0197 → aufgerundet
+    expect(inT(10, 'kN', true)).toBe(' (1,01 t)'); // abgerundet
+  });
+});

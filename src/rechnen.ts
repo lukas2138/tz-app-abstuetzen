@@ -7,7 +7,7 @@ import { GAMMA_G, GAMMA_Q, type HolzId, type Kled, type Nkl, type NutzlastId } f
 import { berechneSchraeg } from './bemessung/schraeg';
 import { berechneSpreize } from './bemessung/spreize';
 import { berechneStrebe } from './bemessung/strebe';
-import { kN, zahl, type Ergebnis, type Kennwert } from './bemessung/typen';
+import { kN, last as lastT, zahl, type Ergebnis, type Kennwert } from './bemessung/typen';
 import { groessteLast } from './bemessung/tragfaehigkeit';
 import type { ArtId, Wert } from './formular';
 
@@ -93,10 +93,10 @@ export function rechne(art: ArtId, w: Record<string, Wert>): Rechnung {
     }
     const flaeche = z(w, 'laenge') * z(w, 'breite');
     return grenze((q) => ein(nurQ(q)), 1, (q) => ({
-      text: `q ≤ ${zahl(q)} kN/m²`,
+      text: `q ≤ ${lastT(q, 'kN/m²', 2, true)}`,
       kennwerte: [
-        { name: 'aufnehmbare Flächenlast (Gebrauchslast g + q)', wert: `${zahl(q)} kN/m²` },
-        { name: 'entspricht auf der Abstützfläche', wert: `${zahl(q * flaeche, 1)} kN auf ${zahl(flaeche, 2)} m²` },
+        { name: 'aufnehmbare Flächenlast (Gebrauchslast g + q)', wert: lastT(q, 'kN/m²', 2, true) },
+        { name: 'entspricht auf der Abstützfläche', wert: `${lastT(q * flaeche, 'kN', 1, true)} auf ${zahl(flaeche, 2)} m²` },
       ],
     }), (q) => nurQ(q));
   }
@@ -120,12 +120,12 @@ export function rechne(art: ArtId, w: Record<string, Wert>): Rechnung {
       const gk = flaecheL ? last.gk * z(w, 'einzug') : z(w, 'gk');
       const qk = flaecheL ? last.qk * z(w, 'einzug') : z(w, 'qk');
       const ergebnis = ein(gk, qk);
-      if (flaecheL) ergebnis.kennwerte.unshift({ name: 'Einzugsfläche × Flächenlast', wert: `${z(w, 'einzug')} m² × (${last.gk.toFixed(2)} + ${last.qk.toFixed(2)}) kN/m²` });
+      if (flaecheL) ergebnis.kennwerte.unshift({ name: 'Einzugsfläche × Flächenlast', wert: `${zahl(z(w, 'einzug'))} m² × (${zahl(last.gk)} + ${zahl(last.qk)}) kN/m² = ${lastT(gk + qk, 'kN', 1)}` });
       return { ergebnis, last: flaecheL ? last : undefined };
     }
     return grenze((F) => ein(0, F), 10, (F) => ({
-      text: `F ≤ ${zahl(F, 1)} kN`,
-      kennwerte: [{ name: 'aufnehmbare Last auf den Stapel (Gebrauchslast)', wert: `${zahl(F, 1)} kN` }],
+      text: `F ≤ ${lastT(F, 'kN', 1, true)}`,
+      kennwerte: [{ name: 'aufnehmbare Last auf den Stapel (Gebrauchslast)', wert: lastT(F, 'kN', 1, true) }],
     }));
   }
 
@@ -162,11 +162,11 @@ export function rechne(art: ArtId, w: Record<string, Wert>): Rechnung {
       const hk = (e.werte?.sumHd ?? 0) / GAMMA_Q;
       const streben = Object.keys(e.werte ?? {}).filter((k) => /^Hd\d$/.test(k)).sort();
       return {
-        text: `H ≤ ${kN(hk)} je Bock`,
+        text: `H ≤ ${kN(hk, 1, true)} je Bock`,
         kennwerte: [
-          { name: 'aufnehmbare Horizontalkraft je Bock (Gebrauchslast)', wert: kN(hk) },
-          ...(streben.length > 1 ? streben.map((k) => ({ name: `davon Strebe ${k.slice(2)}`, wert: kN((e.werte?.[k] ?? 0) / GAMMA_Q) })) : []),
-          { name: 'aufnehmbares Kippmoment je m Wand (Gebrauchslast)', wert: `${zahl(mD / GAMMA_Q, 2)} kNm/m` },
+          { name: 'aufnehmbare Horizontalkraft je Bock (Gebrauchslast)', wert: kN(hk, 1, true) },
+          ...(streben.length > 1 ? streben.map((k) => ({ name: `davon Strebe ${k.slice(2)}`, wert: kN((e.werte?.[k] ?? 0) / GAMMA_Q, 1, true) })) : []),
+          { name: 'aufnehmbares Kippmoment je m Wand (Gebrauchslast)', wert: lastT(mD / GAMMA_Q, 'kNm/m', 2, true) },
         ],
       };
     });
@@ -196,10 +196,10 @@ export function rechne(art: ArtId, w: Record<string, Wert>): Rechnung {
     return grenze(ein, 1, (mD, e) => {
       const hk = (e.werte?.Hges ?? 0) / GAMMA_Q;
       return {
-        text: `H ≤ ${kN(hk)} je Spreize`,
+        text: `H ≤ ${kN(hk, 1, true)} je Spreize`,
         kennwerte: [
-          { name: 'aufnehmbare Horizontalkraft je Spreize (Gebrauchslast)', wert: kN(hk) },
-          { name: 'aufnehmbares Kippmoment je m Wand (Gebrauchslast)', wert: `${zahl(mD / GAMMA_Q, 2)} kNm/m` },
+          { name: 'aufnehmbare Horizontalkraft je Spreize (Gebrauchslast)', wert: kN(hk, 1, true) },
+          { name: 'aufnehmbares Kippmoment je m Wand (Gebrauchslast)', wert: lastT(mD / GAMMA_Q, 'kNm/m', 2, true) },
         ],
       };
     });
@@ -228,8 +228,8 @@ export function rechne(art: ArtId, w: Record<string, Wert>): Rechnung {
     return { ergebnis: ein(last), last };
   }
   return grenze((q) => ein(nurQ(q)), 1, (q) => ({
-    text: `q ≤ ${zahl(q)} kN/m² Plattenfläche`,
-    kennwerte: [{ name: 'aufnehmbare Last je m² Plattenfläche (Gebrauchslast)', wert: `${zahl(q)} kN/m²` }],
+    text: `q ≤ ${lastT(q, 'kN/m²', 2, true)} Plattenfläche`,
+    kennwerte: [{ name: 'aufnehmbare Last je m² Plattenfläche (Gebrauchslast)', wert: lastT(q, 'kN/m²', 2, true) }],
   }), (q) => nurQ(q));
 }
 

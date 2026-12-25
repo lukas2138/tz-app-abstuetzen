@@ -3,7 +3,7 @@ import { biegungSchub, bolzenAbstaende, bolzenHolzHolz, druckQuer, druckstab, fc
 import { SPRENGWERK } from './handbuch';
 import { wandlast, type WandlastEingabe } from './lasten';
 import { GAMMA_G, GAMMA_Q, HOELZER, kmod as kmodF, WICHTEN, type HolzId, type Kled, type Nkl } from './material';
-import { cm, grad, kN, m, RAD, zahl, type Bohrung, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
+import { cm, grad, kN, last, m, RAD, zahl, type Bohrung, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
 import { FARBE, Skizze } from './zeichnung';
 
 export interface SpreizeEingabe {
@@ -123,7 +123,7 @@ function berechneSpreizeIntern(e: SpreizeEingabe): Ergebnis {
   }
   hinweise.push({ stufe: 'warnung', text: 'Das Gegenlager (Nachbarwand) muss die Kräfte aufnehmen können – ggf. im Nachbargebäude innen abstützen (Strebstützen/Schalungsstützen über die Geschosse bis ins Fundament, Handbuch S. 25–27).' });
   hinweise.push({ stufe: 'warnung', text: 'Keile lockern sich durch Witterung: Streichbalken mit Schrauben/Bolzen an der Wand fixieren und Keile regelmäßig prüfen (Handbuch S. 44). Montagezeit 2–3 h – Arbeitsbereich darunter räumen.' });
-  hinweise.push({ stufe: 'info', text: `Lastansatz wie Strebstütze (starre Wand um den Fußpunkt). Horizontalkraft je Spreize ${kN(Hges)} (Bemessungswert); Achsabstand ${m(abst)}.` });
+  hinweise.push({ stufe: 'info', text: `Lastansatz wie Strebstütze (starre Wand um den Fußpunkt). Horizontalkraft je Spreize (Bemessungswert) ${kN(Hges)}; Achsabstand ${m(abst)}.` });
 
   const lSpreiz = L - 2 * ts - 30; // 15 mm Keilspiel je Seite
   const streichL = spr ? 2 * e.versatz + e.spreiz.h + 2 * 600 : e.spreiz.h + 2 * 600;
@@ -157,7 +157,7 @@ function berechneSpreizeIntern(e: SpreizeEingabe): Ergebnis {
     titel: spr ? 'Sprengwerk zwischen zwei Wänden' : 'Spreize zwischen zwei Wänden',
     kennwerte: [
       { name: 'Anzahl', wert: `${anz} im Achsabstand ${m(abst)}` },
-      { name: 'Spreizbalken N_d / M_d', wert: `${kN(NdMitte)} / ${zahl(MdMitte / 1e6, 2)} kNm` },
+      { name: 'Spreizbalken N_d / M_d', wert: `${kN(NdMitte)} / ${last(MdMitte / 1e6, 'kNm')}` },
       ...(spr ? [{ name: 'Strebe N_d / Länge', wert: `${kN(NdStrebe)} / ${m(lStrebe)}` }] : []),
       { name: 'Höhe Spreizbalkenachse', wert: m(e.hoehe) },
       { name: 'kmod / Holz', wert: `${zahl(km)} / ${holz.id}` },

@@ -74,7 +74,26 @@ export function gesamtOk(e: Ergebnis): boolean {
 }
 
 // ---------- Formatierung ----------
-export const kN = (n: number, st = 1): string => `${(n / 1000).toLocaleString('de-DE', { minimumFractionDigits: st, maximumFractionDigits: st })} kN`;
+/** Normfallbeschleunigung g_n = 9,80665 m/s² (DIN 1305, 3. CGPM 1901): 1 t Masse ≙ 9,80665 kN Gewichtskraft. */
+export const G_N = 9.80665;
+export type LastEinheit = 'kN' | 'kN/m' | 'kN/m²' | 'kNm' | 'kNm/m';
+const T_EINHEIT: Record<LastEinheit, string> = { kN: 't', 'kN/m': 't/m', 'kN/m²': 't/m²', kNm: 't·m', 'kNm/m': 't·m/m' };
+/**
+ * Lastwert in kN-Einheiten als t-Angabe in Klammern, z. B. „(1,22 t)“. Stellen: ab 100 t eine, ab 1 t zwei, darunter drei.
+ * `ab = true` rundet ab (für aufnehmbare Lasten, damit die t-Angabe nie über dem nachgewiesenen Wert liegt).
+ */
+export function inT(wertKN: number, einheit: LastEinheit, ab = false): string {
+  const t = wertKN / G_N;
+  const st = Math.abs(t) >= 100 ? 1 : Math.abs(t) >= 1 ? 2 : 3;
+  const f = 10 ** st;
+  const v = ab ? Math.floor(t * f + 1e-9) / f : t;
+  return ` (${v.toLocaleString('de-DE', { minimumFractionDigits: st, maximumFractionDigits: st })} ${T_EINHEIT[einheit]})`;
+}
+/** Lastwert mit Einheit und t-Angabe, z. B. „12,00 kN/m² (1,224 t/m²)“ */
+export const last = (wertKN: number, einheit: LastEinheit, st = 2, ab = false): string =>
+  `${wertKN.toLocaleString('de-DE', { minimumFractionDigits: st, maximumFractionDigits: st })} ${einheit}${inT(wertKN, einheit, ab)}`;
+/** Kraft in N als „x kN (y t)“ */
+export const kN = (n: number, st = 1, ab = false): string => last(n / 1000, 'kN', st, ab);
 export const m = (mm: number, st = 2): string => `${(mm / 1000).toLocaleString('de-DE', { minimumFractionDigits: st, maximumFractionDigits: st })} m`;
 export const cm = (mm: number, st = 1): string => `${(mm / 10).toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: st })} cm`;
 export const zahl = (x: number, st = 2): string => x.toLocaleString('de-DE', { minimumFractionDigits: st, maximumFractionDigits: st });
