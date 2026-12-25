@@ -8,7 +8,8 @@ import { druckQuer } from '../src/bemessung/ec5';
 import { HOELZER, kmod } from '../src/bemessung/material';
 
 describe('Tragfähigkeit bei unbekannter Last (Issue #4)', () => {
-  for (const a of ARTEN) {
+  // Fenster-/Türsicherung ist konstruktiv (keine Last im Handbuch) und hat kein Berechnungsziel
+  for (const a of ARTEN.filter((x) => x.id !== 'oeffnung')) {
     it(`${a.kurz}: Grenze gefunden, maßgebender Nachweis bei ≈ 100 %`, () => {
       const w = { ...standardwerte(a.id), modus: 'tragfaehigkeit' };
       const r = rechne(a.id, w);

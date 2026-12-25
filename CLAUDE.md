@@ -57,3 +57,8 @@ Ausnahme: rein interne Änderungen ohne sichtbare Auswirkung (Refactoring, Tests
 - Spindelstütze TITAN HV (Issue #15): Tabellen in `src/bemessung/titanhv.ts` (Ischebeck-Broschüre 07/2013, Z-8.312-938; zulässige Lasten,
   nächsthöhere Auszugshöhe, Iflonscheibe ≤ 40 kN). System `titan` der Decke (`berechneTitanTurm` für Türme) und `titan` der schrägen Decke (lotrechte Methode).
   Plattengröße ist nicht belegt – Querdruck mit dem Maß „Stempel“ rechnen und darauf hinweisen.
+- Detaillierte Skizzen (Issue #16): Bausteine in `src/bemessung/details.ts`, TITAN HV in `src/bemessung/titanzeichnung.ts` (Rohr/Platten schematisch,
+  `TITAN_VERMERK`). Stil nach Praxishandbuch S. 40–60, aber eigene Zeichnungen – keine Abbildungen übernehmen.
+- Weitere Bauformen (Issues #17, #18): einfache Strebstütze mit Erdwiderlager (`fuss: 'erde'` in `src/bemessung/strebe.ts`), verstärkte Spreize und
+  klassisches Sprengwerk (`bauform`, `gestossen` in `src/bemessung/spreize.ts`), Fenster- und Türsicherung (`src/bemessung/oeffnung.ts`, konstruktiv,
+  ohne Lastnachweis), Europaletten-Stapel, Sonderform und Überblattung (`src/bemessung/kreuzstapel.ts`), Einzelstütze (`einzel` in `src/bemessung/lotrecht.ts`).

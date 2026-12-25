@@ -39,7 +39,7 @@ const ziel = (fest: Feld | null, hinweis: string): Gruppe => ({
 });
 const ZIEL_HINWEIS = 'Bei unbekannter Last wird der Aufbau festgelegt und die größte aufnehmbare Last ermittelt. Die Last wird dabei vollständig als veränderliche Last angesetzt (γ = 1,5) – das liegt für jede Zusammensetzung auf der sicheren Seite.'
 
-export type ArtId = 'decke' | 'kreuz' | 'wand' | 'spreize' | 'schraeg' | 'pkw';
+export type ArtId = 'decke' | 'kreuz' | 'wand' | 'spreize' | 'schraeg' | 'pkw' | 'oeffnung';
 
 export const ARTEN: { id: ArtId; titel: string; kurz: string; text: string }[] = [
   { id: 'decke', titel: 'Decke lotrecht abstützen', kurz: 'Decke', text: 'Holzstützen/Schwelljoch, Schalungs- oder Spindelstützen (TITAN HV) oder EGS-Türme unter einer Decke' },
@@ -48,6 +48,7 @@ export const ARTEN: { id: ArtId; titel: string; kurz: string; text: string }[] =
   { id: 'spreize', titel: 'Spreize / Sprengwerk', kurz: 'Sprengwerk', text: 'waagerechte Abstützung zwischen zwei Wänden' },
   { id: 'schraeg', titel: 'Schräge Decke', kurz: 'Schräge Decke', text: 'Rutschfläche – lotrechte oder Rechtwinkelmethode' },
   { id: 'pkw', titel: 'Schnellabstützung PKW (EGS)', kurz: 'PKW (EGS)', text: 'kurzfristige Sicherung eines Fahrzeugs mit EGS-Teilen' },
+  { id: 'oeffnung', titel: 'Fenster- und Türsicherung', kurz: 'Fenster/Tür', text: 'Holzrahmen mit Verkeilung in einer Fenster- oder Türöffnung (konstruktiv)' },
 ];
 
 const nachbeben = (w: Record<string, Wert>): boolean => w.nachbeben === true;
@@ -100,7 +101,7 @@ const UNTERGRUND: Feld[] = [
 
 export const FORMULARE: Record<ArtId, Gruppe[]> = {
   decke: [
-    ziel({ id: 'fest', label: 'Stützen je Joch (fest)', typ: 'zahl', standard: 3, min: 2, max: 60, schritt: 1, hilfe: 'Bei Türmen (EGS, TITAN HV) ergibt sich das Turmraster aus dem Abstand.', wenn: (w) => w.system !== 'egs' && !titanTurm(w) }, ZIEL_HINWEIS),
+    ziel({ id: 'fest', label: 'Stützen je Joch (fest)', typ: 'zahl', standard: 3, min: 2, max: 60, schritt: 1, hilfe: 'Bei Türmen (EGS, TITAN HV) ergibt sich das Turmraster aus dem Abstand.', wenn: (w) => w.system !== 'egs' && !titanTurm(w) && w.einzel !== true }, ZIEL_HINWEIS),
     {
       titel: 'Raum und Abstützbereich',
       felder: [
@@ -108,7 +109,8 @@ export const FORMULARE: Record<ArtId, Gruppe[]> = {
         { id: 'lichteHoehe', label: 'lichte Höhe (Boden bis UK Decke)', typ: 'zahl', einheit: 'm', standard: 2.6, min: 0.5, max: 12, schritt: 0.01 },
         { id: 'laenge', label: 'Länge Abstützbereich (Jochrichtung)', typ: 'zahl', einheit: 'm', standard: 4, min: 0.3, max: 40, schritt: 0.05 },
         { id: 'breite', label: 'Breite Abstützbereich', typ: 'zahl', einheit: 'm', standard: 3, min: 0.3, max: 40, schritt: 0.05 },
-        { id: 'jochabstand', label: 'max. Abstand der Joche / Türme', typ: 'zahl', einheit: 'm', standard: 1.0, min: 0.3, max: 3, schritt: 0.05, hilfe: 'Spannweite der geschädigten Decke zwischen den Abstützungen – je stärker geschädigt, desto kleiner.' },
+        { id: 'jochabstand', label: 'max. Abstand der Joche / Türme', typ: 'zahl', einheit: 'm', standard: 1.0, min: 0.3, max: 3, schritt: 0.05, hilfe: 'Spannweite der geschädigten Decke zwischen den Abstützungen – je stärker geschädigt, desto kleiner.', wenn: (w) => !(w.einzel === true && ohneEgs(w)) },
+        { id: 'einzel', label: 'Einzelstütze (lotrechte Stütze) statt Schwelljoch', typ: 'check', standard: false, hilfe: 'Ein Stempel mittig unter einem Unterzug (Handbuch S. 40) – z. B. für einen einzelnen Träger oder eine kleine Fläche. Der Unterzug kragt nach beiden Seiten um die halbe Länge aus. Nicht bei Nachbeben.', wenn: ohneEgs },
         { id: 'schalungZul', label: 'zul. Last je Schalungsstütze', typ: 'zahl', einheit: 'kN', standard: 20, min: 5, max: 100, schritt: 1, hilfe: 'Handbuch: 20 kN (EN 1065). Höhere Werte nur nach Herstellerangabe für die konkrete Auszugslänge.', wenn: (w) => w.system === 'schalung' },
       ],
     },
@@ -153,10 +155,13 @@ export const FORMULARE: Record<ArtId, Gruppe[]> = {
     {
       titel: 'Stapel',
       felder: [
-        ...HOLZQS('k', 'Kantholz (liegend)', 12, 12, 'Breite = Auflagefläche, Höhe = Lagenhöhe'),
-        { id: 'holzLaenge', label: 'Kantholzlänge', typ: 'zahl', einheit: 'm', standard: 1.2, min: 0.4, max: 6, schritt: 0.05 },
+        { id: 'stapelArt', label: 'Stapel aus', typ: 'auswahl', standard: 'kantholz', optionen: [['kantholz', 'Kanthölzern (Kreuzholzstapel)'], ['palette', 'Europaletten (80 × 120 cm, Klötze aus Massivholz)']], hilfe: 'Europalette: 9 Abtragepunkte à 30 kN = 270 kN je Stapel (Handbuch S. 56).' },
+        ...HOLZQS('k', 'Kantholz (liegend)', 12, 12, 'Breite = Auflagefläche, Höhe = Lagenhöhe').map((f) => ({ ...f, wenn: (w: Record<string, Wert>) => w.stapelArt !== 'palette' })),
+        { id: 'holzLaenge', label: 'Kantholzlänge', typ: 'zahl', einheit: 'm', standard: 1.2, min: 0.4, max: 6, schritt: 0.05, wenn: (w) => w.stapelArt !== 'palette' },
         { id: 'hoehe', label: 'Höhe Untergrund bis UK Bauteil', typ: 'zahl', einheit: 'm', standard: 1.5, min: 0.2, max: 10, schritt: 0.01 },
-        { id: 'nFest', label: 'Stapelgröße', typ: 'auswahl', standard: '0', optionen: [['0', 'automatisch'], ['2', '2 × 2'], ['3', '3 × 3'], ['4', '4 × 4'], ['5', '5 × 5'], ['6', '6 × 6']] },
+        { id: 'nFest', label: 'Stapelgröße', typ: 'auswahl', standard: '0', optionen: [['0', 'automatisch'], ['2', '2 × 2'], ['3', '3 × 3'], ['4', '4 × 4'], ['5', '5 × 5'], ['6', '6 × 6']], wenn: (w) => w.stapelArt !== 'palette' },
+        { id: 'sonderform', label: 'Sonderform (nicht quadratisch/rechteckig, Höhe ≤ 1 × kürzeste Seite)', typ: 'check', standard: false },
+        { id: 'ueberblattet', label: 'Kreuzungspunkte überblattet', typ: 'check', standard: false, wenn: (w) => w.stapelArt !== 'palette' },
         ...UNTERGRUND,
       ],
     },
@@ -191,17 +196,20 @@ export const FORMULARE: Record<ArtId, Gruppe[]> = {
       titel: 'Strebstützbock',
       wenn: (w) => !egsWand(w),
       felder: [
+        { id: 'fussArt', label: 'Bauform', typ: 'auswahl', standard: 'treiblade', optionen: [['treiblade', 'Strebstützbock mit Treiblade'], ['erde', 'einfache Strebstütze mit Erdwiderlager (nur 1 Strebe)']], hilfe: 'Einfache Strebstütze: Strebe mit Knagge, Zange und Verbolzung, Fuß gegen ein eingegrabenes Widerlagerholz (Handbuch S. 46).' },
         { id: 'h1', label: 'Anschlusshöhe Strebe 1', typ: 'zahl', einheit: 'm', standard: 5, min: 0.5, max: 20, schritt: 0.05, hilfe: 'Druckpunkt in Höhe der Deckenauflager ansetzen (Handbuch S. 17)' },
-        { id: 'h2', label: 'Anschlusshöhe Strebe 2 (0 = keine)', typ: 'zahl', einheit: 'm', standard: 0, min: 0, max: 20, schritt: 0.05 },
-        { id: 'h3', label: 'Anschlusshöhe Strebe 3 (0 = keine)', typ: 'zahl', einheit: 'm', standard: 0, min: 0, max: 20, schritt: 0.05 },
+        { id: 'h2', label: 'Anschlusshöhe Strebe 2 (0 = keine)', typ: 'zahl', einheit: 'm', standard: 0, min: 0, max: 20, schritt: 0.05, wenn: (w) => w.fussArt !== 'erde' },
+        { id: 'h3', label: 'Anschlusshöhe Strebe 3 (0 = keine)', typ: 'zahl', einheit: 'm', standard: 0, min: 0, max: 20, schritt: 0.05, wenn: (w) => w.fussArt !== 'erde' },
         { id: 'winkel', label: 'Strebenwinkel zur Waagerechten', typ: 'zahl', einheit: '°', standard: 60, min: 30, max: 60, schritt: 1, hilfe: 'ASH 60°, EGS 45°, FEMA 30–60°' },
         { id: 'bockAbstand', label: 'max. Bockabstand (0 = Handbuchtabelle)', typ: 'zahl', einheit: 'm', standard: 0, min: 0, max: 3, schritt: 0.05 },
         ...HOLZQS('strebe', 'Strebe', 20, 24, 'Höhe liegt in der Strebenebene'),
         { id: 'streichB', label: 'Streichbalken – Breite', typ: 'zahl', einheit: 'cm', standard: 24, min: 8, max: 40, schritt: 1 },
         { id: 'streichT', label: 'Streichbalken – Dicke', typ: 'zahl', einheit: 'cm', standard: 20, min: 8, max: 40, schritt: 1 },
-        ...HOLZQS('treib', 'Treiblade', 24, 20),
+        ...HOLZQS('treib', 'Treiblade', 24, 20).map((f) => ({ ...f, wenn: (w: Record<string, Wert>) => w.fussArt !== 'erde' })),
+        ...HOLZQS('wider', 'Widerlagerholz (Dicke in Kraftrichtung / Höhe der Anlagefläche)', 20, 20).map((f) => ({ ...f, wenn: (w: Record<string, Wert>) => w.fussArt === 'erde' })),
+        { id: 'widerL', label: 'Widerlagerholz – Länge', typ: 'zahl', einheit: 'm', standard: 1.0, min: 0.3, max: 4, schritt: 0.05, wenn: (w) => w.fussArt === 'erde' },
         { id: 'bolzen', label: 'Bolzen', typ: 'auswahl', standard: '20', optionen: [['16', 'M16'], ['20', 'M20 (Handbuch: mind. M20)'], ['24', 'M24']] },
-        { id: 'sigma', label: 'Sohlwiderstand unter Treiblade (Bemessungswert)', typ: 'zahl', einheit: 'kN/m²', standard: 150, min: 10, max: 2000, schritt: 10, hilfe: 'Eingabewert – vom Baufachberater festlegen lassen; auf Beton/Pflaster entsprechend höher.' },
+        { id: 'sigma', label: 'Bodenwiderstand unter Treiblade bzw. am Erdwiderlager (Bemessungswert)', typ: 'zahl', einheit: 'kN/m²', standard: 150, min: 10, max: 2000, schritt: 10, hilfe: 'Eingabewert – vom Baufachberater festlegen lassen; auf Beton/Pflaster entsprechend höher.' },
       ],
     },
     HOLZ,
@@ -225,13 +233,14 @@ export const FORMULARE: Record<ArtId, Gruppe[]> = {
     {
       titel: 'Spreize / Sprengwerk',
       felder: [
-        { id: 'bauform', label: 'Bauform', typ: 'auswahl', standard: 'sprengwerk', optionen: [['spreize', 'Spreize (nur Spreizbalken)'], ['sprengwerk', 'Sprengwerk (mit Streben oben und unten)']] },
+        { id: 'bauform', label: 'Bauform', typ: 'auswahl', standard: 'sprengwerk', optionen: [['spreize', 'Spreize (nur Spreizbalken)'], ['verstaerkt', 'verstärkte Spreize (einseitige Strebe mit Zange)'], ['sprengwerk', 'Sprengwerk (mit Streben oben und unten)']] },
+        { id: 'gestossen', label: 'Sprengwerk klassisch: Spreizbalken mittig gestoßen, beidseitig gelascht', typ: 'check', standard: false, wenn: (w) => w.bauform === 'sprengwerk' },
         { id: 'hoehe', label: 'Höhe Spreizbalkenachse über Gelände', typ: 'zahl', einheit: 'm', standard: 5, min: 0.5, max: 20, schritt: 0.05 },
-        { id: 'versatz', label: 'Strebenanschluss über/unter Spreizbalken', typ: 'zahl', einheit: 'm', standard: 1.0, min: 0.3, max: 4, schritt: 0.05, wenn: (w) => w.bauform === 'sprengwerk' },
-        { id: 'winkel', label: 'Strebenwinkel zur Waagerechten', typ: 'zahl', einheit: '°', standard: 40, min: 20, max: 60, schritt: 1, wenn: (w) => w.bauform === 'sprengwerk' },
+        { id: 'versatz', label: 'Strebenanschluss über/unter Spreizbalken', typ: 'zahl', einheit: 'm', standard: 1.0, min: 0.3, max: 4, schritt: 0.05, wenn: (w) => w.bauform !== 'spreize' },
+        { id: 'winkel', label: 'Strebenwinkel zur Waagerechten', typ: 'zahl', einheit: '°', standard: 40, min: 20, max: 60, schritt: 1, wenn: (w) => w.bauform !== 'spreize' },
         { id: 'achsabstand', label: 'max. Achsabstand der Spreizen', typ: 'zahl', einheit: 'm', standard: 2, min: 0.5, max: 5, schritt: 0.05 },
         ...HOLZQS('spreiz', 'Spreizbalken', 20, 20),
-        ...HOLZQS('strebe', 'Strebe', 12, 12).map((f) => ({ ...f, wenn: (w: Record<string, Wert>) => w.bauform === 'sprengwerk' })),
+        ...HOLZQS('strebe', 'Strebe (bei gestoßenem Spreizbalken auch Laschen)', 12, 12).map((f) => ({ ...f, wenn: (w: Record<string, Wert>) => w.bauform !== 'spreize' })),
         { id: 'streichB', label: 'Streichbalken – Breite', typ: 'zahl', einheit: 'cm', standard: 24, min: 8, max: 40, schritt: 1 },
         { id: 'streichT', label: 'Streichbalken – Dicke', typ: 'zahl', einheit: 'cm', standard: 8, min: 4, max: 40, schritt: 1 },
         { id: 'bolzen', label: 'Bolzen', typ: 'auswahl', standard: '20', optionen: [['16', 'M16'], ['20', 'M20'], ['24', 'M24']] },
@@ -292,6 +301,27 @@ export const FORMULARE: Record<ArtId, Gruppe[]> = {
       ],
     },
   ],
+  oeffnung: [
+    {
+      titel: 'Öffnung',
+      hinweis: 'Konstruktive Sicherung nach Praxishandbuch S. 48–49 – das Handbuch nennt dafür keine Lasten, deshalb gibt es keinen Lastnachweis. Trägt der Sturz erkennbar Last, die Öffnung als Deckenabstützung rechnen.',
+      felder: [
+        { id: 'oeArt', label: 'Öffnung', typ: 'auswahl', standard: 'fenster', optionen: [['fenster', 'Fenster'], ['tuer', 'Tür']] },
+        { id: 'oeBreite', label: 'lichte Breite', typ: 'zahl', einheit: 'm', standard: 1.01, min: 0.4, max: 4, schritt: 0.01 },
+        { id: 'oeHoehe', label: 'lichte Höhe', typ: 'zahl', einheit: 'm', standard: 1.26, min: 0.4, max: 3.5, schritt: 0.01 },
+        { id: 'oeTiefe', label: 'Laibungstiefe (Wanddicke)', typ: 'zahl', einheit: 'cm', standard: 30, min: 10, max: 100, schritt: 1 },
+        { id: 'sturz', label: 'Sturz', typ: 'auswahl', standard: 'bogen', optionen: [['bogen', 'gemauerter Stich- oder Rundbogen'], ['stahlwinkel', 'Steine auf Stahlwinkel'], ['beton', 'Stahlbeton-Sturz'], ['ohne', 'kein tragender Sturz (Trockenbau, Rollladenkasten)']] },
+      ],
+    },
+    {
+      titel: 'Rahmen',
+      felder: [
+        ...HOLZQS('oeHolz', 'Rahmenholz (Breite in der Laibung / Dicke)', 10, 10),
+        { id: 'oeRahmen', label: 'Rahmen hintereinander', typ: 'zahl', standard: 1, min: 1, max: 4, schritt: 1, hilfe: 'In tiefen Laibungen zwei Rahmen hintereinander stellen.' },
+        { id: 'oeKeil', label: 'Keilmaß', typ: 'zahl', einheit: 'cm', standard: 5, min: 2, max: 15, schritt: 1, hilfe: 'Platz für das Keilpaar über bzw. unter dem Pfosten.' },
+      ],
+    },
+  ],
 };
 
 export function standardwerte(art: ArtId): Record<string, Wert> {
@@ -313,6 +343,7 @@ export const WEITERE: Record<ArtId, string[]> = {
   spreize: ['windzone', 'gebaeudehoehe', 'cp', 'versatz', 'winkel', 'bolzen', 'verschwertet', 'holz', 'nkl', 'kled'],
   schraeg: ['keilmass', 'bolzen', 'holz', 'nkl', 'kled'],
   pkw: [],
+  oeffnung: ['oeRahmen', 'oeKeil'],
 };
 
 /** Querschnitt als Auswahl („20/24 cm“) statt zweier Felder Breite und Höhe */
@@ -331,15 +362,16 @@ export const QUERSCHNITTE: Record<ArtId, QsAuswahl[]> = {
     { key: 'unterzug', label: 'Unterzug (hochkant) – Querschnitt', b: 'unterzugB', h: 'unterzugH', wenn: ohneEgs },
     { key: 'schwelle', label: 'Schwelle (liegend) – Querschnitt', b: 'schwelleB', h: 'schwelleH', wenn: ohneEgs },
   ],
-  kreuz: [{ key: 'k', label: 'Kantholz (liegend) – Querschnitt', b: 'kB', h: 'kH' }],
+  kreuz: [{ key: 'k', label: 'Kantholz (liegend) – Querschnitt', b: 'kB', h: 'kH', wenn: (w) => w.stapelArt !== 'palette' }],
   wand: [
     { key: 'strebe', label: 'Strebe – Querschnitt', b: 'strebeB', h: 'strebeH', wenn: (w) => !egsWand(w) },
     { key: 'streich', label: 'Streichbalken – Querschnitt', b: 'streichB', h: 'streichT', wenn: (w) => !egsWand(w) },
-    { key: 'treib', label: 'Treiblade – Querschnitt', b: 'treibB', h: 'treibH', wenn: (w) => !egsWand(w) },
+    { key: 'treib', label: 'Treiblade – Querschnitt', b: 'treibB', h: 'treibH', wenn: (w) => !egsWand(w) && w.fussArt !== 'erde' },
+    { key: 'wider', label: 'Widerlagerholz – Querschnitt', b: 'widerB', h: 'widerH', wenn: (w) => !egsWand(w) && w.fussArt === 'erde' },
   ],
   spreize: [
     { key: 'spreiz', label: 'Spreizbalken – Querschnitt', b: 'spreizB', h: 'spreizH' },
-    { key: 'strebe', label: 'Strebe – Querschnitt', b: 'strebeB', h: 'strebeH', wenn: (w) => w.bauform === 'sprengwerk' },
+    { key: 'strebe', label: 'Strebe – Querschnitt', b: 'strebeB', h: 'strebeH', wenn: (w) => w.bauform !== 'spreize' },
     { key: 'streich', label: 'Streichbalken – Querschnitt', b: 'streichB', h: 'streichT' },
   ],
   schraeg: [
@@ -348,6 +380,7 @@ export const QUERSCHNITTE: Record<ArtId, QsAuswahl[]> = {
     { key: 'schwelle', label: 'Schwelle / Treiblade – Querschnitt', b: 'schwelleB', h: 'schwelleH' },
   ],
   pkw: [],
+  oeffnung: [{ key: 'oeHolz', label: 'Rahmenholz – Querschnitt', b: 'oeHolzB', h: 'oeHolzH' }],
 };
 
 /** Auswahlliste gängiger Kantholz-/Balkenquerschnitte in cm (beide Lagen); eigene Maße bleiben möglich */

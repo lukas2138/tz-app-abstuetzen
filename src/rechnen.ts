@@ -10,6 +10,7 @@ import { berechneSpreize } from './bemessung/spreize';
 import { berechneStrebe } from './bemessung/strebe';
 import { berechneEgsWand, type EgsWandVariante } from './bemessung/egswand';
 import { berechnePkw } from './bemessung/pkw';
+import { berechneOeffnung, type Sturz } from './bemessung/oeffnung';
 import { kN, last as lastT, zahl, type Ergebnis, type Kennwert } from './bemessung/typen';
 import { groessteLast } from './bemessung/tragfaehigkeit';
 import type { ArtId, Wert } from './formular';
@@ -87,6 +88,7 @@ export function rechne(art: ArtId, w: Record<string, Wert>): Rechnung {
         bodenSigmaRd: z(w, 'sigma'),
         nachbeben,
         schalungZul: z(w, 'schalungZul'),
+        einzel: w.einzel === true,
         egsHolz: cmmm(w, 'egsHolz'),
         titan: { ausf: s(w, 'titanAusf') as TitanAusfuehrung, spindel: s(w, 'titanSpindel') as TitanSpindel, scheibe: s(w, 'titanScheibe') as TitanScheibe, achsmass: Number(w.titanRahmen) || 1250, holz: cmmm(w, 'titanHolz') },
         fest: tf ? (w.system === 'egs' || (w.system === 'titan' && w.titanAusf === 'turm') ? 1 : Math.max(2, fest)) : undefined,
@@ -117,7 +119,10 @@ export function rechne(art: ArtId, w: Record<string, Wert>): Rechnung {
         hoehe: mm(w, 'hoehe'),
         untergrund: s(w, 'untergrund') as 'beton' | 'boden',
         bodenSigmaRd: z(w, 'sigma'),
-        nFest: tf && Number(w.nFest) < 2 ? nMax : Number(w.nFest),
+        nFest: w.stapelArt === 'palette' ? (tf ? 1 : 0) : tf && Number(w.nFest) < 2 ? nMax : Number(w.nFest),
+        art: w.stapelArt === 'palette' ? 'palette' : 'kantholz',
+        sonderform: !!w.sonderform,
+        ueberblattet: !!w.ueberblattet,
       });
     if (!tf) {
       const last = lastAus(w);
@@ -162,6 +167,21 @@ export function rechne(art: ArtId, w: Record<string, Wert>): Rechnung {
     }));
   }
 
+  if (art === 'oeffnung') {
+    return {
+      ergebnis: berechneOeffnung({
+        art: w.oeArt === 'tuer' ? 'tuer' : 'fenster',
+        breite: mm(w, 'oeBreite'),
+        hoehe: mm(w, 'oeHoehe'),
+        tiefe: cmmm(w, 'oeTiefe'),
+        sturz: (w.sturz as Sturz) || 'bogen',
+        holz: { b: cmmm(w, 'oeHolzB'), h: cmmm(w, 'oeHolzH') },
+        rahmen: Math.max(1, Math.round(z(w, 'oeRahmen'))),
+        keilmass: cmmm(w, 'oeKeil'),
+      }),
+    };
+  }
+
   if (art === 'pkw') {
     const ein = (F: number): Ergebnis => berechnePkw({ last: F, stiel: Number(w.pkwStiel) || 1500, gurte: Number(w.pkwGurte) || 2, fest: tf ? Math.max(1, Math.round(z(w, 'festPkw'))) : undefined });
     if (!tf) return { ergebnis: ein(z(w, 'pkwLast')) };
@@ -182,6 +202,8 @@ export function rechne(art: ArtId, w: Record<string, Wert>): Rechnung {
         strebe: { b: cmmm(w, 'strebeB'), h: cmmm(w, 'strebeH') },
         streich: { b: cmmm(w, 'streichB'), t: cmmm(w, 'streichT') },
         treib: { b: cmmm(w, 'treibB'), h: cmmm(w, 'treibH') },
+        fuss: w.fussArt === 'erde' ? 'erde' : 'treiblade',
+        widerlager: { b: cmmm(w, 'widerB'), h: cmmm(w, 'widerH'), l: mm(w, 'widerL') },
         bolzenD: Number(w.bolzen),
         bodenSigmaRd: z(w, 'sigma'),
         bockAbstandMax: mm(w, 'bockAbstand'),
@@ -210,7 +232,8 @@ export function rechne(art: ArtId, w: Record<string, Wert>): Rechnung {
         abstand: mm(w, 'abstand'),
         breite: mm(w, 'wandBreite'),
         hoehe: mm(w, 'hoehe'),
-        bauform: s(w, 'bauform') as 'spreize' | 'sprengwerk',
+        bauform: s(w, 'bauform') as 'spreize' | 'verstaerkt' | 'sprengwerk',
+        gestossen: !!w.gestossen,
         versatz: mm(w, 'versatz'),
         winkel: z(w, 'winkel'),
         achsabstand: mm(w, 'achsabstand'),

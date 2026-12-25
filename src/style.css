@@ -100,7 +100,7 @@ h4 { font-size: .85rem; margin: .9rem 0 .4rem; }
 .knopf.primaer { background: var(--blau); color: #fff; border-color: var(--blau); }
 .kopf .knopf.primaer { background: #fff; color: var(--kopf-knopf-text); white-space: nowrap; }
 
-.art-wahl { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .5rem; padding: 1rem 1rem 0; }
+.art-wahl { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .5rem; padding: 1rem 1rem 0; }
 .art-wahl button { font: inherit; text-align: left; display: grid; gap: .15rem; padding: .55rem .7rem; border: 1px solid var(--linie); border-radius: var(--radius); background: var(--karte); cursor: pointer; color: var(--text); }
 .art-wahl button strong { font: 700 .92rem 'Roboto Slab', serif; }
 .art-wahl button small { color: var(--grau); font-size: .72rem; line-height: 1.25; }
@@ -242,7 +242,7 @@ details[open].karte summary::before { content: '▾ '; }
 @media (max-width: 1100px) {
   .kopf-hinweis { display: none; }
   .kopf h1 { margin-right: auto; }
-  .art-wahl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .art-wahl { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .raster { grid-template-columns: 1fr; }
 }
 @media (max-width: 900px) {

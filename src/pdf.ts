@@ -210,8 +210,9 @@ export async function pdfErzeugen(p: Plan): Promise<Uint8Array> {
   z.text(`Einsatzstelle: ${p.einsatzstelle || 'nicht angegeben'}`, { g: 10 });
   const eta = Math.max(0, ...e.nachweise.filter((x) => x.art !== 'Geometrie').map(ausnutzung));
   z.y -= 4;
-  z.text(ok ? 'Alle Nachweise erfüllt' : 'NICHT NACHGEWIESEN – SO NICHT BAUEN', { g: 13, fett: true, farbe: ok ? GRUEN : ROT });
-  z.text(`${e.titel} · höchste Ausnutzung ${Number.isFinite(eta) ? Math.round(eta * 100) : '∞'} %`, { g: 10 });
+  const konstruktiv = e.nachweise.length > 0 && e.nachweise.every((x) => x.art === 'Geometrie');
+  z.text(ok ? (konstruktiv ? 'Maße passen – konstruktive Sicherung ohne Lastnachweis' : 'Alle Nachweise erfüllt') : 'NICHT NACHGEWIESEN – SO NICHT BAUEN', { g: 13, fett: true, farbe: ok ? GRUEN : ROT });
+  z.text(konstruktiv ? e.titel : `${e.titel} · höchste Ausnutzung ${Number.isFinite(eta) ? Math.round(eta * 100) : '∞'} %`, { g: 10 });
 
   const hinweise = (stufe: string): string[] => e.hinweise.filter((h) => h.stufe === stufe).map((h) => h.text);
   const fehler = hinweise('fehler');

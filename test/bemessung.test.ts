@@ -332,3 +332,92 @@ describe('Spindelstütze TITAN HV (Issue #15)', () => {
     expect(zu.hinweise.some((h) => h.stufe === 'fehler')).toBe(true);
   });
 });
+
+describe('Weitere Bauformen und Details (Issues #10, #16–#18)', () => {
+  const r = (art: Parameters<typeof rechne>[0], extra: Record<string, unknown> = {}) => rechne(art, { ...standardwerte(art), ...extra } as never).ergebnis;
+  const ok = (e: ReturnType<typeof r>) => e.nachweise.every((n) => n.ed <= n.rd) && !e.hinweise.some((h) => h.stufe === 'fehler');
+  const ansichten = (e: ReturnType<typeof r>) => e.zeichnungen.map((z) => z.titel.split(' ')[0]).filter((x) => x !== 'Zuschnitt');
+
+  it('Europaletten-Stapel: 9 Punkte à 30 kN = 270 kN (Handbuch), EC5-Querdruck der Klötze', () => {
+    const e = r('kreuz', { stapelArt: 'palette' });
+    expect(ok(e)).toBe(true);
+    const hb = e.nachweise.find((n) => n.art === 'HB')!;
+    expect(hb.rd).toBeCloseTo(270000 * (standardwerte('kreuz').nkl === '3' ? 2 / 3 : 1), -2);
+    expect(e.nachweise.some((n) => n.art === 'EC5')).toBe(true);
+    expect(ansichten(e)).toEqual(['Seitenansicht', 'Vorderansicht', 'Draufsicht']);
+  });
+
+  it('Sonderform begrenzt die Höhe auf 1 × kürzeste Seite', () => {
+    const e = r('kreuz', { sonderform: true, hoehe: 2.5 });
+    expect(ok(e)).toBe(false);
+  });
+
+  it('einfache Strebstütze mit Erdwiderlager: eine Strebe, Erdpressung, keine Treiblade', () => {
+    const e = r('wand', { fussArt: 'erde', h2: 3, h3: 0 });
+    expect(e.titel).toContain('Erdwiderlager');
+    expect(e.nachweise.some((n) => n.titel.includes('Erdwiderlager'))).toBe(true);
+    expect(e.material.some((m) => m.pos === 'WL')).toBe(true);
+    expect(e.material.some((m) => m.bezeichnung.includes('Treiblade'))).toBe(false);
+    expect(ansichten(e)).toEqual(['Seitenansicht', 'Vorderansicht', 'Draufsicht']);
+  });
+
+  it('verstärkte Spreize und klassisches Sprengwerk mit Laschen', () => {
+    const v = r('spreize', { bauform: 'verstaerkt' });
+    expect(v.titel).toContain('Verstärkte Spreize');
+    expect(v.material.some((m) => m.pos === 'Z')).toBe(true);
+    const g = r('spreize', { bauform: 'sprengwerk', gestossen: true });
+    expect(g.material.some((m) => m.pos === 'LA')).toBe(true);
+    expect(g.nachweise.some((n) => n.titel.includes('Lasche'))).toBe(true);
+    for (const e of [v, g]) {
+      expect(ansichten(e)).toEqual(['Seitenansicht', 'Vorderansicht', 'Draufsicht']);
+      for (const z of e.zeichnungen) expect(z.svg).not.toContain('NaN');
+    }
+  });
+
+  it('Issue #10: kein Stempel der schrägen Decke ragt über den Streichbalken hinaus', () => {
+    const w = { ...standardwerte('schraeg'), laenge: 2.4 } as Record<string, number | string | boolean>;
+    const b = Number(w.stempelB) * 10, h = Number(w.streichH) * 10, be = (Number(w.neigung) * Math.PI) / 180;
+    // lotrecht: Stempel (waagerechte Lage der Achse) ganz unter der Unterkante des Streichbalkens (von h·sinβ bis L·cosβ + h·sinβ)
+    const lot = rechne('schraeg', { ...w, methode: 'lotrecht' } as never).ergebnis;
+    const xs = lot.zuschnitt.map((z) => /Lage: ([\d,]+) m/.exec(z)?.[1]).filter(Boolean).map((x) => Number(x!.replace(',', '.')) * 1000);
+    expect(xs.length).toBeGreaterThan(1);
+    for (const x of xs) {
+      expect(x - b / 2).toBeGreaterThanOrEqual(h * Math.sin(be) - 10);
+      expect(x + b / 2).toBeLessThanOrEqual(2400 * Math.cos(be) + h * Math.sin(be) + 10);
+    }
+    // rechtwinklig: Stempel ganz auf der Länge des Streichbalkens
+    const rw = rechne('schraeg', { ...w, methode: 'rechtwinklig' } as never).ergebnis;
+    const ss = rw.material.map((m) => /Plattenmaß ([\d,]+) m/.exec(m.bezeichnung)?.[1]).filter(Boolean).map((x) => Number(x!.replace(',', '.')) * 1000);
+    expect(ss.length).toBeGreaterThan(1);
+    for (const x of ss) { expect(x - b / 2).toBeGreaterThanOrEqual(-10); expect(x + b / 2).toBeLessThanOrEqual(2410); }
+  });
+
+  it('Einzelstütze: ganze Last auf einem Stempel, Unterzug als Kragarm', () => {
+    const e = r('decke', { einzel: true, laenge: 1.6, breite: 1.2 });
+    expect(e.titel).toContain('Einzelstütze');
+    expect(e.werte?.stuetzen).toBe(1);
+    expect(e.nachweise.some((n) => n.titel.includes('Kragarm'))).toBe(true);
+    expect(r('decke', { einzel: true, nachbeben: true, laenge: 1.6, breite: 1.2 }).hinweise.some((h) => h.stufe === 'fehler')).toBe(true);
+  });
+
+  it('Keile und Verbindungen: 50-mm-Keile nebeneinander, Lochband statt Bauklammer', () => {
+    const e = r('decke');
+    expect(e.hinweise.some((h) => h.text.includes('Keile und Verbindungen') && h.text.includes('135 mm'))).toBe(true);
+    expect(e.material.find((m) => m.pos === 'L')!.bezeichnung).toContain('Lochband');
+  });
+
+  it('Fenster- und Türsicherung: Rahmenmaße, kein Lastnachweis, drei Ansichten', () => {
+    const e = r('oeffnung', { oeBreite: 1.0, oeHoehe: 1.2, oeHolzB: 10, oeHolzH: 10, oeKeil: 5 });
+    expect(ok(e)).toBe(true);
+    expect(e.nachweise.every((n) => n.art === 'Geometrie')).toBe(true);
+    expect(e.material.find((m) => m.pos === 'PF')!.laenge).toBe(1200 - 200 - 50);
+    expect(e.material.find((m) => m.pos === 'HO')!.laenge).toBe(1000);
+    expect(ansichten(e)).toEqual(['Seitenansicht', 'Vorderansicht', 'Draufsicht']);
+    expect(r('oeffnung', { oeTiefe: 15, oeRahmen: 2 }).nachweise.some((n) => n.ed > n.rd)).toBe(true);
+  });
+
+  it('TITAN-HV-Skizzen tragen den Vermerk „schematisch“', () => {
+    const e = r('decke', { system: 'titan' });
+    expect(e.zeichnungen.some((z) => z.svg.includes('schematisch'))).toBe(true);
+  });
+});

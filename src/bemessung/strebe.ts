@@ -5,6 +5,7 @@ import { wandlast, CP_NETTO, type WandlastEingabe } from './lasten';
 import { GAMMA_G, GAMMA_Q, HOELZER, kmod as kmodF, type HolzId, type Kled, type Nkl } from './material';
 import { cm, grad, kN, last, m, RAD, zahl, type Bohrung, type Ergebnis, type Hinweis, type Nachweis, type Position, type Teilkarte } from './typen';
 import { FARBE, Skizze } from './zeichnung';
+import { balken, beschriftung, bolzen, bolzenKopf, erdreich, holz, keilpaar, mauerwerk, rotRect, schrauben } from './details';
 
 export interface StrebeEingabe {
   wand: WandlastEingabe;
@@ -29,6 +30,10 @@ export interface StrebeEingabe {
   bodenSigmaRd: number;
   /** maximal zulässiger Abstand der Böcke (Eingabe, mm); 0 = nach Handbuchtabelle */
   bockAbstandMax: number;
+  /** Fußpunkt: Treiblade mit Fußknagge (Strebstützbock) oder Erdwiderlager (einfache Strebstütze, Praxishandbuch S. 46) */
+  fuss?: 'treiblade' | 'erde';
+  /** Widerlagerholz der einfachen Strebstütze: b = Dicke in Kraftrichtung, h = Höhe der Anlagefläche zum Erdreich, l = Länge (mm) */
+  widerlager?: { b: number; h: number; l: number };
   /** feste Anzahl Böcke (Last unbekannt) */
   bockFest?: number;
   /** Bemessungs-Kippmoment je m Wand in kNm/m statt aus der Wandlast (Last unbekannt) */
@@ -54,7 +59,10 @@ export function berechneStrebe(e: StrebeEingabe): Ergebnis {
   const sinA = Math.sin(a);
   const cosA = Math.cos(a);
   const tanA = Math.tan(a);
-  const hs = [...e.anschluss].filter((x) => x > 0).sort((x, y) => x - y).slice(0, 3);
+  const erd = e.fuss === 'erde';
+  const wlH = e.widerlager ?? { b: 200, h: 200, l: 1000 };
+  const hs = [...e.anschluss].filter((x) => x > 0).sort((x, y) => x - y).slice(0, erd ? 1 : 3);
+  if (erd && e.anschluss.filter((x) => x > 0).length > 1) hinweise.push({ stufe: 'info', text: 'Einfache Strebstütze: nur eine Strebe (Strebe 1). Für mehrere Streben den Strebstützbock mit Treiblade wählen.' });
   if (!hs.length) return leer('Mindestens eine Anschlusshöhe angeben.');
   const fach = hs.length as 1 | 2 | 3;
   if (e.winkel < 30 || e.winkel > 60) hinweise.push({ stufe: 'fehler', text: 'Strebenwinkel außerhalb 30°–60° (FEMA: 60° ist der maximal empfohlene Winkel, Handbuch: EGS 45°, ASH 60°).' });
@@ -91,7 +99,7 @@ export function berechneStrebe(e: StrebeEingabe): Ergebnis {
 
   // ---------- Querschnitte, Geometrie ----------
   const qsS = rechteck(e.strebe.b, e.strebe.h);
-  const yT = e.treib.h; // Oberkante Treiblade
+  const yT = erd ? 0 : e.treib.h; // Oberkante Treiblade bzw. Gelände am Erdwiderlager
   const ts = e.streich.t;
   const geo = (h: number): Omit<StrebeLevel, 'Hd' | 'Vd' | 'Nd'> => {
     const Lax = (h - yT) / sinA;
@@ -131,15 +139,23 @@ export function berechneStrebe(e: StrebeEingabe): Ergebnis {
       nw.push({ titel: `Strebe${nr} – Kopf/Fuß, waagerechte Anlagefläche (Druck ${grad(90 - e.winkel)} zur Faser)`, ed: l.Vd / (e.strebe.b * lh1), rd: fB, einheit: 'N/mm²', art: 'EC5', quelle: 'DIN EN 1995-1-1, Gl. 6.16', detail: `Fläche ${zahl(e.strebe.b / 10, 0)} × ${zahl(lh1 / 10, 1)} cm` });
       const qdSB = druckQuer(holz, Math.min(e.strebe.b, e.streich.b), lv1, 1000, 1000, km);
       nw.push({ titel: `Streichbalken – Querdruck an Strebe${nr}`, ed: l.Hd, rd: qdSB.Rd, einheit: 'N', art: 'EC5', quelle: 'DIN EN 1995-1-1, 6.1.5', detail: `A_ef = ${zahl(qdSB.Aef / 100, 0)} cm²` });
-      const qdTB = druckQuer(holz, Math.min(e.strebe.b, e.treib.b), lh1, 1000, 1000, km);
-      nw.push({ titel: `Treiblade – Querdruck unter Strebe${nr}`, ed: l.Vd, rd: qdTB.Rd, einheit: 'N', art: 'EC5', quelle: 'DIN EN 1995-1-1, 6.1.5', detail: `A_ef = ${zahl(qdTB.Aef / 100, 0)} cm²` });
+      if (!erd) {
+        const qdTB = druckQuer(holz, Math.min(e.strebe.b, e.treib.b), lh1, 1000, 1000, km);
+        nw.push({ titel: `Treiblade – Querdruck unter Strebe${nr}`, ed: l.Vd, rd: qdTB.Rd, einheit: 'N', art: 'EC5', quelle: 'DIN EN 1995-1-1, 6.1.5', detail: `A_ef = ${zahl(qdTB.Aef / 100, 0)} cm²` });
+      } else {
+        // Fuß rechtwinklig zur Achse auf dem quer liegenden Widerlagerholz (Hirnholz auf Seitenholz)
+        const qdW = druckQuer(holz, e.strebe.b, e.strebe.h, 1000, 1000, km);
+        nw.push({ titel: 'Widerlagerholz – Querdruck unter dem Strebenfuß', ed: l.Nd, rd: qdW.Rd, einheit: 'N', art: 'EC5', quelle: 'DIN EN 1995-1-1, 6.1.5', detail: `A_ef = ${zahl(qdW.Aef / 100, 0)} cm²` });
+        const sig = (l.Nd / (wlH.l * wlH.h)) * 1000; // kN/m²
+        nw.push({ titel: 'Erdwiderlager – Pressung auf den Boden hinter dem Widerlagerholz', ed: sig, rd: e.bodenSigmaRd, einheit: 'kN/m²', art: 'Boden', quelle: 'Eingabewert Bodenwiderstand (Baufachberater); Anlagefläche Länge × Höhe des Widerlagerholzes', detail: `Fläche ${zahl(wlH.l / 10, 0)} × ${zahl(wlH.h / 10, 0)} cm` });
+      }
       // Knaggenbolzen
       let nk = 1;
       while (nk < 12 && nef(nk, ab.a1, d) * rdKnaggeBolzen < l.Vd) nk++;
       nKnagge.push(Math.max(3, nk));
       const nkU = Math.max(3, nk);
       nw.push({ titel: `Kopfknagge${nr} – ${nkU} Bolzen M${d} (Holz-Holz)`, ed: l.Vd, rd: nef(nkU, ab.a1, d) * rdKnaggeBolzen, einheit: 'N', art: 'EC5', quelle: 'DIN EN 1995-1-1, Gl. 8.6 und 8.34', detail: `R_d je Bolzen ${kN(rdKnaggeBolzen, 2)}, n_ef = ${zahl(nef(nkU, ab.a1, d), 2)}` });
-      nw.push({ titel: `Fußknagge${nr} – ${nkU} Bolzen M${d} (Holz-Holz)`, ed: l.Hd, rd: nef(nkU, ab.a1, d) * rdKnaggeBolzen, einheit: 'N', art: 'EC5', quelle: 'DIN EN 1995-1-1, Gl. 8.6 und 8.34' });
+      if (!erd) nw.push({ titel: `Fußknagge${nr} – ${nkU} Bolzen M${d} (Holz-Holz)`, ed: l.Hd, rd: nef(nkU, ab.a1, d) * rdKnaggeBolzen, einheit: 'N', art: 'EC5', quelle: 'DIN EN 1995-1-1, Gl. 8.6 und 8.34' });
     }
     // Wandverbolzung gegen Auftreiben (Summe V)
     const sumV = lv.reduce((s, l) => s + l.Vd, 0);
@@ -147,7 +163,7 @@ export function berechneStrebe(e: StrebeEingabe): Ergebnis {
     while (nW < 20 && nef(nW, 7 * d, d) * rdWandBolzen < sumV) nW++;
     nw.push({ titel: `Streichbalken–Wand: ${nW} Bolzen M${d} gegen Auftreiben`, ed: sumV, rd: nef(nW, 7 * d, d) * rdWandBolzen, einheit: 'N', art: 'EC5', quelle: 'DIN EN 1995-1-1, Gl. 8.10 (Holzseite; Wand als starr angenommen)', detail: `R_d je Bolzen ${kN(rdWandBolzen, 2)} – Verankerung im Mauerwerk gesondert beurteilen` });
     // Boden unter Treiblade je Fuß (Lastausbreitung 45° in der Treiblade)
-    for (const [i, l] of lv.entries()) {
+    if (!erd) for (const [i, l] of lv.entries()) {
       const lh = e.strebe.h / 2 / sinA;
       const flaeche = e.treib.b * (lh + 2 * e.treib.h);
       nw.push({ titel: `Bodenpressung unter Treiblade, Strebe${fach > 1 ? ' ' + (i + 1) : ''}`, ed: (l.Vd / flaeche) * 1000, rd: e.bodenSigmaRd, einheit: 'kN/m²', art: 'Boden', quelle: 'Lastausbreitung 45° in der Treiblade', detail: `Fläche ${zahl(e.treib.b / 10, 0)} × ${zahl((lh + 2 * e.treib.h) / 10, 0)} cm` });
@@ -173,7 +189,8 @@ export function berechneStrebe(e: StrebeEingabe): Ergebnis {
 
   const sumHd = lv.reduce((s, l) => s + l.Hd, 0);
   const sumVd = lv.reduce((s, l) => s + l.Vd, 0);
-  hinweise.push({ stufe: 'warnung', text: `Treiblade gegen Verschieben sichern: Horizontalkraft je Bock (Bemessungswert) ${kN(sumHd)} über Erdnägel hinter Füllhölzern, Querbalken am Treibladenende oder feste Widerlager (Gehwegkante, Fundament) ableiten (Handbuch S. 75/76). Erdnägel oben gegen Ausknicken sichern.` });
+  if (erd) hinweise.push({ stufe: 'warnung', text: `Einfache Strebstütze (Handbuch S. 46): Strebenfuß auf ein quer liegendes Widerlagerholz setzen, das rechtwinklig zur Strebe in gewachsenen Boden eingegraben ist (oder gegen ein anderes festes Widerlager). Strebenkraft (Bemessungswert) ${kN(lv[0]!.Nd)}. Mindestens zwei Strebstützen nebeneinander errichten und miteinander verschwerten.` });
+  if (!erd) hinweise.push({ stufe: 'warnung', text: `Treiblade gegen Verschieben sichern: Horizontalkraft je Bock (Bemessungswert) ${kN(sumHd)} über Erdnägel hinter Füllhölzern, Querbalken am Treibladenende oder feste Widerlager (Gehwegkante, Fundament) ableiten (Handbuch S. 75/76). Erdnägel oben gegen Ausknicken sichern.` });
   hinweise.push({ stufe: 'warnung', text: `Auftreibende Kraft je Bock ${kN(sumVd)}: Streichbalken mehrfach mit der Wand verbolzen (Gewindestange ≥ M20, innen Kantholz zur Lastverteilung, Scheiben/Karosseriescheiben beidseitig) – Bohrung im Mauerwerk erschütterungsfrei mit Diamant-Kernbohrgerät (Handbuch S. 85). Bei Fenster-/Türöffnungen alternativ Knagge unter dem Sturz.` });
   hinweise.push({ stufe: 'info', text: 'Strebstützböcke immer mindestens paarweise errichten und über Kreuz verschwerten (Bohlen/Kanthölzer, keine Zugbänder) – reduziert die seitliche Knicklänge (Handbuch S. 81). Die Knicklänge quer zur Strebenebene ist hier gleich dem Zangenabstand angesetzt; das setzt diese Verschwertung an jeder Zangenebene voraus.' });
   hinweise.push({ stufe: 'info', text: `Lastansatz je m Wand: Wandgewicht ${last(wl.gewicht, 'kN/m', 1)}; Kippmoment aus Schiefstellung ${last(wl.mSchief, 'kNm/m')}; Mindesthorizontallast ${e.wand.mindestProzent} % (FEMA) = ${last(wl.hMin, 'kN/m')}; Wind q_p = ${zahl(wl.qp ?? 0)} kN/m² × c_p,net ${zahl(CP_NETTO[e.wand.cp].wert, 1)} = ${last(wl.w, 'kN/m²')}. Wand als starrer Körper, Drehung um den Fußpunkt; Verteilung auf die Streben proportional zur Anschlusshöhe.` });
@@ -206,10 +223,11 @@ export function berechneStrebe(e: StrebeEingabe): Ergebnis {
     mat.push({ pos: `S${i + 1}`, bezeichnung: `Strebe ${i + 1} (Anschluss ${m(l.h)})`, querschnitt: qsT(e.strebe.b, e.strebe.h), laenge: Math.ceil(l.Lax), anzahl: nB, bemerkung: `Rohlänge ≥ ${m(Math.ceil((l.Lax + 100) / 100) * 100, 1)}` });
   });
   mat.push({ pos: 'SB', bezeichnung: 'Streichbalken', querschnitt: qsT(e.streich.b, e.streich.t), laenge: streichLaenge, anzahl: nB });
-  mat.push({ pos: 'TL', bezeichnung: 'Treiblade', querschnitt: qsT(e.treib.b, e.treib.h), laenge: treibLaenge, anzahl: nB });
+  if (erd) mat.push({ pos: 'WL', bezeichnung: 'Widerlagerholz, quer zur Strebe eingegraben', querschnitt: qsT(wlH.b, wlH.h), laenge: wlH.l, anzahl: nB });
+  else mat.push({ pos: 'TL', bezeichnung: 'Treiblade', querschnitt: qsT(e.treib.b, e.treib.h), laenge: treibLaenge, anzahl: nB });
   lv.forEach((_, i) => {
     mat.push({ pos: `KK${i + 1}`, bezeichnung: `Kopfknagge ${i + 1}`, querschnitt: qsT(e.strebe.b, tKnagge), laenge: knaggeL(nKnagge[i]!), anzahl: nB });
-    mat.push({ pos: `FK${i + 1}`, bezeichnung: `Fußknagge ${i + 1} (Widerlager auf Treiblade)`, querschnitt: qsT(e.strebe.b, tKnagge), laenge: knaggeL(nKnagge[i]!), anzahl: nB });
+    if (!erd) mat.push({ pos: `FK${i + 1}`, bezeichnung: `Fußknagge ${i + 1} (Widerlager auf Treiblade)`, querschnitt: qsT(e.strebe.b, tKnagge), laenge: knaggeL(nKnagge[i]!), anzahl: nB });
   });
   if (zangen.length) {
     zangen.forEach((z, i) => mat.push({ pos: `Z${i + 1}`, bezeichnung: `Zange Höhe ${m(z.y)} (beidseitig)`, querschnitt: '4,5/24 cm', laenge: z.laenge, anzahl: 2 * nB }));
@@ -223,15 +241,16 @@ export function berechneStrebe(e: StrebeEingabe): Ergebnis {
   mat.push({ pos: 'B2', bezeichnung: `Gewindestange M${d} Streichbalken–Wand, 2 Scheiben ≥ ${3 * d}×${3 * d}×${Math.ceil(0.3 * d)} mm, 2 Muttern`, querschnitt: `M${d}`, laenge: lWandBolzen, anzahl: nWand * nB });
   mat.push({ pos: 'LV', bezeichnung: 'Lastverteilholz innen (Wandinnenseite) je Wandbolzen', querschnitt: '10/10 cm', laenge: 400, anzahl: nWand * nB });
   mat.push({ pos: 'Ke', bezeichnung: 'Keilpaare (Strebenfuß nachspannen, Spalt Streichbalken–Wand füllen)', querschnitt: '–', laenge: 0, anzahl: (fach + 2) * nB });
-  mat.push({ pos: 'EN', bezeichnung: 'Erdnägel / Querbalken als Widerlager für die Treiblade', querschnitt: '–', laenge: 0, anzahl: 0, bemerkung: `nach Boden; ΣH_d je Bock ${kN(sumHd)}` });
+  if (!erd) mat.push({ pos: 'EN', bezeichnung: 'Erdnägel / Querbalken als Widerlager für die Treiblade', querschnitt: '–', laenge: 0, anzahl: 0, bemerkung: `nach Boden; ΣH_d je Bock ${kN(sumHd)}` });
 
   // ---------- Zuschnitt ----------
   const zus: string[] = [];
-  lv.forEach((l, i) => {
+  if (erd) lv.forEach((l) => zus.push(`Strebe 1: Länge auf der Mittellinie ${m(l.Lax, 3)} (Klauenecke am Kopf bis Fußpunkt auf Geländehöhe). Kopf als Klaue: lotrechte Fläche ${cm(hh / cosA)} hoch, waagerechte Fläche ${cm(hh / sinA)} lang; Fuß rechtwinklig zur Strebenachse (vollflächige Anlage am Widerlagerholz).`));
+  else lv.forEach((l, i) => {
     zus.push(`Strebe ${i + 1}: Gesamtlänge (Klauenecke bis Klauenecke, auf der Mittellinie) ${m(l.Lax, 3)}; beide Kanten zwischen den Klauen ${m(l.kante, 3)}. Kopf und Fuß als Klaue mit zwei rechtwinklig zueinander stehenden Flächen, Ecke genau auf der Mittellinie: lotrechte Fläche ${cm(hh / cosA)} hoch, waagerechte Fläche ${cm(hh / sinA)} lang. Winkel zwischen lotrechter Fläche und Strebenkante ${grad(90 - e.winkel)}, zwischen waagerechter Fläche und Strebenkante ${grad(e.winkel)}.`);
   });
   zus.push(`Sägeeinstellung (Gehrung gegenüber dem rechtwinkligen Schnitt): lotrechte Fläche ${grad(e.winkel)}, waagerechte Fläche ${grad(90 - e.winkel)}. Zuschnitt immer von der Mittellinie aus anreißen (Handbuch S. 102).${e.winkel > 45 ? ' Gehrungen über 45° erfordern eine Zimmereisäge (bis 60°) oder eine Schablone.' : ''}`);
-  zus.push(`Streichbalken ${m(streichLaenge)}; Treiblade ${m(treibLaenge)}; Knaggen ${lv.map((_, i) => m(knaggeL(nKnagge[i]!))).join(' / ')} lang.`);
+  zus.push(erd ? `Streichbalken ${m(streichLaenge)}; Widerlagerholz ${m(wlH.l)}; Kopfknagge ${m(knaggeL(nKnagge[0]!))} lang.` : `Streichbalken ${m(streichLaenge)}; Treiblade ${m(treibLaenge)}; Knaggen ${lv.map((_, i) => m(knaggeL(nKnagge[i]!))).join(' / ')} lang.`);
   if (zangen.length) zus.push(`Zangen waagerecht in den Höhen ${zangen.map((z) => m(z.y)).join(', ')} über Gelände, beidseitig (lotrechter Abstand ${m(dy)} ≙ ${m(sZ)} entlang der Strebe).`);
 
   // ---------- Bohrungen ----------
@@ -245,7 +264,7 @@ export function berechneStrebe(e: StrebeEingabe): Ergebnis {
   lv.forEach((l, i) => {
     const y0 = kopfOben(l);
     bohr.push({ bauteil: `Kopfknagge ${i + 1} + Streichbalken`, lage: `Knagge-Unterkante auf ${m(y0, 3)} über Gelände; Bolzen in Achse, erster ${cm(ab.a3t)} über Knaggen-Unterkante, dann alle ${cm(ab.a1)}`, durchmesser: d + 1, tiefe: `durchgehend ${cm(tKnagge + e.streich.t)}`, anzahl: nKnagge[i]! * nB, verbindungsmittel: `Bolzen M${d}, Mutter wandseitig eingelassen` });
-    bohr.push({ bauteil: `Fußknagge ${i + 1} + Treiblade`, lage: `Knagge-Vorderkante bei ${m(l.xFuss, 3)} von der Wand; erster Bolzen ${cm(ab.a3t)} hinter der Vorderkante, dann alle ${cm(ab.a1)}`, durchmesser: d + 1, tiefe: `durchgehend ${cm(tKnagge + e.treib.h)}`, anzahl: nKnagge[i]! * nB, verbindungsmittel: `Bolzen M${d}` });
+    if (!erd) bohr.push({ bauteil: `Fußknagge ${i + 1} + Treiblade`, lage: `Knagge-Vorderkante bei ${m(l.xFuss, 3)} von der Wand; erster Bolzen ${cm(ab.a3t)} hinter der Vorderkante, dann alle ${cm(ab.a1)}`, durchmesser: d + 1, tiefe: `durchgehend ${cm(tKnagge + e.treib.h)}`, anzahl: nKnagge[i]! * nB, verbindungsmittel: `Bolzen M${d}` });
   });
 
   // ---------- Zuschnittkarten (Issue #9): dieselben Werte wie Zuschnitt und Bohrungen ----------
@@ -255,7 +274,7 @@ export function berechneStrebe(e: StrebeEingabe): Ergebnis {
   lv.forEach((l, i) => {
     teile.push({
       pos: `S${i + 1}`, laenge: l.Lax, laengeText: `Länge auf der Mittellinie ${m(l.Lax, 3)}`, hoehe: e.strebe.h, links: 'Kopf', rechts: 'Fuß',
-      umriss: [[0, 0], [hh / tanA, hh], [l.Lax - hh * tanA, hh], [l.Lax, 0], [l.Lax - hh / tanA, -hh], [hh * tanA, -hh]],
+      umriss: erd ? [[0, 0], [hh / tanA, hh], [l.Lax, hh], [l.Lax, -hh], [hh * tanA, -hh]] : [[0, 0], [hh / tanA, hh], [l.Lax - hh * tanA, hh], [l.Lax, 0], [l.Lax - hh / tanA, -hh], [hh * tanA, -hh]],
       kanten: [{ y: hh, x1: hh / tanA, x2: l.Lax - hh * tanA, text: `Kante ${m(l.kante, 3)}` }, { y: -hh, x1: hh * tanA, x2: l.Lax - hh / tanA, text: `Kante ${m(l.kante, 3)}` }],
       winkel: [{ x: hh / tanA, y: hh, text: grad(e.winkel), anker: 'start' }, { x: hh * tanA, y: -hh, text: grad(90 - e.winkel), anker: 'start' }, { x: l.Lax - hh * tanA, y: hh, text: grad(90 - e.winkel), anker: 'end' }, { x: l.Lax - hh / tanA, y: -hh, text: grad(e.winkel), anker: 'end' }],
       angaben: [
@@ -281,7 +300,7 @@ export function berechneStrebe(e: StrebeEingabe): Ergebnis {
     hinweis: 'Ansicht von vorn, Maße ab Unterkante Streichbalken (= Oberkante Treiblade). Wandseite der Bohrungen flächenbündig einlassen.',
   });
   const tlKnagge = lv.map((l, i) => reihe(l.xFuss + ab.a3t, nKnagge[i]!));
-  teile.push({
+  if (!erd) teile.push({
     pos: 'TL', laenge: treibLaenge, hoehe: e.treib.b, links: 'Kopf (Wand)', rechts: 'Ende',
     bohrungen: tlKnagge.flat().map((x) => ({ x, d: d + 1 })),
     angaben: [
@@ -292,7 +311,7 @@ export function berechneStrebe(e: StrebeEingabe): Ergebnis {
   });
   lv.forEach((_, i) => {
     const xs = reihe(ab.a3t, nKnagge[i]!);
-    for (const [pos, ende, durch] of [[`KK${i + 1}`, 'Unterkante', cm(tKnagge + e.streich.t)], [`FK${i + 1}`, 'Vorderkante', cm(tKnagge + e.treib.h)]] as const) {
+    for (const [pos, ende, durch] of ([[`KK${i + 1}`, 'Unterkante', cm(tKnagge + e.streich.t)], [`FK${i + 1}`, 'Vorderkante', cm(tKnagge + e.treib.h)]] as const).slice(0, erd ? 1 : 2)) {
       teile.push({
         pos, laenge: knaggeL(nKnagge[i]!), hoehe: e.strebe.b, links: `${ende} (Strebe)`, rechts: 'Ende',
         bohrungen: xs.map((x) => ({ x, d: d + 1 })),
@@ -305,7 +324,14 @@ export function berechneStrebe(e: StrebeEingabe): Ergebnis {
   });
 
   // ---------- Montage ----------
-  const montage = [
+  const montage = erd ? [
+    `Trümmerschatten (mind. 1/3 der Objekthöhe) absperren; Arbeiten unterhalb der Montagestelle einstellen (Handbuch S. 45/74).`,
+    `Kopfknagge auf den Streichbalken bolzen; Streichbalken an der Wand aufstellen, Spalt zur Wand mit Hölzern/Keilen füllen.`,
+    `Grube für das Widerlagerholz ${m(lv[0]!.xFuss, 2)} vor der Wand ausheben, Anlagefläche rechtwinklig zur Strebe in gewachsenem Boden; Widerlagerholz einsetzen.`,
+    'Strebe bis unter die Knagge einpassen, Fuß rechtwinklig gegen das Widerlagerholz setzen und mit Keilpaaren anspannen.',
+    'Strebe und Streichbalken mit dem Zangenpaar verbinden; Streichbalken mit der Wand verbolzen (Kernbohrung, Gewindestange, innen Lastverteilholz).',
+    'Benachbarte Strebstützen miteinander verschwerten; Keile regelmäßig kontrollieren.',
+  ] : [
     `Trümmerschatten (mind. 1/3 der Objekthöhe) absperren; Arbeiten unterhalb der Montagestelle einstellen (Handbuch S. 45/74).`,
     `Treiblade rechtwinklig zur Wand mit dem Kopf gegen die Wand legen; Hohlstellen unter den Strebenfüßen mit Füllhölzern unterfüttern.`,
     `Fußknaggen mit der Vorderkante in ${lv.map((l) => m(l.xFuss, 2)).join(' / ')} Abstand von der Wand aufbolzen. Treiblade mit Erdnägeln (oben gegen Ausknicken gesichert) und Querbalken am Ende fixieren.`,
@@ -327,7 +353,7 @@ export function berechneStrebe(e: StrebeEingabe): Ergebnis {
   ];
 
   return {
-    titel: `Strebstützbock ${fach}-fach (Wandabstützung)`,
+    titel: erd ? 'Einfache Strebstütze mit Erdwiderlager (Wandabstützung)' : `Strebstützbock ${fach}-fach (Wandabstützung)`,
     kennwerte: [
       { name: 'Böcke', wert: `${nB} Stück, Abstand ${m(abstand)} (max. nach Tabelle ${m(aTab)})` },
       { name: 'Strebenwinkel', wert: grad(e.winkel) },
@@ -347,7 +373,7 @@ export function berechneStrebe(e: StrebeEingabe): Ergebnis {
     werte: { boecke: nB, bockAbstand: abstand, sumHd, sumVd, ...Object.fromEntries(lv.map((l, i) => [`Hd${i + 1}`, l.Hd])) },
     baugruppen: [
       { name: 'Streichbalken mit Kopfknaggen', anzahl: nB, teile: [{ pos: 'SB', anzahl: 1 }, ...lv.map((_, i) => ({ pos: `KK${i + 1}`, anzahl: 1 })), { pos: 'B1', anzahl: sumNk }] },
-      { name: 'Treiblade mit Fußknaggen', anzahl: nB, teile: [{ pos: 'TL', anzahl: 1 }, ...lv.map((_, i) => ({ pos: `FK${i + 1}`, anzahl: 1 })), { pos: 'B1', anzahl: sumNk }] },
+      ...(erd ? [] : [{ name: 'Treiblade mit Fußknaggen', anzahl: nB, teile: [{ pos: 'TL', anzahl: 1 }, ...lv.map((_, i) => ({ pos: `FK${i + 1}`, anzahl: 1 })), { pos: 'B1', anzahl: sumNk }] }]),
       ...lv.map((_, i) => ({ name: `Strebe ${i + 1}`, anzahl: nB, teile: [{ pos: `S${i + 1}`, anzahl: 1 }] })),
     ],
   };
@@ -362,30 +388,55 @@ function zeichneBock(
   wandBolzenY: number[], nKnagge: number[], knaggeL: (n: number) => number,
 ): string {
   const s = new Skizze(1.1);
+  const erd = e.fuss === 'erde';
+  const wl = e.widerlager ?? { b: 200, h: 200, l: 1000 };
   const a = e.winkel * RAD;
+  const ux = -Math.cos(a), uy = Math.sin(a); // Richtung Fuß → Kopf
   const ts = e.streich.t;
-  const yT = e.treib.h;
+  const yT = erd ? 0 : e.treib.h;
   const hh = e.strebe.h / 2;
   const tk = e.strebe.h;
+  const d = e.bolzenD;
   const Hw = e.wand.hoehe;
   const tw = e.wand.dicke;
-  s.boden(-tw - 400, treibLaenge + 400, 0);
-  s.rect(-tw, 0, tw, Hw, FARBE.wand, FARBE.wandRand);
+  const xMax = erd ? lv[lv.length - 1]!.xFuss + wl.b + 600 : treibLaenge + 400;
+  erdreich(s, -tw - 500, xMax, 0);
+  mauerwerk(s, -tw, 0, tw, Hw);
   s.text(-tw / 2, Hw + 150, 'Wand', { groesse: 0.9 });
-  s.rect(0, 0, treibLaenge, yT, FARBE.holz2);
-  s.rect(0, yT, ts, streichLaenge, FARBE.holz2);
-  for (const z of zangen) s.rect(0, z.y - 120, z.laenge, 240, 'rgba(160,120,60,.30)', FARBE.holzRand);
+  if (!erd) holz(s, 0, 0, treibLaenge, yT, true);
+  holz(s, 0, yT, ts, streichLaenge, true);
+  // Zangen (beidseitig, hier die vordere) mit Bolzen
+  for (const z of zangen) {
+    s.rect(0, z.y - 120, z.laenge, 240, 'rgba(201,150,90,.55)', FARBE.holzRand);
+    bolzenKopf(s, ts / 2, z.y, d * 0.8);
+    const l = lv.filter((x) => x.h > z.y + 100).pop();
+    if (l) bolzenKopf(s, ts + (l.h - z.y) / Math.tan(a), z.y, d * 0.8);
+  }
   lv.forEach((l, i) => {
-    const K: [number, number] = [ts, l.h];
-    const Ko: [number, number] = [ts + hh / Math.sin(a), l.h];
-    const Ku: [number, number] = [ts, l.h - hh / Math.cos(a)];
-    const F: [number, number] = [l.xFuss, yT];
-    const Fo: [number, number] = [l.xFuss, yT + hh / Math.cos(a)];
-    const Fu: [number, number] = [l.xFuss - hh / Math.sin(a), yT];
-    s.poly([K, Ko, Fo, F, Fu, Ku], FARBE.holz);
     const kl = knaggeL(nKnagge[i]!);
-    s.rect(ts, l.h, tk, kl, FARBE.holz2);
-    s.rect(l.xFuss, yT, kl, tk, FARBE.holz2);
+    if (erd) {
+      const F: [number, number] = [l.xFuss, 0];
+      const nx = -uy, ny = ux;
+      const K: [number, number] = [ts, l.h];
+      const Ko: [number, number] = [ts + hh / Math.sin(a), l.h];
+      const Ku: [number, number] = [ts, l.h - hh / Math.cos(a)];
+      s.poly([K, Ko, [F[0] - nx * hh, F[1] - ny * hh], [F[0] + nx * hh, F[1] + ny * hh], Ku], FARBE.holz);
+      rotRect(s, F[0] - ux * (wl.b / 2), F[1] - uy * (wl.b / 2), wl.b, wl.h, ux, uy, FARBE.holz2, FARBE.holzRand);
+      beschriftung(s, F[0] - ux * (wl.b / 2), F[1] - uy * (wl.b / 2), 'Widerlagerholz (in gewachsenen Boden eingegraben)', l.xFuss + wl.b + 500, -500);
+    } else {
+      const K: [number, number] = [ts, l.h];
+      const Ko: [number, number] = [ts + hh / Math.sin(a), l.h];
+      const Ku: [number, number] = [ts, l.h - hh / Math.cos(a)];
+      const F: [number, number] = [l.xFuss, yT];
+      const Fo: [number, number] = [l.xFuss, yT + hh / Math.cos(a)];
+      const Fu: [number, number] = [l.xFuss - hh / Math.sin(a), yT];
+      s.poly([K, Ko, Fo, F, Fu, Ku], FARBE.holz);
+      holz(s, l.xFuss + 30, yT, kl, tk, true);
+      keilpaar(s, l.xFuss, yT, 30, hh / Math.cos(a));
+      for (let k = 0; k < nKnagge[i]!; k++) bolzenKopf(s, l.xFuss + 30 + (kl * (k + 0.5)) / nKnagge[i]!, yT + tk / 2, d * 0.8);
+    }
+    holz(s, ts, l.h, tk, kl, true);
+    for (let k = 0; k < nKnagge[i]!; k++) bolzenKopf(s, ts + tk / 2, l.h + (kl * (k + 0.5)) / nKnagge[i]!, d * 0.8);
     s.linie(ts, l.h, l.xFuss, yT, FARBE.mass, 0.6, '10 8');
     s.winkel(l.xFuss, yT, Math.min(700, l.Lax * 0.22), 180 - e.winkel, 180, grad(e.winkel));
     s.mass(-tw, 0, -tw, l.h, 300 + i * 320, m(l.h));
@@ -394,9 +445,22 @@ function zeichneBock(
     s.text(mx + 160, my + 160, `S${i + 1} = ${m(l.Lax, 3)}`, { farbe: FARBE.mass, fett: true, drehung: -e.winkel });
   });
   for (const y of wandBolzenY) {
-    s.linie(-tw - 80, y, ts + 80, y, FARBE.bolzen, 2.4);
+    bolzen(s, -tw, y, ts, y, d);
+    holz(s, -tw - 100 - 30, y - 50, 100, 100); // Lastverteilholz innen
   }
-  s.mass(ts, yT, ts, yT + streichLaenge, -0.001, '');
+  const lo = lv[lv.length - 1]!;
+  const xR = Math.max(xMax, lo.xFuss + 600);
+  beschriftung(s, ts / 2, yT + streichLaenge * 0.75, 'Streichbalken', xR, yT + streichLaenge * 0.8);
+  beschriftung(s, ts + tk / 2, lo.h + knaggeL(nKnagge[nKnagge.length - 1]!) * 0.6, 'Kopfknagge mit Bolzen', xR, lo.h + knaggeL(nKnagge[nKnagge.length - 1]!) + 450);
+  beschriftung(s, ts + (lo.h - yT) / Math.tan(a) * 0.55, yT + (lo.h - yT) * 0.45, 'Strebe', xR, lo.h * 0.6);
+  if (zangen.length) beschriftung(s, zangen[0]!.laenge * 0.7, zangen[0]!.y, 'Zange (beidseitig, verbolzt)', xR, zangen[0]!.y + 250);
+  if (wandBolzenY.length) beschriftung(s, -tw / 2, wandBolzenY[0]!, 'Verbolzung durch das Mauerwerk', -tw - 600, wandBolzenY[0]! + 500);
+  if (!erd) {
+    beschriftung(s, treibLaenge * 0.85, yT / 2, 'Treiblade', xR, -350);
+    beschriftung(s, lo.xFuss + 30 + knaggeL(nKnagge[nKnagge.length - 1]!) / 2, yT + tk / 2, 'Fußknagge mit Bolzen', xR, yT + tk + 400);
+    beschriftung(s, lo.xFuss + 15, yT + 40, 'Keilpaar', lo.xFuss + 400, -500);
+    for (const x of [treibLaenge - 60, treibLaenge + 60]) s.linie(x, yT, x, -500, FARBE.stahl, 3);
+  }
   return s.svg(0.06);
 }
 
@@ -427,64 +491,81 @@ function zeichneStrebeZuschnitt(e: StrebeEingabe, l: StrebeLevel): string {
   return s.svg(0.05);
 }
 
-/** Vorderansicht (von außen auf die Wand): Streichbalken, Streben und Treibladen im Querschnitt, Kopfknaggen, Verschwertung */
+/** Vorderansicht (von außen auf die Wand): Streichbalken, Streben und Treiblade bzw. Widerlager im Querschnitt, Kopfknaggen, Wandbolzen, Verschwertung */
 function zeichneBoeckeVorne(
   e: StrebeEingabe, lv: StrebeLevel[], nB: number, abstand: number, streichLaenge: number, wandBolzenY: number[],
   nKnagge: number[], knaggeL: (n: number) => number,
 ): string {
   const s = new Skizze(1.1);
-  const yT = e.treib.h;
+  const erd = e.fuss === 'erde';
+  const yT = erd ? 0 : e.treib.h;
+  const d = e.bolzenD;
   const xs = Array.from({ length: nB }, (_, i) => i * abstand);
   const B = (nB - 1) * abstand;
   const rand = Math.max(500, (e.breite - B) / 2);
   const top = yT + streichLaenge;
-  s.boden(-rand - 300, B + rand + 300, 0);
-  s.rect(-rand, 0, B + 2 * rand, Math.max(e.wand.hoehe, top + 200), FARBE.wand, FARBE.wandRand);
+  const hW = Math.max(e.wand.hoehe, top + 200);
+  erdreich(s, -rand - 300, B + rand + 300, 0);
+  mauerwerk(s, -rand, 0, B + 2 * rand, hW, true);
   for (let i = 0; i + 1 < nB; i++) {
-    s.balken(xs[i]!, yT + 200, xs[i + 1]!, top - 200, 45, 'rgba(217,168,102,.75)');
-    s.balken(xs[i]!, top - 200, xs[i + 1]!, yT + 200, 45, 'rgba(217,168,102,.75)');
+    balken(s, xs[i]!, yT + 200, xs[i + 1]!, top - 200, 45);
+    balken(s, xs[i]!, top - 200, xs[i + 1]!, yT + 200, 45);
+    schrauben(s, [[xs[i]! + 40, yT + 230], [xs[i + 1]! - 40, top - 230], [xs[i]! + 40, top - 230], [xs[i + 1]! - 40, yT + 230]]);
   }
   for (const x of xs) {
-    s.rect(x - e.streich.b / 2, yT, e.streich.b, streichLaenge, FARBE.holz2);
+    holz(s, x - e.streich.b / 2, yT, e.streich.b, streichLaenge, true);
     lv.forEach((l, i) => {
-      s.rect(x - e.strebe.b / 2, yT, e.strebe.b, l.h - yT, FARBE.holz);
-      s.rect(x - e.strebe.b / 2, l.h, e.strebe.b, knaggeL(nKnagge[i]!), FARBE.holz2);
+      holz(s, x - e.strebe.b / 2, yT, e.strebe.b, l.h - yT);
+      const kl = knaggeL(nKnagge[i]!);
+      holz(s, x - e.strebe.b / 2, l.h, e.strebe.b, kl, true);
+      for (let k = 0; k < nKnagge[i]!; k++) bolzenKopf(s, x, l.h + (kl * (k + 0.5)) / nKnagge[i]!, d * 0.8);
     });
-    s.rect(x - e.treib.b / 2, 0, e.treib.b, yT, FARBE.holz2);
-    for (const y of wandBolzenY) s.kreis(x, y, Math.max(e.bolzenD, 20), FARBE.bolzen);
+    if (erd) {
+      const wl = e.widerlager ?? { b: 200, h: 200, l: 1000 };
+      s.rect(x - wl.l / 2, -wl.h, wl.l, wl.h, 'rgba(217,168,102,.55)', FARBE.holzRand);
+    } else holz(s, x - e.treib.b / 2, 0, e.treib.b, yT, true);
+    for (const y of wandBolzenY) bolzenKopf(s, x, y, d);
   }
+  const x0 = xs[0]!;
+  beschriftung(s, x0, wandBolzenY[0] ?? yT + 300, 'Wandbolzen mit Scheibe und Mutter', -rand - 500, (wandBolzenY[0] ?? 300) + 300);
+  if (nB >= 2) beschriftung(s, (xs[0]! + xs[1]!) / 2, (yT + top) / 2, 'Kreuzverschwertung (Bohlen, verschraubt)', B + rand + 500, (yT + top) / 2);
+  if (erd) beschriftung(s, x0, -100, 'Widerlagerholz im Boden', -rand - 500, -400);
   if (nB >= 2) s.mass(xs[0]!, top, xs[1]!, top, 350, `Abstand ${m(abstand)}`);
-  s.mass(-rand, -150, B + rand, -150, -350, `Wandbreite ${m(e.breite)}`);
+  s.mass(-rand, -150, B + rand, -150, -400, `Wandbreite ${m(e.breite)}`);
   lv.forEach((l, i) => s.mass(B + rand, 0, B + rand, l.h, -300 - i * 320, m(l.h)));
-  s.text(B / 2, Math.max(e.wand.hoehe, top + 200) + 900, `${nB} Böcke, benachbarte Böcke über Kreuz verschwertet`, { groesse: 0.8 });
+  s.text(B / 2, hW + 900, `${nB} ${erd ? 'Strebstützen' : 'Böcke'}, benachbarte über Kreuz verschwertet`, { groesse: 0.8 });
   return s.svg(0.06);
 }
 
-/** Draufsicht: Treibladen, Streichbalken, Streben, Fußknaggen und Verschwertung */
+/** Draufsicht: Treibladen bzw. Widerlager, Streichbalken, Streben, Knaggen, Verschwertung */
 function zeichneBoeckeOben(
   e: StrebeEingabe, lv: StrebeLevel[], nB: number, abstand: number, treibLaenge: number, nKnagge: number[], knaggeL: (n: number) => number,
 ): string {
   const s = new Skizze(1.1);
+  const erd = e.fuss === 'erde';
   const ts = e.streich.t;
   const tw = e.wand.dicke;
   const xs = Array.from({ length: nB }, (_, i) => i * abstand);
   const B = (nB - 1) * abstand;
   const rand = Math.max(500, (e.breite - B) / 2);
   const xF = Math.max(...lv.map((l) => l.xFuss));
-  s.rect(-rand, -tw, B + 2 * rand, tw, FARBE.wand, FARBE.wandRand);
+  mauerwerk(s, -rand, -tw, B + 2 * rand, tw);
   s.text(B / 2, -tw / 2 - 60, 'Wand', { groesse: 0.9 });
   for (let i = 0; i + 1 < nB; i++) {
     s.linie(xs[i]!, ts, xs[i + 1]!, xF, FARBE.holzRand, 1, '12 8');
     s.linie(xs[i]!, xF, xs[i + 1]!, ts, FARBE.holzRand, 1, '12 8');
   }
   for (const x of xs) {
-    s.rect(x - e.treib.b / 2, 0, e.treib.b, treibLaenge, FARBE.holz2);
-    s.rect(x - e.streich.b / 2, 0, e.streich.b, ts, FARBE.holz2);
-    s.rect(x - e.strebe.b / 2, ts, e.strebe.b, xF - ts, FARBE.holz);
-    lv.forEach((l, i) => s.rect(x - e.strebe.b / 2, l.xFuss, e.strebe.b, knaggeL(nKnagge[i]!), FARBE.holz2));
+    if (erd) {
+      const wl = e.widerlager ?? { b: 200, h: 200, l: 1000 };
+      holz(s, x - wl.l / 2, xF, wl.l, wl.b, true);
+    } else holz(s, x - e.treib.b / 2, 0, e.treib.b, treibLaenge, true);
+    holz(s, x - e.streich.b / 2, 0, e.streich.b, ts, true);
+    holz(s, x - e.strebe.b / 2, ts, e.strebe.b, xF - ts);
+    if (!erd) lv.forEach((l, i) => holz(s, x - e.strebe.b / 2, l.xFuss + 30, e.strebe.b, knaggeL(nKnagge[i]!), true));
   }
-  if (nB >= 2) s.mass(xs[0]!, treibLaenge, xs[1]!, treibLaenge, 250, `Abstand ${m(abstand)}`);
-  s.mass(B + rand, 0, B + rand, treibLaenge, -300, `Treiblade ${m(treibLaenge)}`);
+  if (nB >= 2) s.mass(xs[0]!, (erd ? xF + 300 : treibLaenge), xs[1]!, (erd ? xF + 300 : treibLaenge), 250, `Abstand ${m(abstand)}`);
+  if (!erd) s.mass(B + rand, 0, B + rand, treibLaenge, -300, `Treiblade ${m(treibLaenge)}`);
   lv.forEach((l, i) => s.mass(-rand, 0, -rand, l.xFuss, 300 + i * 320, m(l.xFuss)));
   return s.svg(0.06);
 }

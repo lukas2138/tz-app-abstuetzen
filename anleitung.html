@@ -42,6 +42,7 @@
         <li><a href="#spreize">Spreize / Sprengwerk</a></li>
         <li><a href="#schraeg">Schräge Decke</a></li>
         <li><a href="#pkw">Schnellabstützung PKW (EGS)</a></li>
+        <li><a href="#oeffnung">Fenster- und Türsicherung</a></li>
         <li><a href="#ergebnis">Das Ergebnis lesen</a></li>
         <li><a href="#varianten">Varianten und Variantenvergleich</a></li>
         <li><a href="#gewicht">Gewichte, Vormontage und Anschlagmittel</a></li>
@@ -72,8 +73,8 @@
       <ul>
         <li><strong>„← Alle Apps“</strong> führt zur Übersicht der TZ-Apps.</li>
         <li><strong>„Anleitung“</strong> (auf dem Handy „?“) öffnet diese Seite.</li>
-        <li><strong>„Darstellung: Automatisch“</strong> schaltet zwischen hellem und dunklem Layout um (<a href="#darstellung">Abschnitt 23</a>).</li>
-        <li><strong>„⎙ Montageplan drucken / PDF“</strong> (auf dem Handy „⎙ PDF“) druckt das Ergebnis oder speichert es als PDF (<a href="#drucken">Abschnitt 19</a>).</li>
+        <li><strong>„Darstellung: Automatisch“</strong> schaltet zwischen hellem und dunklem Layout um (<a href="#darstellung">Abschnitt 24</a>).</li>
+        <li><strong>„⎙ Montageplan drucken / PDF“</strong> (auf dem Handy „⎙ PDF“) druckt das Ergebnis oder speichert es als PDF (<a href="#drucken">Abschnitt 20</a>).</li>
       </ul>
       <h3>Über dem Ergebnis</h3>
       <ul>
@@ -81,8 +82,8 @@
         <li><strong>„▦ Holzlager“</strong> – vorhandene Hölzer und Einstellungen für Schnittplan und Gewichte (<a href="#lager">Holzlager</a>).</li>
       </ul>
       <h3>Abstützart wählen</h3>
-      <p>Unter der Kopfzeile stehen die sechs Abstützarten als Kacheln: <strong>Decke</strong>, <strong>Kreuzstapel</strong>,
-        <strong>Strebstütze</strong>, <strong>Sprengwerk</strong>, <strong>Schräge Decke</strong> und <strong>PKW (EGS)</strong>. Die gewählte Kachel ist
+      <p>Unter der Kopfzeile stehen die sieben Abstützarten als Kacheln: <strong>Decke</strong>, <strong>Kreuzstapel</strong>,
+        <strong>Strebstütze</strong>, <strong>Sprengwerk</strong>, <strong>Schräge Decke</strong>, <strong>PKW (EGS)</strong> und <strong>Fenster/Tür</strong>. Die gewählte Kachel ist
         blau unterstrichen.</p>
       <h3>Eingeben</h3>
       <ul>
@@ -124,7 +125,7 @@
         mit einer Frage je Schritt, z. B. „Wie groß ist die Wand, und wie schief steht sie?“.</p>
       <ul>
         <li>Oben stehen die Schritte (Decke: Ziel, Raum, TITAN HV, Last, Holz; Kreuzstapel: Ziel, Last, Stapel, Holz; Strebstütze: Wand, Wind, Bock, Holz;
-          Sprengwerk: Wände, Wind, Bauform, Holz; schräge Decke: Platte, Stempel, Last, Holz; PKW: Ziel, Last, Abstützung). Ein Tipp auf einen Schritt springt dorthin.</li>
+          Sprengwerk: Wände, Wind, Bauform, Holz; schräge Decke: Platte, Stempel, Last, Holz; PKW: Ziel, Last, Abstützung; Fenster/Tür: Öffnung, Rahmen). Ein Tipp auf einen Schritt springt dorthin.</li>
         <li>Auswahlen mit wenigen Möglichkeiten und Ja/Nein-Fragen erscheinen als Knöpfe, Zahlen als Eingabefelder, Querschnitte als Auswahl
           wie in der Kurzmaske.</li>
         <li><strong>„Weiter →“</strong> und <strong>„← Zurück“</strong> blättern, <strong>„Ergebnis anzeigen“</strong> schließt den Assistenten und
@@ -213,6 +214,11 @@
           spannen darf – je stärker der Schaden, desto kleiner.</li>
         <li><strong>zul. Last je Schalungsstütze</strong> (nur Schalungsstützen): Handbuch 20 kN; höhere Werte nur nach
           Herstellerangabe für die konkrete Auszugslänge.</li>
+        <li><strong>Einzelstütze (lotrechte Stütze) statt Schwelljoch</strong> (nicht bei EGS und TITAN-Türmen): ein Stempel mittig unter einem
+          Unterzug, auf einer Schwelle, mit Keilpaar und Lochband (Handbuch S. 40). Die ganze Last der Fläche Länge × Breite liegt auf dem einen
+          Stempel; der Unterzug wird als Kragarm mit der halben Länge (abzüglich halber Stempelbreite) nach beiden Seiten nachgewiesen. Die
+          Decke muss die Breite quer zum Unterzug selbst überbrücken. Das Feld max. Abstand der Joche / Türme und die feste Stützenzahl entfallen.
+          Bei Nachbeben meldet die App einen Fehler (eine Einzelstütze kann umkippen – Raumfachwerk bauen).</li>
       </ul>
       <h3 id="titanhv">Spindelstütze TITAN HV</h3>
       <p>Nur beim System „Spindelstützen ISCHEBECK TITAN HV“. Die zulässigen Lasten stammen aus den Herstellertabellen (Broschüre Einzelstützen
@@ -251,6 +257,15 @@
         <li><strong>Untergrund:</strong> Betonboden / tragende Decke oder Erdreich / weicher Untergrund. Bei Erdreich den
           <strong>Sohlwiderstand (Bemessungswert)</strong> vom Baufachberater festlegen lassen.</li>
       </ul>
+      <h3>Keile und Verbindungen</h3>
+      <ul>
+        <li>Keile immer paarweise übereinander, damit parallele Auflagerflächen entstehen. Handelsübliche Keile sind ca. 50 mm breit; die
+          Materialliste sieht so viele Keilpaare nebeneinander vor, dass die ganze Stempelbreite aufliegt (Handbuch S. 42).</li>
+        <li>Nägel und Schrauben: 1/3 der Länge im angeschlossenen Holz, 2/3 im Grundholz (Bohle 45 mm → mindestens 135 mm lang),
+          mindestens 3 je Verbindung; Schrauben mit Torx- oder AW-Kopf sind Nägeln vorzuziehen (Handbuch S. 41).</li>
+        <li>Stempel mit Lochband an Unterzug und Schwelle befestigen – Lochband ist der Bauklammer vorzuziehen, Bauklammern können das Holz
+          aufspalten (Handbuch S. 42).</li>
+      </ul>
       <h3>Was die App bestimmt</h3>
       <ul>
         <li>Anzahl der Joche (Breite ÷ Jochabstand, aufgerundet) und die <strong>kleinste Zahl Stützen je Joch</strong>, mit der
@@ -286,6 +301,16 @@
         <li>Überstand der Hölzer an jedem Ende: eine Holzbreite, mindestens 10 cm. Höhe höchstens 3 × kürzeste Grundseite.</li>
         <li>Der Restspalt unter dem Bauteil wird mit Keilpaaren/Füllholz an jedem Kreuzungspunkt geschlossen. Bei Rechteckhölzern
           werden die obersten 3 Lagen ausgefüllt, bei weichem Untergrund die unterste Lage vollflächig.</li>
+        <li><strong>Stapel aus:</strong> Kanthölzern (Kreuzholzstapel) oder <strong>Europaletten</strong> (80 × 120 cm, Klötze aus Massivholz).
+          Bei Paletten entfallen Kantholz, Kantholzlänge und Stapelgröße. Nachweise: Handbuch 9 Abtragepunkte à 30 kN = 270 kN je Stapel
+          (bei NKL 3 × 2/3, Handbuch S. 56) und EC5-Querdruck der 9 Klötze (je 10 × 15 cm, Druck quer zur Faser – der ungünstigere Fall).
+          Die Zahl der Stapel ergibt sich aus der Last (bei „Last unbekannt“ ein Stapel); Höhe höchstens 3 × 0,8 m.</li>
+        <li><strong>Sonderform (nicht quadratisch/rechteckig, Höhe ≤ 1 × kürzeste Seite)</strong>: für dreieckige oder unregelmäßige Grundrisse
+          (Handbuch S. 55). Die App rechnet mit den regulären Kreuzungspunkten, begrenzt die Höhe aber auf 1 × kürzeste Grundseite statt 3 ×.</li>
+        <li><strong>Kreuzungspunkte überblattet</strong>: Hölzer an den Kreuzungen ausgeklinkt (überblattet) – der Stapel kann nicht
+          seitlich ausweichen (Handbuch S. 55). Die Lagenhöhe bleibt für die Rechnung unverändert; die Draufsicht markiert die Überblattungen.</li>
+        <li><strong>Skizzen:</strong> Hirnholz der quer liegenden Hölzer als Kreise, ausgefüllte obere Lagen, Keilpaare an den Kreuzungspunkten,
+          Lochband diagonal über die Lagen, Eckleisten; in der Draufsicht die tragenden Kreuzungspunkte rot.</li>
       </ul>
     </section>
 
@@ -310,8 +335,14 @@
           Wand, möglichst in Höhe der Deckenauflager. 1 bis 3 Streben ergeben einen 1- bis 3-fachen Bock.</li>
         <li><strong>Strebenwinkel zur Waagerechten</strong> 30–60° (ASH 60°, EGS 45°).</li>
         <li><strong>max. Bockabstand</strong> (0 = Handbuchtabelle).</li>
+        <li><strong>Bauform:</strong> Strebstützbock mit Treiblade oder <strong>einfache Strebstütze mit Erdwiderlager</strong> (nur 1 Strebe,
+          Handbuch S. 46): die Strebe mit Kopfknagge, Zange und Verbolzung stützt sich am Fuß gegen ein eingegrabenes
+          <strong>Widerlagerholz (Dicke in Kraftrichtung / Höhe der Anlagefläche)</strong> mit <strong>Widerlagerholz – Länge</strong>. Dann
+          entfallen Anschlusshöhe Strebe 2 und 3 sowie die Treiblade; nachgewiesen werden der Querdruck im Widerlagerholz unter dem Strebenfuß und
+          die Pressung am Erdwiderlager (Strebenkraft ÷ Länge × Höhe des Widerlagerholzes ≤ Bodenwiderstand).</li>
         <li>Querschnitte von <strong>Strebe</strong> (Höhe liegt in der Strebenebene), <strong>Streichbalken</strong> und
-          <strong>Treiblade</strong>, <strong>Bolzen</strong> M16/M20/M24 und <strong>Sohlwiderstand unter Treiblade</strong>.</li>
+          <strong>Treiblade</strong>, <strong>Bolzen</strong> M16/M20/M24 und <strong>Bodenwiderstand unter Treiblade bzw. am Erdwiderlager</strong>
+          (Sohlwiderstand, vom Baufachberater festlegen lassen).</li>
       </ul>
       <h3>Was die App bestimmt</h3>
       <ul>
@@ -366,13 +397,20 @@
       <ul>
         <li><strong>Wände:</strong> lichter Abstand der Wände, Höhe der abzustützenden Wand, Wanddicke, abzustützende Wandbreite,
           Baustoff, Schiefstellung am Wandkopf, Windzone, Gebäudehöhe, Lage der Wand.</li>
-        <li><strong>Bauform:</strong> Spreize (nur Spreizbalken) oder Sprengwerk (mit Streben oben und unten).</li>
+        <li><strong>Bauform:</strong> Spreize (nur Spreizbalken), <strong>verstärkte Spreize</strong> (einseitige Strebe mit Zange, Handbuch S. 44:
+          die Strebe liegt nur unter dem Spreizbalken, beide Enden werden mit einer Zange verbunden; der Spreizbalken wird zusätzlich auf Biegung
+          aus der Strebenkraft nachgewiesen) oder Sprengwerk (mit Streben oben und unten).</li>
+        <li><strong>Sprengwerk klassisch: Spreizbalken mittig gestoßen, beidseitig gelascht</strong> (Handbuch S. 45): der Spreizbalken besteht aus zwei
+          Teilen, die in der Mitte stumpf gestoßen und mit zwei Laschen (Querschnitt wie die Strebe) und Bolzen verbunden werden. Nachgewiesen werden die
+          Laschen auf Biegung (je Lasche das halbe Moment) und die Bolzen zweischnittig; dazu eine senkrechte Verschwertung über den Stoß.</li>
         <li><strong>Höhe Spreizbalkenachse über Gelände</strong>; beim Sprengwerk <strong>Strebenanschluss über/unter
           Spreizbalken</strong> und <strong>Strebenwinkel zur Waagerechten</strong>.</li>
         <li><strong>max. Achsabstand der Spreizen</strong> – die App verkleinert ihn bei Bedarf, bis alle Nachweise erfüllt sind.</li>
-        <li>Querschnitte von Spreizbalken, Strebe und Streichbalken, Bolzen und <strong>benachbarte Spreizen waagerecht
+        <li>Querschnitte von Spreizbalken, <strong>Strebe (bei gestoßenem Spreizbalken auch Laschen)</strong> und Streichbalken, Bolzen und <strong>benachbarte Spreizen waagerecht
           verschwertet</strong> (verkürzt die seitliche Knicklänge des Spreizbalkens).</li>
         <li>Zusätzlich werden die Mindestquerschnitte der Handbuchtabelle für den Wandabstand geprüft.</li>
+        <li>Streben setzen mit ihrer Klauenecke auf der Oberfläche des Spreizbalkens an (nicht in der Achse); daraus ergeben sich Knaggenlage und
+          Strebenlänge.</li>
       </ul>
     </section>
 
@@ -396,6 +434,9 @@
         <li>Die Last wird je m² Plattenfläche eingegeben (Abschnitt 6).</li>
         <li>Die App bestimmt die Stempel je Reihe, jede Stempellänge (lange Kante und Mittellinie) und die Gehrung am Kopf
           (lotrecht) bzw. am Fuß (rechtwinklig).</li>
+        <li>Die Stempel stehen vollständig unter dem Streichbalken: der erste und der letzte Stempel stehen mit ihrer Kante bündig mit den
+          Enden des Streichbalkens, kein Stempel ragt darüber hinaus. Die Last je Stempel ergibt sich aus seiner Einzugslänge (Randstempel
+          einschließlich des Überstands des Streichbalkens).</li>
       </ul>
     </section>
 
@@ -426,8 +467,29 @@
       </ul>
     </section>
 
+    <section class="karte" id="oeffnung">
+      <h2>14. Fenster- und Türsicherung</h2>
+      <p>Holzrahmen mit Verkeilung in einer Fenster- oder Türöffnung nach Praxishandbuch S. 48–49. Das Handbuch nennt für diese Sicherung
+        <strong>keine Lasten</strong> – die App prüft deshalb nur Maße und gibt keinen Lastnachweis aus. Trägt der Sturz erkennbar Last (Risse,
+        Durchbiegung), die Öffnung als <a href="#decke">Deckenabstützung</a> mit Einzelstütze oder Schwelljoch rechnen.</p>
+      <ul>
+        <li>Gruppe <strong>Öffnung</strong>: <strong>Öffnung</strong> (Fenster oder Tür), <strong>lichte Breite</strong>, <strong>lichte Höhe</strong>,
+          <strong>Laibungstiefe (Wanddicke)</strong> und <strong>Sturz</strong> (gemauerter Stich- oder Rundbogen, Steine auf Stahlwinkel,
+          Stahlbeton-Sturz oder kein tragender Sturz). Die Hinweise richten sich nach dem Sturz und der Öffnungsart (z. B. Türzarge ausbauen
+          oder hinterfüttern, Stahlwinkel unterstützen, Wärmedämm-Verbundsystem).</li>
+        <li>Gruppe <strong>Rahmen</strong>: <strong>Rahmenholz (Breite in der Laibung / Dicke)</strong>, <strong>Rahmen hintereinander</strong>
+          (in tiefen Laibungen zwei) und <strong>Keilmaß</strong>.</li>
+        <li>Die App bestimmt Holm oben und Schwelle unten (je lichte Breite) und die Pfosten (lichte Höhe − 2 × Holzdicke − Keilmaß), die Keilpaare
+          diagonal gegenüber (oben an einem, unten am anderen Pfosten; 50 mm breite Keile nebeneinander bis zur Holzbreite) und Lochbänder an den Ecken.</li>
+        <li>Geprüft wird nur, dass die Pfosten eine sinnvolle Länge haben und die Rahmen in die Laibung passen. Der grüne Kasten lautet dann
+          „✔ Maße passen – konstruktive Sicherung ohne Lastnachweis“ (ohne Ausnutzung).</li>
+        <li>Skizzen: Schnitt durch die Laibung, Vorderansicht der Öffnung mit Mauerwerk, Sturz, Rahmen, Verkeilung und Lochband, Draufsicht als
+          waagerechter Schnitt.</li>
+      </ul>
+    </section>
+
     <section class="karte" id="ergebnis">
-      <h2>14. Das Ergebnis lesen</h2>
+      <h2>15. Das Ergebnis lesen</h2>
       <ul>
         <li><strong>Grüner Kasten „✔ Alle Nachweise erfüllt“</strong> mit der höchsten Ausnutzung – oder <strong>roter Kasten
           „✖ Nicht nachgewiesen – so nicht bauen“</strong>.</li>
@@ -450,9 +512,16 @@
               Treiblade, Wandbolzen, Verschwertung über Kreuz) und Draufsicht (Treibladen, Streben, Fußknaggen); dazu die Zuschnittskizzen.</li>
             <li>Spreize / Sprengwerk: Seitenansicht zwischen den Wänden, Vorderansicht auf eine Wand (Streichbalken, Spreizbalken im Querschnitt,
               Streben) und Draufsicht mit beiden Wänden und – falls gewählt – der waagerechten Verschwertung.</li>
+            <li>Fenster/Tür: Schnitt durch die Laibung, Vorderansicht mit Rahmen und Verkeilung, Draufsicht.</li>
             <li>Schräge Decke: Schnitt in der Falllinie (Seitenansicht), Vorderansicht quer zur Falllinie (vorderer Stempel kräftig, hinterer hell)
               und Draufsicht mit Plattenumriss, Streichbalken, Stempelstellung und Schwellen bzw. Treibladen.</li>
           </ul></li>
+        <li><strong>Detaillierte Skizzen</strong> (technischer Stil, angelehnt an die Skizzen des Praxishandbuchs S. 40–60, eigene Zeichnungen):
+          Mauerwerk und Beton als Schnitt, Erdreich schraffiert, Bolzen mit Scheibe und Mutter, Bolzenköpfe auf Knaggen, Keilpaare, Lochband mit
+          Schrauben, Knaggen, Zangen, Laschen und Verschwertungen. Kurze Beschriftungen mit Hinweislinie benennen die Bauteile. Sicherungsbolzen der
+          schrägen Decke sind rot. <strong>Spindelstützen TITAN HV</strong> sind mit Fuß- und Kopfplatte, Gewindespindel, Wirbelmutter mit Flügeln und
+          Scheibe, Alu-Außenrohr mit Nut, Stoß mit Aufstock-Klammern, Spindelhalterungen und Ausfallsicherung gezeichnet; Rohr- und Plattenmaße sind
+          schematisch (in der Herstellerbroschüre nicht angegeben), das vermerkt die Skizze.</li>
         <li><strong>Skizzen</strong> maßstäblich: Bemaßung blau, Winkel rot. Die Hölzer erscheinen mit ihren Schnitten – Streben mit Klauen (Strebstütze, Sprengwerk), Stempel der schrägen Decke mit Gehrung –, so wie sie zugeschnitten werden. Die Skizzen bleiben auch im dunklen Layout hell.</li>
         <li><strong>Zuschnitt, Maße und Winkel</strong> – Ablängmaße, Schnittwinkel und Sägeeinstellungen.</li>
         <li><strong>Bohrungen</strong> – Bauteil, Lage, Durchmesser (Holz: Bolzen + 1 mm), Tiefe, Anzahl, Verbindungsmittel.</li>
@@ -471,7 +540,7 @@
     </section>
 
     <section class="karte" id="varianten">
-      <h2>15. Varianten und Variantenvergleich</h2>
+      <h2>16. Varianten und Variantenvergleich</h2>
       <p>Unter den Eingaben steht die Karte <strong>„Varianten und Planstände“</strong>. Damit lassen sich verschiedene
         Konstruktionen (z. B. andere Querschnitte, Winkel oder Anzahlen) vergleichen.</p>
       <ul>
@@ -487,7 +556,7 @@
     </section>
 
     <section class="karte" id="gewicht">
-      <h2>16. Gewichte, Vormontage und Anschlagmittel</h2>
+      <h2>17. Gewichte, Vormontage und Anschlagmittel</h2>
       <ul>
         <li>Die <strong>Materialliste</strong> zeigt je Position <strong>Gewicht je Stück</strong> und <strong>Gewicht gesamt</strong>,
           darunter die Summe für Holz, Stahlteile und zusammen.</li>
@@ -513,7 +582,7 @@
     </section>
 
     <section class="karte" id="lager">
-      <h2>17. Holzlager und Schnittplan</h2>
+      <h2>18. Holzlager und Schnittplan</h2>
       <h3>Holzlager</h3>
       <p><strong>„▦ Holzlager“</strong> (über dem Ergebnis) bzw. <strong>„▦ Holzlager bearbeiten“</strong> (unter dem Schnittplan) öffnet das Lager.
         Es gilt für alle Abstützarten und bleibt auf diesem Gerät gespeichert.</p>
@@ -540,7 +609,7 @@
     </section>
 
     <section class="karte" id="karten">
-      <h2>18. Zuschnittkarten</h2>
+      <h2>19. Zuschnittkarten</h2>
       <p>Unter dem Schnittplan steht je Holzbauteil der Materialliste eine <strong>Zuschnittkarte</strong> – zum Arbeiten am Sägeplatz.
         Sie enthält dieselben Werte wie „Zuschnitt, Maße und Winkel“ und „Bohrungen“, nur je Bauteil aufbereitet.</p>
       <ul>
@@ -564,14 +633,14 @@
     </section>
 
     <section class="karte" id="drucken">
-      <h2>19. Montageplan drucken / PDF</h2>
+      <h2>20. Montageplan drucken / PDF</h2>
       <p><strong>„⎙ Montageplan drucken / PDF“</strong> öffnet den Druckdialog des Browsers. Gedruckt wird nur das Ergebnis mit
         einem Kopf aus Abstützart, Einsatzstelle und Datum/Uhrzeit, immer schwarz auf weiß. Als „Drucker“ <em>„Als PDF
         speichern“</em> wählen, um eine PDF-Datei zu erhalten. Diese Anleitung lässt sich über „⎙ Drucken“ ebenfalls drucken.</p>
     </section>
 
     <section class="karte" id="ausfuehrung">
-      <h2>20. Ausführung: Gruppen, Fortschritt, Planstände, Ablösung</h2>
+      <h2>21. Ausführung: Gruppen, Fortschritt, Planstände, Ablösung</h2>
       <p>Unter dem Ergebnis steht die Karte <strong>„Ausführung“</strong> für Einsatzleitung, Einsatzabschnitt und Ablösung.</p>
       <ul>
         <li>Oben steht der <strong>Fortschritt</strong> („3 von 10 Montageschritten erledigt, 1 in Arbeit“) und wie viele Materialpositionen
@@ -596,7 +665,7 @@
     </section>
 
     <section class="karte" id="etb">
-      <h2>21. Übergabe an das Einsatztagebuch</h2>
+      <h2>22. Übergabe an das Einsatztagebuch</h2>
       <p>Der Montageplan kann in ein Einsatztagebuch der App „Einsatztagebuch“ übernommen werden – als neuer Eintrag, mit dem
         Montageplan als PDF-<strong>Anlage</strong>. Übergeben wird der Stand von jetzt; spätere Änderungen hier ändern den Eintrag nicht.</p>
       <ul>
@@ -664,7 +733,7 @@
     </section>
 
     <section class="karte" id="grundlagen">
-      <h2>22. Rechengrundlagen</h2>
+      <h2>23. Rechengrundlagen</h2>
       <p>Jede Abstützung wird <strong>doppelt</strong> nachgewiesen; maßgebend ist das ungünstigere Ergebnis:</p>
       <table class="vergleich">
         <thead><tr><th>Art</th><th>Last</th><th>Widerstand</th></tr></thead>
@@ -695,7 +764,7 @@
     </section>
 
     <section class="karte" id="darstellung">
-      <h2>23. Darstellung hell/dunkel</h2>
+      <h2>24. Darstellung hell/dunkel</h2>
       <p>Oben im Kopf schaltet der Knopf <strong>„Darstellung: Automatisch“</strong> (auf dem Handy nur das Symbol: halber Kreis / Sonne / Mond)
         bei jedem Tippen weiter: <strong>Automatisch → Hell → Dunkel</strong> → Automatisch …</p>
       <ul>
@@ -708,7 +777,7 @@
     </section>
 
     <section class="karte" id="wichtig">
-      <h2>24. Wichtig zu wissen</h2>
+      <h2>25. Wichtig zu wissen</h2>
       <ul>
         <li>Nicht berechnet werden: die Tragfähigkeit der geschädigten Bauteile selbst, die Verankerung der Bolzen im Mauerwerk
           oder Beton (nur die Holzseite ist nachgewiesen) und Bodenkennwerte (Eingabe). Windwerte gelten nicht für Küste, Inseln

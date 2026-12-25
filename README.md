@@ -10,14 +10,15 @@ Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“**
 
 | Art | Inhalt |
 |---|---|
-| Decke lotrecht | Holzstützen/Schwelljoch, Schalungsstützen (EN 1065), EGS-Stütztürme (Regelausführungen nach Ausbildungshandbuch EGS 2019, 20 kN je Stiel), Spindelstützen ISCHEBECK TITAN HV (Einzelstütze, zusammengesetzt, 4-stieliger Turm nach Herstellertabelle Z-8.312-938) |
-| Kreuzholzstapel | Cribbing 2×2 … 10×10, Schlankheit, solid plate |
-| Wand – Strebstütze | Strebstützbock 1- bis 3-fach, Klauenschnitt, Knaggen, Zangen, Verbolzung; EGS-Wandabstützung 4 × 2 m und 2 × 1 m (Plettac) mit Ballast und Verschiebesicherung |
-| Spreize / Sprengwerk | waagerechte Abstützung zwischen zwei Wänden |
+| Decke lotrecht | Einzelstütze (lotrechte Stütze) oder Holzstützen/Schwelljoch, Schalungsstützen (EN 1065), EGS-Stütztürme (Regelausführungen nach Ausbildungshandbuch EGS 2019, 20 kN je Stiel), Spindelstützen ISCHEBECK TITAN HV (Einzelstütze, zusammengesetzt, 4-stieliger Turm nach Herstellertabelle Z-8.312-938) |
+| Kreuzholzstapel | Cribbing 2×2 … 10×10, Schlankheit, solid plate; Sonderform, Überblattung; Stapel aus Europaletten (270 kN je Stapel) |
+| Wand – Strebstütze | einfache Strebstütze mit Erdwiderlager, Strebstützbock 1- bis 3-fach, Klauenschnitt, Knaggen, Zangen, Verbolzung; EGS-Wandabstützung 4 × 2 m und 2 × 1 m (Plettac) mit Ballast und Verschiebesicherung |
+| Spreize / Sprengwerk | Spreize, verstärkte Spreize, Sprengwerk (auch klassisch mit gestoßenem, gelaschtem Spreizbalken) |
 | Schräge Decke | lotrechte und Rechtwinkelmethode; bei der lotrechten Methode Stempel wahlweise aus TITAN HV |
 | PKW (EGS) | Schnellabstützung PKW nach Ausbildungshandbuch EGS 2019 (10 kN je Abstützung) |
+| Fenster/Tür | Fenster- und Türsicherung mit Holzrahmen und Verkeilung (konstruktiv, ohne Lastnachweis – Handbuch nennt keine Lasten) |
 
-Jede Abstützung hat drei Skizzen – Seitenansicht, Vorderansicht und Draufsicht – mit den Maßen der Bemessung.
+Jede Abstützung hat drei Skizzen – Seitenansicht, Vorderansicht und Draufsicht – mit den Maßen der Bemessung, technisch detailliert nach dem Vorbild der Skizzen im Praxishandbuch S. 40–60 (eigene Zeichnungen; Bausteine wie Mauerwerk, Beton, Bolzen, Keilpaare, Lochband und Beschriftungen in `src/bemessung/details.ts`, Spindelstütze TITAN HV in `src/bemessung/titanzeichnung.ts`).
 
 EGS-Skizzen zeigen die Systemteile (Stiele mit Lochscheiben, Riegel, Diagonalen, Gewindefußplatten, Adapter, Konsolen) in Seiten-, Vorder- und Draufsicht mit Positionsnummern der Materialliste – eigene Zeichnungen, Teile schematisch, Maße nach Plettac (`src/bemessung/egsteile.ts`).
 

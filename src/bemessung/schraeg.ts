@@ -5,6 +5,8 @@ import { TITAN_QUELLE, titanStuetze, type TitanScheibe, type TitanSpindel } from
 import { HOELZER, kmod as kmodF, type HolzId, type Kled, type Nkl } from './material';
 import { cm, grad, kN, m, RAD, zahl, type Bohrung, type Teilkarte, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
 import { FARBE, Skizze } from './zeichnung';
+import { beschriftung, beton, betonRect, bolzenKopf, holz, keilpaar, lochband } from './details';
+import { titanForm, titanStuetze as titanZeichnen } from './titanzeichnung';
 
 export interface SchraegEingabe {
   methode: 'lotrecht' | 'rechtwinklig';
@@ -73,17 +75,22 @@ export function berechneSchraeg(e: SchraegEingabe): Ergebnis {
     return { x: px, yKopf: py, L, xFuss: px + L * sinB };
   };
 
+  // Stempelstellung entlang der Platte: lotrechte Stempel ganz unter der (rechtwinklig abgeschnittenen) Unterseite des Streichbalkens (Issue #10)
+  const sA = lot ? (e.streich.h * sinB + e.stempel.b / 2) / cosB : e.stempel.b / 2;
+  const sE = lot ? (e.laenge * cosB + e.streich.h * sinB - e.stempel.b / 2) / cosB : e.laenge - e.stempel.b / 2;
   const pruefe = (n: number): { a: number; nw: Nachweis[]; Nd: number; nKn: number } => {
-    const a = n > 1 ? (e.laenge - e.stempel.b) / (n - 1) : e.laenge;
+    const a = n > 1 ? (sE - sA) / (n - 1) : e.laenge;
     const fR = n <= 2 ? 0.5 : 1.25;
-    const Rlast = fR * lineD * a + (n <= 2 ? lineD * e.stempel.b / 2 : 0); // Plattenlast je Stütze (Bemessung)
+    // Plattenlast je Stütze (Bemessung): 2 Stützen je halbe Länge; mehr Stützen Durchlaufträger (Innenstütze 1,25·a) bzw. Randstütze mit Kragarm
+    const einzug = n <= 2 ? e.laenge / 2 : Math.max(fR * a, Math.max(sA, e.laenge - sE) + a / 2);
+    const Rlast = lineD * einzug;
     const Nd = lot ? Rlast : Rlast * cosB;
-    const Lmax = Math.max(stuetze(e.stempel.b / 2).L, stuetze(e.laenge - e.stempel.b / 2).L);
+    const Lmax = Math.max(stuetze(sA).L, stuetze(sE).L);
     const nw: Nachweis[] = [];
     if (titan) {
       // Gebrauchslast je Stempel; jede Stempellänge mit ihrer Ausführung (HV, HV Maxi oder zusammengesetzt)
-      const Nk = fR * lineK * a + (n <= 2 ? lineK * e.stempel.b / 2 : 0);
-      const wahl = Array.from({ length: n }, (_, i) => { const L = stuetze(e.stempel.b / 2 + i * a).L; return { i, L, w: titanStuetze(L, 'auto', titan.spindel, titan.scheibe) }; });
+      const Nk = lineK * einzug;
+      const wahl = Array.from({ length: n }, (_, i) => { const L = stuetze(sA + i * a).L; return { i, L, w: titanStuetze(L, 'auto', titan.spindel, titan.scheibe) }; });
       const aus = wahl.find((x) => !x.w);
       if (aus) nw.push({ titel: `Stempel ${aus.i + 1}: Auszugshöhe ${m(aus.L)} außerhalb der Tabellen TITAN HV (1,75–6,10 m)`, ed: 1, rd: 0, einheit: 'N', art: 'Geometrie', quelle: `${TITAN_QUELLE}, S. 12–13` });
       else {
@@ -139,7 +146,7 @@ export function berechneSchraeg(e: SchraegEingabe): Ergebnis {
 
   if (titan) hinweise.push({ stufe: 'info', text: `Stempel aus Spindelstützen TITAN HV: Auszugshöhe je Stempel nach Zuschnitt, Ausführung je Länge (HV, HV Maxi oder zusammengesetzt). Zwischen Kopfplatte und geneigtem Streichbalken ein Ausgleichsholz mit ${grad(e.neigung)} Neigung setzen. Querdruck und Knaggen mit dem Maß „Stempel“ gerechnet – auf die Plattengröße setzen (in der Herstellerbroschüre nicht angegeben).${titan.spindel === 'unbekannt' ? ' Lage der Spindel unbekannt: kleinerer Tabellenwert.' : ''}` });
   const posis: number[] = [];
-  for (let i = 0; i < n; i++) posis.push(e.stempel.b / 2 + i * r.a);
+  for (let i = 0; i < n; i++) posis.push(sA + i * r.a);
   const st = posis.map((s) => stuetze(s));
   const mat: Position[] = [];
   const qs = (x: { b: number; h: number }): string => `${zahl(x.b / 10, 0)}/${zahl(x.h / 10, 0)} cm`;
@@ -228,7 +235,7 @@ export function berechneSchraeg(e: SchraegEingabe): Ergebnis {
       ? ['Schwellen großflächig auf tragfähigem Grund auslegen.', 'Streichbalken mit Knaggen vorbereiten, Stempel (Kopf mit Gehrung) zuschneiden.', 'Stempel aufstellen, Streichbalken auflegen, Stempel mit Keilpaaren am Fuß anspannen.', 'Sicherungsbolzen durch Streichbalken in die Platte setzen.', 'Kreuzverband zwischen Schwelle, Stempel und Streichbalken; Reihen untereinander verschwerten (Raumfachwerk).']
       : ['Bei Erdreich schrägen Aushub (90° zum Stempel) mit kreuzweise geschichtetem Auflager, bei festem Boden Treiblade auslegen und fixieren.', 'Fußknaggen auf die Treiblade bolzen.', 'Stempel rechtwinklig zur Platte einstellen, Streichbalken anlegen und mit Keilpaaren am Fuß anspannen.', 'Kreuzverband anbringen, Reihen verschwerten.'],
     zeichnungen: [
-      { titel: 'Seitenansicht – Schnitt in der Falllinie', svg: zeichne(e, st) },
+      { titel: 'Seitenansicht – Schnitt in der Falllinie', svg: zeichne(e, st, { nKn: r.nKn, nPlatte, knL: knLs, titan: titan ? st.map((p) => titanStuetze(p.L, 'auto', titan.spindel, titan.scheibe)?.name ?? '') : undefined }) },
       { titel: 'Vorderansicht – quer zur Falllinie', svg: zeichneVorne(e, st, nR, eR) },
       { titel: 'Draufsicht', svg: zeichneOben(e, st, nR, eR) },
     ],
@@ -241,48 +248,100 @@ export function berechneSchraeg(e: SchraegEingabe): Ergebnis {
   };
 }
 
-function zeichne(e: SchraegEingabe, st: { x: number; yKopf: number; L: number; xFuss: number }[]): string {
+/** Schnitt in der Falllinie mit Platte, Streichbalken, Stempeln, Knaggen, Keilpaaren, Sicherungsbolzen, Kreuzverband und Schwelle/Treiblade */
+function zeichne(e: SchraegEingabe, st: { x: number; yKopf: number; L: number; xFuss: number }[], det: { nKn: number; nPlatte: number; knL: number; titan?: string[] } = { nKn: 2, nPlatte: 0, knL: 400 }): string {
   const s = new Skizze(1.1);
   const be = e.neigung * RAD;
   const c = Math.cos(be), si = Math.sin(be);
   const L = e.laenge;
+  const d = e.bolzenD;
+  const lot = e.methode === 'lotrecht';
   const x0 = -300 * c, y0 = e.hoeheUnten - 300 * si;
   const x1 = (L + 300) * c, y1 = e.hoeheUnten + (L + 300) * si;
   const xMax = Math.max(x1, ...st.map((p) => p.xFuss)) + 500;
-  s.boden(-500, xMax, 0);
-  // Platte
+  betonRect(s, -600, -200, xMax + 600, 200);
+  // Platte (Rutschfläche) – Beton
   const pd = 200;
-  s.poly([[x0, y0], [x1, y1], [x1 - pd * si, y1 + pd * c], [x0 - pd * si, y0 + pd * c]], FARBE.wand, FARBE.wandRand);
+  beton(s, [[x0, y0], [x1, y1], [x1 - pd * si, y1 + pd * c], [x0 - pd * si, y0 + pd * c]]);
+  if (!lot) {
+    // Widerlager am Fußpunkt der Platte (Trümmer, schematisch)
+    s.poly([[x0 - 450, 0], [x0 - 50, 0], [x0 - 150, y0 + 250], [x0 - 500, 420]], '#d1d5db', '#6b7280', 1);
+    beschriftung(s, x0 - 280, 200, 'tragfähiges Widerlager', x0 - 700, y0 + 900);
+  }
   // Streichbalken
   const h = e.streich.h;
   s.poly([[0, e.hoeheUnten], [L * c, e.hoeheUnten + L * si], [L * c + h * si, e.hoeheUnten + L * si - h * c], [h * si, e.hoeheUnten - h * c]], FARBE.holz2);
-  const lot = e.methode === 'lotrecht';
-  if (lot) s.rect(-200, 0, L * c + 400, e.schwelle.h, FARBE.holz2);
-  else s.rect(st[0]!.xFuss - 600, 0, st[st.length - 1]!.xFuss - st[0]!.xFuss + 1200, e.schwelle.h, FARBE.holz2);
+  const yS = e.schwelle.h;
+  if (lot) holz(s, -200, 0, L * c + 400, yS, true);
+  else holz(s, st[0]!.xFuss - 600, 0, st[st.length - 1]!.xFuss - st[0]!.xFuss + 1200, yS, true);
   const hb = e.stempel.b / 2;
   const tB = Math.tan(be);
-  for (const p of st) {
+  const titan = lot && !!e.titan;
+  // Kreuzverband zwischen den Stempeln (Lochband/Bretter)
+  for (let i = 0; i + 1 < st.length; i++) {
+    const p = st[i]!, q = st[i + 1]!;
+    const fa: [number, number] = [lot ? p.x : p.xFuss, yS + 150];
+    const kb: [number, number] = lot ? [q.x, q.yKopf - 150] : [q.x - 150 * si, q.yKopf - 150 * c];
+    lochband(s, fa[0], fa[1], kb[0], kb[1], 50);
+  }
+  for (const [k, p] of st.entries()) {
     if (lot) {
-      // lotrechter Stempel: Fuß rechtwinklig auf dem Keilpaar, Kopf mit Gehrung β unter dem geneigten Streichbalken
-      const yF = e.schwelle.h + (e.titan ? 0 : e.keilmass);
-      s.poly([[p.x - hb, yF], [p.x + hb, yF], [p.x + hb, p.yKopf + hb * tB], [p.x - hb, p.yKopf - hb * tB]], e.titan ? '#dfe3e8' : FARBE.holz, e.titan ? FARBE.stahl : FARBE.holzRand);
+      const yF = yS + (titan ? 0 : e.keilmass);
+      if (titan) {
+        titanZeichnen(s, p.x, yS, p.yKopf - 60, titanForm(det.titan?.[k] ?? ''));
+        s.poly([[p.x - 90, p.yKopf - 60], [p.x + 90, p.yKopf - 60], [p.x + 90, p.yKopf + 90 * tB], [p.x - 90, p.yKopf - 90 * tB]], '#e8a65a', FARBE.holzRand); // Ausgleichsholz
+      } else {
+        keilpaar(s, p.x - hb, yS, 2 * hb, Math.max(e.keilmass, 30));
+        s.poly([[p.x - hb, yF], [p.x + hb, yF], [p.x + hb, p.yKopf + hb * tB], [p.x - hb, p.yKopf - hb * tB]], FARBE.holz);
+      }
+      // Kopfknagge talseitig am Streichbalken
+      const kx = p.x - hb - 20, ky = p.yKopf - hb * tB;
+      const kux = -c, kuy = -si; // entlang des Streichbalkens talwärts
+      const tk = e.stempel.h * 0.8;
+      const kp: [number, number][] = [[kx, ky], [kx + kux * det.knL, ky + kuy * det.knL], [kx + kux * det.knL + si * tk, ky + kuy * det.knL - c * tk], [kx + si * tk, ky - c * tk]];
+      s.poly(kp, FARBE.holz2);
+      for (let b = 0; b < det.nKn; b++) {
+        const t = det.knL * (b + 0.5) / det.nKn;
+        bolzenKopf(s, kx + kux * t + si * tk / 2, ky + kuy * t - c * tk / 2, d * 0.7);
+      }
     } else {
-      // Stempel rechtwinklig zur Platte: Kopf rechtwinklig am Streichbalken, Fuß mit Gehrung β waagerecht auf der Treiblade
       const seite = (v: number): [[number, number], [number, number]] => {
         const ax = p.x + v * hb * c, ay = p.yKopf + v * hb * si;
-        const t = (ay - e.schwelle.h) / c;
-        return [[ax, ay], [ax + t * si, e.schwelle.h]];
+        const t = (ay - yS) / c;
+        return [[ax, ay], [ax + t * si, yS]];
       };
       const [k1, f1] = seite(1);
       const [k2, f2] = seite(-1);
       s.poly([k1, f1, f2, k2], FARBE.holz);
+      // Fußknagge auf der Treiblade (hangabwärts hinter dem Stempelfuß) mit Keilpaar
+      const xf = Math.max(f1[0], f2[0]);
+      keilpaar(s, xf, yS, 30, e.stempel.h * 0.6);
+      holz(s, xf + 30, yS, det.knL, e.stempel.h * 0.8, true);
+      for (let b = 0; b < det.nKn; b++) bolzenKopf(s, xf + 30 + det.knL * (b + 0.5) / det.nKn, yS + e.stempel.h * 0.4, d * 0.7);
     }
   }
+  // Sicherungsbolzen Streichbalken – Platte (lotrechte Methode), rot
+  if (lot && det.nPlatte > 0) {
+    for (let k = 0; k < det.nPlatte; k++) {
+      const sp = (L * (k + 0.5)) / det.nPlatte;
+      const px = sp * c, py = e.hoeheUnten + sp * si;
+      s.balken(px + h * si * 1.1, py - h * c * 1.1, px - pd * 0.6 * si, py + pd * 0.6 * c, d, FARBE.warn);
+    }
+    const sp = L / (2 * det.nPlatte);
+    beschriftung(s, sp * c, e.hoeheUnten + sp * si, 'Sicherungsbolzen in die Platte', -900, e.hoeheUnten + 900);
+  }
+  const p0 = st[0]!;
+  beschriftung(s, L * 0.75 * c + h * si / 2, e.hoeheUnten + L * 0.75 * si - h * c / 2, 'Streichbalken', xMax + 300, e.hoeheUnten + L * si + 300);
+  beschriftung(s, lot ? p0.x : (p0.x + p0.xFuss) / 2, (p0.yKopf + yS) / 2, titan ? 'Spindelstütze TITAN HV' : 'Stempel', xMax + 300, (p0.yKopf + yS) / 2 + 400);
+  beschriftung(s, xMax - 600, yS / 2, lot ? 'Schwelle' : 'Treiblade (fixiert)', xMax + 300, -400);
+  if (st.length > 1) beschriftung(s, (st[0]!.x + st[1]!.x) / 2, (yS + st[1]!.yKopf) / 2, 'Kreuzverband (Lochband/Bretter)', xMax + 300, yS + 900);
+  if (lot) beschriftung(s, p0.x - hb - 20 - c * det.knL / 2, p0.yKopf - hb * tB - si * det.knL / 2 - e.stempel.h * 0.4, titan ? 'Kopfknagge, Ausgleichsholz' : 'Kopfknagge mit Bolzen', -900, p0.yKopf + 300);
+  if (!titan) beschriftung(s, lot ? p0.x : p0.xFuss + 15, yS + 20, 'Keilpaar', xMax + 300, yS + 400);
   s.winkel(0, e.hoeheUnten, 900, 0, e.neigung, grad(e.neigung));
   s.mass(-400, 0, -400, e.hoeheUnten, 0, '');
   s.punkt(-1300, 0);
   s.text(-500, e.hoeheUnten / 2, m(e.hoeheUnten), { anker: 'end', farbe: FARBE.mass, fett: true });
-  st.forEach((p, i) => s.text(lot ? p.x + 120 : (p.x + p.xFuss) / 2 + 150, lot ? (p.yKopf + e.schwelle.h) / 2 : (p.yKopf + e.schwelle.h) / 2, `${i + 1}: ${m(p.L, 2)}`, { anker: 'start', farbe: FARBE.mass, groesse: 0.85, drehung: lot ? 90 : 90 - e.neigung }));
+  st.forEach((p, i) => s.text(lot ? p.x + 160 : (p.x + p.xFuss) / 2 + 150, lot ? (p.yKopf + yS) / 2 : (p.yKopf + yS) / 2, `${i + 1}: ${m(p.L, 2)}`, { anker: 'start', farbe: FARBE.mass, groesse: 0.85, drehung: lot ? 90 : 90 - e.neigung }));
   return s.svg(0.06);
 }
 

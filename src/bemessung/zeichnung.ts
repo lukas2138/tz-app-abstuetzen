@@ -18,6 +18,8 @@ export const FARBE = {
 
 export class Skizze {
   private teile: string[] = [];
+  /** Texte für die Erweiterung des Zeichenbereichs (Breite erst beim Rendern bekannt) */
+  private texte: { x: number; y: number; n: number; anker: string; g: number }[] = [];
   private minX = Infinity;
   private maxX = -Infinity;
   private minY = Infinity;
@@ -75,6 +77,7 @@ export class Skizze {
   text(x: number, y: number, t: string, opt: { anker?: 'start' | 'middle' | 'end'; farbe?: string; fett?: boolean; drehung?: number; groesse?: number } = {}): this {
     this.erweitere(x, y);
     const g = (opt.groesse ?? 1) * this.schrift;
+    if (!opt.drehung) this.texte.push({ x, y, n: t.length, anker: opt.anker ?? 'middle', g });
     const rot = opt.drehung ? ` transform="rotate(${f(-opt.drehung)} ${f(x)} ${f(-y)})"` : '';
     this.teile.push(`<text x="${f(x)}" y="${f(-y)}" font-size="${'{{FS}}'}" data-g="${g}" text-anchor="${opt.anker ?? 'middle'}" fill="${opt.farbe ?? '#111827'}"${opt.fett ? ' font-weight="700"' : ''}${rot}>${esc(t)}</text>`);
     return this;
@@ -127,6 +130,16 @@ export class Skizze {
   /** Fertige SVG-Zeichenkette; Breite in px nur für das Seitenverhältnis */
   svg(rand = 0.08): string {
     if (!isFinite(this.minX)) return '<svg xmlns="http://www.w3.org/2000/svg"/>';
+    // Textbreiten schätzen (ca. 0,55 × Schriftgröße je Zeichen) und den Zeichenbereich erweitern
+    for (let k = 0; k < 2; k++) {
+      const fs0 = Math.max(this.maxX - this.minX, this.maxY - this.minY) * (1 + 2 * rand) * 0.022;
+      for (const t of this.texte) {
+        const w = t.n * 0.55 * fs0 * t.g;
+        const x1 = t.anker === 'start' ? t.x : t.anker === 'end' ? t.x - w : t.x - w / 2;
+        this.erweitere(x1, t.y);
+        this.erweitere(x1 + w, t.y + fs0 * t.g);
+      }
+    }
     const b = this.maxX - this.minX;
     const h = this.maxY - this.minY;
     const r = Math.max(b, h) * rand;

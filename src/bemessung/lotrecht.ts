@@ -7,6 +7,8 @@ import { HOELZER, kmod as kmodF, type HolzId, type Kled, type Nkl } from './mate
 import { cm, kN, last, m, zahl, type Teilkarte, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
 import { FARBE, Skizze } from './zeichnung';
 import { EGS_MASS, EGS_VERMERK, EgsZeichner } from './egsteile';
+import { balken, beschriftung, betonRect, erdreich, holz, keilpaar, lochband, schrauben } from './details';
+import { TITAN_VERMERK, titanForm, titanOben, titanStuetze as titanZeichnen, type TitanForm } from './titanzeichnung';
 import { TITAN_QUELLE, TITAN_RAHMEN_HOEHE, titanStuetze, titanTurm, type TitanAusfuehrung, type TitanScheibe, type TitanSpindel } from './titanhv';
 
 export type LotrechtSystem = 'holz' | 'schalung' | 'egs' | 'titan';
@@ -42,6 +44,8 @@ export interface LotrechtEingabe {
   egsHolz?: number;
   /** Spindelstütze TITAN HV (Issue #15) */
   titan?: { ausf: TitanAusfuehrung; spindel: TitanSpindel; scheibe: TitanScheibe; achsmass: number; holz: number };
+  /** Einzelstütze (lotrechte Stütze, Handbuch S. 40): ein Stempel mittig, Unterzug kragt beidseitig L/2 aus */
+  einzel?: boolean;
   /** feste Aufteilung (Last unbekannt): Stützen je Joch; bei EGS > 0 = Turmraster nur aus dem Abstand */
   fest?: number;
 }
@@ -75,8 +79,10 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
   const bp = e.stempel.b; // Stützenmaß in Jochrichtung
   const bq = e.stempel.art === 'rund' ? e.stempel.b : e.stempel.h; // quer dazu
   // Streckenlast je Joch: kN/m² · m = kN/m = N/mm
-  const lineD = e.last.ed * (e.jochabstand / 1000); // N/mm
-  const lineK = e.last.ek * (e.jochabstand / 1000); // N/mm
+  const einzel = !!e.einzel;
+  const einzug = einzel ? e.breite : e.jochabstand; // Einzelstütze: ganze Breite auf einem Unterzug
+  const lineD = e.last.ed * (einzug / 1000); // N/mm
+  const lineK = e.last.ek * (einzug / 1000); // N/mm
 
   const uz = rechteck(e.unterzug.b, e.unterzug.h);
   const stab = istHolz ? druckstab(holz, e.stempel, stempelLaenge, stempelLaenge, km) : null;
@@ -91,8 +97,12 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
     const fR = n <= 2 ? 0.5 : 1.25; // Auflagerbeiwert Durchlaufträger (2 Felder: 1,25)
     const fM = 0.125;
     const fV = n <= 2 ? 0.5 : 0.625;
-    const NdStuetze = fR * lineD * a + (n <= 2 ? lineD * bp / 2 : 0);
-    const NkStuetze = fR * lineK * a + (n <= 2 ? lineK * bp / 2 : 0);
+    // Einzelstütze: ganze Last auf einen Stempel; Unterzug als Kragarm L/2 nach beiden Seiten (M = q·(L/2)²/2, V = q·L/2)
+    const NdStuetze = n === 1 ? lineD * e.laenge : fR * lineD * a + (n <= 2 ? lineD * bp / 2 : 0);
+    const NkStuetze = n === 1 ? lineK * e.laenge : fR * lineK * a + (n <= 2 ? lineK * bp / 2 : 0);
+    const kr = (e.laenge - bp) / 2; // Kraglänge ab Stempelrand
+    const Md = n === 1 ? lineD * kr * kr / 2 : fM * lineD * a * a;
+    const Vd = n === 1 ? lineD * kr : fV * lineD * a;
     const nw: Nachweis[] = [];
     if (istHolz && stab) {
       nw.push({
@@ -108,8 +118,8 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
       nw.push({ titel: 'Schalungsstütze – zulässige Last (Gebrauchslast)', ed: NkStuetze, rd: e.schalungZul * 1000, einheit: 'N', art: 'HB', quelle: 'EN 1065 / Praxishandbuch S. 83 bzw. Herstellerangabe' });
     }
     // Unterzug
-    const bs = biegungSchub(holz, uz, fM * lineD * a * a, fV * lineD * a, km);
-    nw.push({ titel: `Unterzug ${zahl(e.unterzug.b / 10, 0)}/${zahl(e.unterzug.h / 10, 0)} cm hochkant – Biegung`, ed: bs.sigmaM, rd: bs.fmd, einheit: 'N/mm²', art: 'EC5', quelle: 'DIN EN 1995-1-1, 6.1.6', detail: `M_d = ${zahl(fM * lineD * a * a / 1e6)} kNm bei Stützenabstand ${m(a)}` });
+    const bs = biegungSchub(holz, uz, Md, Vd, km);
+    nw.push({ titel: `Unterzug ${zahl(e.unterzug.b / 10, 0)}/${zahl(e.unterzug.h / 10, 0)} cm hochkant – Biegung${n === 1 ? ' (Kragarm)' : ''}`, ed: bs.sigmaM, rd: bs.fmd, einheit: 'N/mm²', art: 'EC5', quelle: 'DIN EN 1995-1-1, 6.1.6', detail: n === 1 ? `M_d = ${zahl(Md / 1e6)} kNm, Kragarm ${m(kr)} je Seite` : `M_d = ${zahl(Md / 1e6)} kNm bei Stützenabstand ${m(a)}` });
     nw.push({ titel: 'Unterzug – Schub', ed: bs.tau, rd: bs.fvd, einheit: 'N/mm²', art: 'EC5', quelle: 'DIN EN 1995-1-1, 6.1.7', detail: `kcr = ${zahl(holz.kcr)}` });
     // Querdruck Unterzug über Stütze und Schwelle unter Stütze (Endstütze: kein Überstand auf einer Seite)
     const kontaktB = Math.min(e.unterzug.b, bq);
@@ -126,7 +136,8 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
   };
 
   let feld = pruefe(2);
-  if (e.fest && e.fest >= 2) feld = pruefe(Math.round(e.fest));
+  if (einzel) feld = pruefe(1);
+  else if (e.fest && e.fest >= 2) feld = pruefe(Math.round(e.fest));
   else {
     const max = Math.max(2, Math.ceil(e.laenge / Math.max(bp, 1)) + 1);
     for (let n = 2; n <= max; n++) {
@@ -136,8 +147,11 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
   }
 
   // Joche
-  let nJ = Math.max(1, Math.ceil(e.breite / e.jochabstand));
-  if (e.nachbeben && nJ < 2) {
+  let nJ = einzel ? 1 : Math.max(1, Math.ceil(e.breite / e.jochabstand));
+  if (einzel) {
+    hinweise.push({ stufe: 'info', text: `Einzelstütze (lotrechte Stütze nach Handbuch S. 40): ein Stempel mittig unter dem Unterzug, die ganze Last der Fläche ${m(e.laenge)} × ${m(e.breite)} = ${kN(feld.NdStuetze)} (Bemessung) auf einem Stempel. Der Unterzug kragt je Seite ${m((e.laenge - bp) / 2)} aus; die Decke muss die Breite ${m(e.breite)} quer zum Unterzug selbst überbrücken. Stempel und Unterzug mit Lochband verbinden (Lochband ist der Bauklammer vorzuziehen, Handbuch S. 42).` });
+    if (e.nachbeben) hinweise.push({ stufe: 'fehler', text: 'Nachbeben/erneute Einwirkung erwartet: eine einzelne Stütze kann umkippen – Raumfachwerk (mindestens 2 verschwertete Joche) bauen (Handbuch S. 41).' });
+  } else if (e.nachbeben && nJ < 2) {
     nJ = 2;
     hinweise.push({ stufe: 'warnung', text: 'Nachbeben/erneute Einwirkung erwartet: ein einzelnes Schwelljoch (Flächenfachwerk) darf nicht verwendet werden – es werden mindestens 2 Joche als Raumfachwerk (Doppelschwelljoch) miteinander verschwertet (Handbuch S. 41).' });
   }
@@ -148,9 +162,10 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
 
   const nachweise = feld.nachweise;
   const alleOk = nachweise.every((x) => x.ed <= x.rd);
-  if (!alleOk) hinweise.push({ stufe: 'fehler', text: 'Mit den gewählten Querschnitten ist kein ausreichender Stützenabstand möglich (selbst bei dichtester Stellung). Größere Querschnitte, kleineren Jochabstand oder ein anderes System (Kreuzholzstapel) wählen.' });
+  if (!alleOk && einzel) hinweise.push({ stufe: 'fehler', text: 'Die Einzelstütze trägt diese Fläche nicht: Abstützfläche verkleinern, größere Querschnitte wählen oder ein Schwelljoch bauen (Haken bei „Einzelstütze“ entfernen).' });
+  else if (!alleOk) hinweise.push({ stufe: 'fehler', text: 'Mit den gewählten Querschnitten ist kein ausreichender Stützenabstand möglich (selbst bei dichtester Stellung). Größere Querschnitte, kleineren Jochabstand oder ein anderes System (Kreuzholzstapel) wählen.' });
 
-  if (istHolz) {
+  if (istHolz && !einzel) {
     const streifen = lineK; // kN/m
     const zeile = DOPPELSCHWELLJOCH.find((z) => streifen <= z.lastKnM + 1e-9);
     if (!zeile) {
@@ -199,7 +214,9 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
   if (istHolz) {
     const keileJe = Math.max(1, Math.ceil(bq / 50));
     mat.push({ pos: 'K', bezeichnung: 'Keilpaar (Hartholz), Breite gesamt ≥ Stempelbreite', querschnitt: `${keileJe} × 50 mm nebeneinander`, laenge: Math.round(Math.max(bp, 200) + 100), anzahl: nGesamt * keileJe, bemerkung: 'vollflächige Auflage (Handbuch S. 42)' });
-    mat.push({ pos: 'L', bezeichnung: 'Lochband oder Bauklammer (Stempel–Unterzug, Stempel–Schwelle)', querschnitt: '–', laenge: 0, anzahl: nGesamt * 2 });
+    mat.push({ pos: 'L', bezeichnung: 'Lochband (Stempel–Unterzug, Stempel–Schwelle), mit Schrauben', querschnitt: '–', laenge: 0, anzahl: nGesamt * 2, bemerkung: 'Lochband ist der Bauklammer vorzuziehen (Handbuch S. 42)' });
+    const keileJe2 = Math.max(1, Math.ceil(bq / 50));
+    hinweise.push({ stufe: 'info', text: `Keile und Verbindungen (Handbuch S. 41–43): Keile immer paarweise übereinander, damit parallele Auflagerflächen entstehen. Handelsübliche Keile sind ca. 50 mm breit – ein einzelnes Keilpaar unter einem ${cm(bq)} breiten Stempel trägt nur einen Teil der Fläche; deshalb ${keileJe2} Keilpaare nebeneinander, bis die ganze Stempelfläche aufliegt. Nägel und Schrauben: 1/3 der Länge im angeschlossenen Holz, 2/3 im Grundholz (Bohle 45 mm → mindestens 135 mm lang), mindestens 3 je Verbindung; Schrauben mit Torx- oder AW-Kopf sind Nägeln vorzuziehen (weniger Erschütterung). Bauklammern können das Holz aufspalten – Lochband verwenden.` });
   }
   if (feld.n >= 2 && e.system === 'holz') {
     mat.push({ pos: 'V', bezeichnung: 'Verschwertung (Bohle, gekreuzt)', querschnitt: '4,5/24 cm', laenge: bohlenLaenge, anzahl: 2 * nJ });
@@ -215,11 +232,11 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
   }
 
   zus.push(`Stempel: lichte Höhe ${m(e.lichteHoehe)} − Unterzug ${cm(e.unterzug.h)} − Schwelle ${cm(e.schwelle.h)}${istHolz ? ` − Keilmaß ${cm(e.keilmass)}` : ''} = ${m(stempelLaenge, 3)}.`);
-  zus.push(`Unterzug und Schwelle je ${m(e.laenge)} lang; Stützen in Achsabständen von ${m(feld.a)} (erste/letzte Stütze bündig mit den Holzenden).`);
+  zus.push(feld.n === 1 ? `Unterzug und Schwelle je ${m(e.laenge)} lang; Stütze mittig.` : `Unterzug und Schwelle je ${m(e.laenge)} lang; Stützen in Achsabständen von ${m(feld.a)} (erste/letzte Stütze bündig mit den Holzenden).`);
   if (istHolz) zus.push(`Verschwertung: ${2 * nJ} Bohlen à ca. ${m(bohlenLaenge, 1)}, Enden nach dem Anlegen am Bauteil anreißen und ablängen.`);
 
   // ---------- Zuschnittkarten (Issue #9) ----------
-  const achsen = Array.from({ length: feld.n }, (_, k) => e.stempel.b / 2 + k * feld.a);
+  const achsen = feld.n === 1 ? [e.laenge / 2] : Array.from({ length: feld.n }, (_, k) => e.stempel.b / 2 + k * feld.a);
   const teile: Teilkarte[] = [
     ...(istHolz ? [{
       pos: 'S', laenge: stempelLaenge, hoehe: e.stempel.b, links: 'Fuß', rechts: 'Kopf',
@@ -232,7 +249,7 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
       pos, laenge: e.laenge, hoehe: pos === 'U' ? e.unterzug.b : e.schwelle.b, links: 'Ende', rechts: 'Ende', anrisse: achsen,
       angaben: [
         { name: 'Länge', wert: m(e.laenge) },
-        { name: `${istHolz ? 'Stempel' : 'Stützen'}achsen (anreißen)`, wert: `${achsen.map((x) => m(x)).join(' / ')} ab Ende; Achsabstand ${m(feld.a)}, erste und letzte Stütze bündig mit den Holzenden` },
+        { name: `${istHolz ? 'Stempel' : 'Stützen'}achsen (anreißen)`, wert: feld.n === 1 ? `${m(e.laenge / 2)} ab Ende (mittig)` : `${achsen.map((x) => m(x)).join(' / ')} ab Ende; Achsabstand ${m(feld.a)}, erste und letzte Stütze bündig mit den Holzenden` },
       ],
     })),
   ];
@@ -267,17 +284,17 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
       ];
 
   const zeichnungen = [
-    { titel: 'Seitenansicht – quer zu den Jochen', svg: zeichneJochSeite(e, nJ, e.breite / nJ, stempelLaenge) },
-    { titel: 'Vorderansicht – Joch', svg: zeichneJoch(e, feld.n, feld.a, stempelLaenge) },
-    { titel: 'Draufsicht – Lage der Joche', svg: zeichneGrundriss(e.laenge, e.breite, nJ, e.breite / nJ, feld.n, feld.a, bp) },
+    { titel: 'Seitenansicht – quer zu den Jochen', svg: zeichneJochSeite(e, nJ, e.breite / nJ, stempelLaenge, tw ? titanForm(tw.name) : undefined) },
+    { titel: 'Vorderansicht – Joch', svg: zeichneJoch(e, feld.n, feld.a, stempelLaenge, tw ? titanForm(tw.name) : undefined) },
+    { titel: 'Draufsicht – Lage der Joche', svg: zeichneGrundriss(e.laenge, e.breite, nJ, e.breite / nJ, feld.n, feld.a, bp, !!tw) },
   ];
 
   return {
-    titel: istHolz ? 'Lotrechte Abstützung – Holzstützen / Schwelljoch' : tw ? 'Lotrechte Abstützung – Spindelstützen TITAN HV' : 'Lotrechte Abstützung – Schalungsstützen',
+    titel: einzel ? `Lotrechte Stütze (Einzelstütze) – ${istHolz ? 'Holz' : tw ? 'Spindelstütze TITAN HV' : 'Schalungsstütze'}` : istHolz ? 'Lotrechte Abstützung – Holzstützen / Schwelljoch' : tw ? 'Lotrechte Abstützung – Spindelstützen TITAN HV' : 'Lotrechte Abstützung – Schalungsstützen',
     kennwerte: [
       { name: 'Flächenlast g_k / q_k', wert: `${last(e.last.gk, 'kN/m²')} / ${last(e.last.qk, 'kN/m²')}` },
       { name: 'Bemessungslast 1,35 g_k + 1,5 q_k', wert: last(e.last.ed, 'kN/m²') },
-      { name: 'Joche', wert: `${nJ} × im Abstand ${m(e.jochabstand)}` },
+      { name: 'Joche', wert: einzel ? 'Einzelstütze (1 Stempel mittig)' : `${nJ} × im Abstand ${m(e.jochabstand)}` },
       { name: 'Stützen je Joch', wert: `${feld.n} (Achsabstand ${m(feld.a)})` },
       { name: 'Stützen gesamt', wert: String(nGesamt) },
       { name: `${istHolz ? 'Stempel' : 'Stützen'}länge`, wert: m(stempelLaenge, 3) },
@@ -537,54 +554,53 @@ function berechneTitanTurm(e: LotrechtEingabe): Ergebnis {
     werte: { tuerme: nT },
     zeichnungen: [
       { titel: 'Grundriss – Turmraster', svg: zeichneGrundriss(e.laenge, e.breite, gy, e.breite / gy, gx, gx > 1 ? (e.laenge - a) / (gx - 1) : 0, a) },
-      { titel: 'Seitenansicht Turm TITAN HV', svg: zeichneTitanTurm(e.lichteHoehe, ti.holz, H, a) },
-      { titel: 'Vorderansicht Turm TITAN HV', svg: zeichneTitanTurm(e.lichteHoehe, ti.holz, H, a) },
+      { titel: 'Seitenansicht Turm TITAN HV', svg: zeichneTitanTurm(e.lichteHoehe, ti.holz, H, a, titanForm(tw.detail)) },
+      { titel: 'Vorderansicht Turm TITAN HV', svg: zeichneTitanTurm(e.lichteHoehe, ti.holz, H, a, titanForm(tw.detail)) },
       { titel: 'Draufsicht Turm TITAN HV', svg: zeichneTitanTurmOben(a) },
     ],
   };
 }
 
-/** Ansicht eines TITAN-HV-Turms (schematisch): zwei Stiele, Spindeln, Aussteifungsrahmen auf halber Höhe */
-function zeichneTitanTurm(lichte: number, holz: number, H: number, a: number): string {
+/** Ansicht eines TITAN-HV-Turms: zwei Stiele (Spindelstützen) und ein Alu-Aussteifungsrahmen auf halber Höhe */
+function zeichneTitanTurm(lichte: number, holzD: number, H: number, a: number, form: TitanForm): string {
   const s = new Skizze(1.0);
-  const unten = Math.min(holz, 60);
-  const oben = Math.max(holz - unten, 0);
-  s.boden(-800, a + 800, 0);
-  s.rect(-800, lichte, a + 1600, 200, FARBE.wand, FARBE.wandRand);
-  if (oben > 0) s.rect(-200, unten + H, a + 400, oben, FARBE.holz2);
+  const unten = Math.min(holzD, 60);
+  const oben = Math.max(holzD - unten, 0);
+  erdreich(s, -900, a + 900, 0);
+  betonRect(s, -900, lichte, a + 1800, 200);
+  if (oben > 0) holz(s, -250, unten + H, a + 500, oben, true);
   for (const x of [0, a]) {
-    s.rect(x - 250, 0, 500, unten, FARBE.holz);
-    s.rect(x - 75, unten, 150, 10, '#7d8792', FARBE.stahl);
-    s.rect(x - 20, unten + 10, 40, 350, '#aab2bb', FARBE.stahl); // Fußspindel (schematisch)
-    s.rect(x - 38, unten + 360, 76, H - 720, '#dfe3e8', FARBE.stahl); // Alu-Außenrohr (schematisch)
-    s.rect(x - 20, unten + H - 360, 40, 350, '#aab2bb', FARBE.stahl);
-    s.rect(x - 75, unten + H - 10, 150, 10, '#7d8792', FARBE.stahl);
+    holz(s, x - 250, 0, 500, unten);
+    titanZeichnen(s, x, unten, unten + H, form);
   }
   const zR = unten + H / 2 - TITAN_RAHMEN_HOEHE / 2;
-  s.rect(40, zR, a - 80, TITAN_RAHMEN_HOEHE, 'none', FARBE.stahl);
-  s.linie(40, zR, a / 2, zR + TITAN_RAHMEN_HOEHE, FARBE.stahl, 1.2);
-  s.linie(a / 2, zR + TITAN_RAHMEN_HOEHE, a - 40, zR, FARBE.stahl, 1.2);
-  s.text(a / 2, zR - 150, 'Alu-Aussteifungsrahmen', { groesse: 0.7 });
-  s.mass(a + 500, 0, a + 500, lichte, -300, `lichte Höhe ${m(lichte)}`);
-  s.mass(-500, unten, -500, unten + H, 300, `Auszugshöhe ${m(H)}`);
+  const r = 60; // Rahmenrohr (schematisch)
+  s.rect(45, zR, a - 90, r, '#e3e7ec', '#6b7280');
+  s.rect(45, zR + TITAN_RAHMEN_HOEHE - r, a - 90, r, '#e3e7ec', '#6b7280');
+  s.balken(60, zR + r, a / 2, zR + TITAN_RAHMEN_HOEHE - r, 35, '#e3e7ec');
+  s.balken(a / 2, zR + TITAN_RAHMEN_HOEHE - r, a - 60, zR + r, 35, '#e3e7ec');
+  beschriftung(s, a * 0.75, zR + TITAN_RAHMEN_HOEHE - r / 2, 'Alu-Aussteifungsrahmen (Höhe 84 cm)', a + 1300, zR + TITAN_RAHMEN_HOEHE + 300);
+  beschriftung(s, a, unten + H * 0.25, 'Spindelstütze TITAN HV', a + 1300, unten + H * 0.25);
+  s.mass(a + 500, 0, a + 500, lichte, -350, `lichte Höhe ${m(lichte)}`);
+  s.mass(-500, unten, -500, unten + H, 350, `Auszugshöhe ${m(H)}`);
   s.mass(0, -150, a, -150, -300, `Achsmaß ${m(a)}`);
-  s.text(a + 800, -800, 'schematisch – Maße der Rohre nicht aus der Herstellerangabe', { anker: 'end', groesse: 0.7 });
+  s.text(a + 900, -850, TITAN_VERMERK, { anker: 'end', groesse: 0.65 });
   return s.svg(0.06);
 }
 
 function zeichneTitanTurmOben(a: number): string {
   const s = new Skizze(1.0);
   const ecken: [number, number][] = [[0, 0], [a, 0], [a, a], [0, a]];
-  for (const [x, y] of ecken) s.rect(x - 200, y - 200, 400, 400, FARBE.holz, FARBE.holzRand);
+  for (const [x, y] of ecken) holz(s, x - 200, y - 200, 400, 400);
   for (let i = 0; i < 4; i++) {
     const [x1, y1] = ecken[i]!;
     const [x2, y2] = ecken[(i + 1) % 4]!;
-    s.linie(x1, y1, x2, y2, FARBE.stahl, 2.4);
+    s.balken(x1, y1, x2, y2, 60, '#e3e7ec');
   }
-  for (const [x, y] of ecken) s.kreis(x, y, 45, '#dfe3e8', FARBE.stahl);
-  s.mass(0, a + 300, a, a + 300, 200, `Achsmaß ${m(a)}`);
-  s.mass(a + 300, 0, a + 300, a, -200, `Achsmaß ${m(a)}`);
-  s.text(a / 2, -500, 'je Seite ein Alu-Aussteifungsrahmen', { groesse: 0.7 });
+  for (const [x, y] of ecken) titanOben(s, x, y);
+  s.mass(0, a + 350, a, a + 350, 200, `Achsmaß ${m(a)}`);
+  s.mass(a + 350, 0, a + 350, a, -200, `Achsmaß ${m(a)}`);
+  s.text(a / 2, -550, 'je Seite ein Alu-Aussteifungsrahmen', { groesse: 0.7 });
   return s.svg(0.08);
 }
 
@@ -592,71 +608,123 @@ function fehlerErgebnis(titel: string, text: string): Ergebnis {
   return { titel, kennwerte: [], nachweise: [], hinweise: [{ stufe: 'fehler', text }], material: [], zuschnitt: [], bohrungen: [], montage: [], zeichnungen: [] };
 }
 
-function zeichneJoch(e: LotrechtEingabe, n: number, a: number, ls: number): string {
+/** gemeinsame Teile der Jochansichten: Decke, Boden, Stütze (Holz, Schalungsstütze oder TITAN HV) */
+function jochBasis(s: Skizze, e: LotrechtEingabe, x0: number, x1: number): void {
+  const H = e.lichteHoehe;
+  betonRect(s, x0, H, x1 - x0, 220);
+  s.text((x0 + x1) / 2, H + 110, 'tragende Decke', { groesse: 0.8 });
+  if (e.untergrund === 'beton') betonRect(s, x0, -200, x1 - x0, 200);
+  else erdreich(s, x0, x1, 0);
+}
+
+function stuetzeZeichnen(s: Skizze, e: LotrechtEingabe, xm: number, breite: number, y0: number, ls: number, tform?: TitanForm): void {
+  if (e.system === 'holz') {
+    keilpaar(s, xm - breite / 2, e.schwelle.h, breite, Math.max(e.keilmass, 30));
+    holz(s, xm - breite / 2, y0, breite, ls);
+    lochband(s, xm - 20, y0 - 120, xm - 20, y0 + 220, 40);
+    lochband(s, xm - 20, y0 + ls - 220, xm - 20, y0 + ls + 120, 40);
+  } else if (e.system === 'titan') titanZeichnen(s, xm, y0, y0 + ls, tform ?? 'einzel');
+  else {
+    s.rect(xm - 30, y0, 60, ls * 0.55, '#cbd5e1', FARBE.stahl); // Außenrohr Schalungsstütze (schematisch)
+    s.rect(xm - 22, y0 + ls * 0.55, 44, ls * 0.45, '#e2e8f0', FARBE.stahl); // Innenrohr
+    s.rect(xm - 75, y0, 150, 10, '#7d8792', FARBE.stahl);
+    s.rect(xm - 75, y0 + ls - 10, 150, 10, '#7d8792', FARBE.stahl);
+    s.rect(xm - 45, y0 + ls * 0.55 - 40, 90, 40, '#b91c1c', FARBE.stahl); // Henkelmutter
+  }
+}
+
+/** Vorderansicht eines Jochs: Unterzug, Stempel, Keilpaare, Lochband, Schwelle, gekreuzte Verschwertung */
+function zeichneJoch(e: LotrechtEingabe, n: number, a: number, ls: number, tform?: TitanForm): string {
   const s = new Skizze();
   const L = e.laenge;
   const H = e.lichteHoehe;
   const bp = e.stempel.b;
-  s.boden(-300, L + 300, 0);
-  s.rect(-300, H, L + 600, 220, FARBE.wand, FARBE.wandRand);
-  s.text(L / 2, H + 110, 'tragende Decke', { groesse: 0.9 });
-  s.rect(0, 0, L, e.schwelle.h, FARBE.holz2);
-  const y0 = e.schwelle.h + (e.system === 'holz' ? e.keilmass : 0);
-  for (let i = 0; i < n; i++) {
-    const x = i * a;
-    if (e.system === 'holz') s.poly([[x, e.schwelle.h], [x + bp, e.schwelle.h], [x + bp, y0]], '#b45309');
-    s.rect(x, y0, bp, ls, e.system === 'holz' ? FARBE.holz : '#cbd5e1', e.system === 'holz' ? FARBE.holzRand : FARBE.stahl);
+  const holzSys = e.system === 'holz';
+  jochBasis(s, e, -300, L + 300);
+  holz(s, 0, 0, L, e.schwelle.h, true);
+  const y0 = e.schwelle.h + (holzSys ? e.keilmass : 0);
+  holz(s, 0, H - e.unterzug.h, L, e.unterzug.h, true);
+  const xs = n === 1 ? [L / 2] : Array.from({ length: n }, (_, i) => i * a + bp / 2);
+  for (const x of xs) stuetzeZeichnen(s, e, x, bp, y0, ls, tform);
+  const yU = y0 + 150, yO = H - e.unterzug.h - 150;
+  if (n >= 2 && e.system === 'titan') {
+    s.balken(0, yU, L, yO, 48, '#d1d5db');
+    s.balken(0, yO, L, yU, 48, '#d1d5db');
+    beschriftung(s, L * 0.25, yU + (yO - yU) * 0.25, 'Aussteifung: Gerüstrohr Ø 48 mit Halbkupplungen', -700, H * 0.55);
   }
-  s.rect(0, H - e.unterzug.h, L, e.unterzug.h, FARBE.holz2);
-  if (n >= 2 && e.system === 'holz') {
-    s.balken(0, y0 + 150, L, H - e.unterzug.h - 150, 45, 'rgba(217,168,102,.75)');
-    s.balken(0, H - e.unterzug.h - 150, L, y0 + 150, 45, 'rgba(217,168,102,.75)');
+  if (n >= 2 && holzSys) {
+    balken(s, 0, yU, L, yO, 45);
+    balken(s, 0, yO, L, yU, 45);
+    for (const x of xs) {
+      const t = x / L;
+      for (const yy of [yU + (yO - yU) * t, yO + (yU - yO) * t]) schrauben(s, [[x - 30, yy], [x, yy + 25], [x + 30, yy]]);
+    }
+    beschriftung(s, L * 0.25, yU + (yO - yU) * 0.25, 'Verschwertung (Bohle, je Kreuzung 3 Schrauben)', -700, H * 0.55);
   }
-  s.mass(0, 0, 0, H, 350, `lichte Höhe ${m(H)}`);
-  s.mass(L, y0, L, y0 + ls, -350, `Stempel ${m(ls, 3)}`);
-  if (n >= 2) s.mass(bp / 2, -120, bp / 2 + a, -120, -200, `a = ${m(a)}`);
-  s.mass(0, -120, L, -120, -480, `${m(L)}`);
+  const x1 = xs[n - 1]!;
+  beschriftung(s, L / 2, H - e.unterzug.h / 2, 'Unterzug (hochkant)', L + 700, H - 150);
+  beschriftung(s, x1, y0 + ls * 0.6, e.system === 'holz' ? 'Stempel' : e.system === 'titan' ? 'Spindelstütze TITAN HV' : 'Schalungsstütze', L + 700, y0 + ls * 0.6);
+  if (holzSys) {
+    beschriftung(s, x1 - 20, y0 + ls - 100, 'Lochband', L + 700, y0 + ls - 450);
+    beschriftung(s, x1 + bp / 4, e.schwelle.h + e.keilmass / 2, 'Keilpaar', L + 700, e.schwelle.h + 350);
+  }
+  beschriftung(s, L / 2 + a / 2, e.schwelle.h / 2, 'Schwelle (liegend)', L + 700, -150);
+  s.mass(-300, 0, -300, H, 350, `lichte Höhe ${m(H)}`);
+  s.mass(L, y0, L, y0 + ls, -350, `${e.system === 'titan' ? 'Auszugshöhe' : 'Stempel'} ${m(ls, 3)}`);
+  if (n >= 2) s.mass(xs[0]!, -250, xs[1]!, -250, -200, `a = ${m(a)}`);
+  s.mass(0, -250, L, -250, -520, `${m(L)}`);
+  if (e.system === 'titan') s.text(L + 300, -950, TITAN_VERMERK, { anker: 'end', groesse: 0.65 });
   return s.svg();
 }
 
 /** Seitenansicht quer zu den Jochen: Schwelle, Keil, Stempel und Unterzug im Querschnitt, Verschwertung zwischen den Jochen */
-function zeichneJochSeite(e: LotrechtEingabe, nJ: number, eAbst: number, ls: number): string {
+function zeichneJochSeite(e: LotrechtEingabe, nJ: number, eAbst: number, ls: number, tform?: TitanForm): string {
   const s = new Skizze();
   const B = e.breite;
   const H = e.lichteHoehe;
-  const holz = e.system === 'holz';
+  const holzSys = e.system === 'holz';
   const bq = e.stempel.h; // Stempelmaß quer zum Joch
-  s.boden(-300, B + 300, 0);
-  s.rect(-300, H, B + 600, 220, FARBE.wand, FARBE.wandRand);
-  s.text(B / 2, H + 110, 'tragende Decke', { groesse: 0.9 });
-  const y0 = e.schwelle.h + (holz ? e.keilmass : 0);
+  jochBasis(s, e, -300, B + 300);
+  const y0 = e.schwelle.h + (holzSys ? e.keilmass : 0);
   const mitten = Array.from({ length: nJ }, (_, j) => eAbst / 2 + j * eAbst);
-  if (nJ >= 2 && holz)
+  const yU = y0 + 150, yO = H - e.unterzug.h - 150;
+  if (nJ >= 2 && (holzSys || e.system === 'titan'))
     for (let j = 0; j + 1 < nJ; j++) {
       const ya = mitten[j]!, yb = mitten[j + 1]!;
-      s.balken(ya, y0 + 150, yb, H - e.unterzug.h - 150, 45, 'rgba(217,168,102,.75)');
-      s.balken(ya, H - e.unterzug.h - 150, yb, y0 + 150, 45, 'rgba(217,168,102,.75)');
+      if (holzSys) {
+        balken(s, ya, yU, yb, yO, 45);
+        balken(s, ya, yO, yb, yU, 45);
+        schrauben(s, [[ya, yU + 20], [ya, yO - 20], [yb, yU + 20], [yb, yO - 20]]);
+      } else {
+        s.balken(ya, yU, yb, yO, 48, '#d1d5db');
+        s.balken(ya, yO, yb, yU, 48, '#d1d5db');
+      }
     }
   for (const y of mitten) {
-    s.rect(y - e.schwelle.b / 2, 0, e.schwelle.b, e.schwelle.h, FARBE.holz2);
-    if (holz) s.rect(y - bq / 2, e.schwelle.h, bq, e.keilmass, '#b45309');
-    s.rect(y - bq / 2, y0, bq, ls, holz ? FARBE.holz : '#cbd5e1', holz ? FARBE.holzRand : FARBE.stahl);
-    s.rect(y - e.unterzug.b / 2, H - e.unterzug.h, e.unterzug.b, e.unterzug.h, FARBE.holz2);
+    holz(s, y - e.schwelle.b / 2, 0, e.schwelle.b, e.schwelle.h, true);
+    stuetzeZeichnen(s, e, y, bq, y0, ls, tform);
+    holz(s, y - e.unterzug.b / 2, H - e.unterzug.h, e.unterzug.b, e.unterzug.h, true);
   }
-  s.mass(0, 0, 0, H, 350, `lichte Höhe ${m(H)}`);
-  if (nJ >= 2) s.mass(mitten[0]!, -120, mitten[1]!, -120, -200, `e = ${m(eAbst)}`);
-  s.mass(0, -120, B, -120, -480, m(B));
-  if (nJ >= 2 && holz) s.text(B / 2, H + 400, 'Joche quer verschwertet', { groesse: 0.8 });
+  if (nJ >= 2 && (holzSys || e.system === 'titan')) beschriftung(s, (mitten[0]! + mitten[1]!) / 2, (yU + yO) / 2, holzSys ? 'Querverschwertung (Bohlen)' : 'Aussteifung (Gerüstrohr Ø 48)', B + 600, (yU + yO) / 2);
+  beschriftung(s, mitten[0]!, H - e.unterzug.h / 2, 'Unterzug im Querschnitt', -600, H - 300);
+  beschriftung(s, mitten[0]!, e.schwelle.h / 2, 'Schwelle im Querschnitt', -600, 400);
+  s.mass(-300, 0, -300, H, 350, `lichte Höhe ${m(H)}`);
+  if (nJ >= 2) s.mass(mitten[0]!, -250, mitten[1]!, -250, -200, `e = ${m(eAbst)}`);
+  s.mass(0, -250, B, -250, -520, m(B));
   return s.svg();
 }
 
-function zeichneGrundriss(L: number, B: number, nJ: number, eAbst: number, n: number, a: number, bp: number): string {
+function zeichneGrundriss(L: number, B: number, nJ: number, eAbst: number, n: number, a: number, bp: number, titan = false): string {
   const s = new Skizze();
   s.poly([[0, 0], [L, 0], [L, B], [0, B]], 'rgba(0,51,153,.06)', FARBE.mass, 1, 'stroke-dasharray="6 4"');
   for (let j = 0; j < nJ; j++) {
     const y = eAbst / 2 + j * eAbst;
     s.rect(0, y - 60, L, 120, FARBE.holz2);
-    for (let i = 0; i < n; i++) s.rect(i * a, y - bp / 2, bp, bp, FARBE.holz);
+    for (let i = 0; i < n; i++) {
+      const xm = n === 1 ? L / 2 : i * a + bp / 2;
+      if (titan) titanOben(s, xm, y);
+      else s.rect(xm - bp / 2, y - bp / 2, bp, bp, FARBE.holz);
+    }
   }
   s.mass(0, 0, L, 0, -300, m(L));
   s.mass(0, 0, 0, B, 300, m(B));

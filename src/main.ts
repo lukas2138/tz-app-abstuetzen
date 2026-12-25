@@ -29,7 +29,7 @@ interface Zustand {
   ausfuehrung: Record<ArtId, Ausfuehrung>;
 }
 
-const ARTEN_IDS = ['decke', 'kreuz', 'wand', 'spreize', 'schraeg', 'pkw'] as const;
+const ARTEN_IDS = ['decke', 'kreuz', 'wand', 'spreize', 'schraeg', 'pkw', 'oeffnung'] as const;
 
 function laden(): Zustand {
   const z: Zustand = {
@@ -307,11 +307,13 @@ function ergebnisHtml(r: Rechnung, zus: Zusatz): string {
   const info = e.hinweise.filter((h) => h.stufe === 'info');
   const art = ARTEN.find((a) => a.id === zustand.art)!;
   const datum = new Date().toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
+  /** nur Maßprüfungen, kein Lastnachweis (Fenster- und Türsicherung) */
+  const konstruktiv = e.nachweise.length > 0 && e.nachweise.every((x) => x.art === 'Geometrie');
   return `
   <header class="druckkopf"><div><strong>Montageplan Abstützung</strong> – ${esc(art.titel)}</div><div>${esc(zustand.einsatz || 'Einsatzstelle: ____________________')}</div><div>${esc(datum)}</div></header>
   <section class="status ${ok ? 'ok' : 'nok'}">
-    <strong>${trag ? (trag.ok ? `✔ Tragfähigkeit ermittelt: ${esc(trag.text)}` : '✖ Nicht nachweisbar – so nicht bauen') : ok ? '✔ Alle Nachweise erfüllt' : '✖ Nicht nachgewiesen – so nicht bauen'}</strong>
-    <span>${esc(e.titel)} · höchste Ausnutzung ${Number.isFinite(etaMax) ? Math.round(etaMax * 100) : '∞'} %</span>
+    <strong>${trag ? (trag.ok ? `✔ Tragfähigkeit ermittelt: ${esc(trag.text)}` : '✖ Nicht nachweisbar – so nicht bauen') : ok ? (konstruktiv ? '✔ Maße passen – konstruktive Sicherung ohne Lastnachweis' : '✔ Alle Nachweise erfüllt') : '✖ Nicht nachgewiesen – so nicht bauen'}</strong>
+    <span>${esc(e.titel)}${konstruktiv ? '' : ` · höchste Ausnutzung ${Number.isFinite(etaMax) ? Math.round(etaMax * 100) : '∞'} %`}</span>
   </section>
   ${fehler.length ? `<section class="meldungen fehler">${fehler.map((h) => `<p>✖ ${esc(h.text)}</p>`).join('')}</section>` : ''}
   ${warn.length ? `<section class="meldungen warnung">${warn.map((h) => `<p>⚠ ${esc(h.text)}</p>`).join('')}</section>` : ''}
