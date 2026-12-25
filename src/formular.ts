@@ -21,7 +21,22 @@ export interface Gruppe {
   titel: string;
   felder: Feld[];
   hinweis?: string;
+  /** Gruppe nur anzeigen, wenn Bedingung erfüllt */
+  wenn?: (w: Record<string, Wert>) => boolean;
 }
+
+/** Last bekannt (bemessen) – im Gegensatz zu „Tragfähigkeit ermitteln“ (Issue #4) */
+export const lastBekannt = (w: Record<string, Wert>): boolean => w.modus !== 'tragfaehigkeit';
+
+const ziel = (fest: Feld | null, hinweis: string): Gruppe => ({
+  titel: 'Berechnungsziel',
+  hinweis,
+  felder: [
+    { id: 'modus', label: 'Berechnungsziel', typ: 'auswahl', standard: 'bemessen', optionen: [['bemessen', 'Last bekannt – Abstützung bemessen'], ['tragfaehigkeit', 'Last unbekannt – Tragfähigkeit ermitteln']] },
+    ...(fest ? [{ ...fest, wenn: (w: Record<string, Wert>) => !lastBekannt(w) && (fest.wenn ? fest.wenn(w) : true) }] : []),
+  ],
+});
+const ZIEL_HINWEIS = 'Bei unbekannter Last wird der Aufbau festgelegt und die größte aufnehmbare Last ermittelt. Die Last wird dabei vollständig als veränderliche Last angesetzt (γ = 1,5) – das liegt für jede Zusammensetzung auf der sicheren Seite.'
 
 export type ArtId = 'decke' | 'kreuz' | 'wand' | 'spreize' | 'schraeg';
 
@@ -48,6 +63,7 @@ export const HOLZ: Gruppe = {
 
 export const LAST: Gruppe = {
   titel: 'Lastermittlung Decke',
+  wenn: lastBekannt,
   hinweis: 'Wichten nach Handbuch (Beton/Mauerwerk bis 25 kN/m³). Faustregel FEMA/Handbuch: Massivbau – 2 intakte Geschosse tragen 1 zerstörtes; Holz-/Stahlskelettbau – 1 intaktes Geschoss trägt 1 zerstörtes. Aufliegender Schutt kommt hinzu.',
   felder: [
     { id: 'deckenart', label: 'Deckenart', typ: 'auswahl', standard: 'stb', optionen: [['stb', 'Stahlbeton-Massivdecke'], ['holz', 'Holzbalkendecke / Fertigteildecke (Eigenlast eingeben)']] },
@@ -74,6 +90,7 @@ const UNTERGRUND: Feld[] = [
 
 export const FORMULARE: Record<ArtId, Gruppe[]> = {
   decke: [
+    ziel({ id: 'fest', label: 'Stützen je Joch (fest)', typ: 'zahl', standard: 3, min: 2, max: 60, schritt: 1, hilfe: 'Bei EGS-Türmen ergibt sich das Turmraster aus dem Abstand.', wenn: (w) => w.system !== 'egs' }, ZIEL_HINWEIS),
     {
       titel: 'Raum und Abstützbereich',
       felder: [
@@ -100,8 +117,10 @@ export const FORMULARE: Record<ArtId, Gruppe[]> = {
     HOLZ,
   ],
   kreuz: [
+    ziel(null, ZIEL_HINWEIS + ' Stapelgröße „automatisch“ = größter Stapel, der mit der Holzlänge möglich ist.'),
     {
       titel: 'Last auf den Stapel',
+      wenn: lastBekannt,
       felder: [
         { id: 'lastart', label: 'Lastangabe', typ: 'auswahl', standard: 'flaeche', optionen: [['flaeche', 'aus Lastermittlung × Einzugsfläche'], ['direkt', 'Einzellast direkt (z. B. Stütze, Tabelle Pendelstützen)']] },
         { id: 'einzug', label: 'Einzugsfläche', typ: 'zahl', einheit: 'm²', standard: 6, min: 0.1, max: 200, schritt: 0.1, wenn: (w) => w.lastart === 'flaeche' },
@@ -123,17 +142,18 @@ export const FORMULARE: Record<ArtId, Gruppe[]> = {
     HOLZ,
   ],
   wand: [
+    ziel({ id: 'festBoecke', label: 'Anzahl Böcke (fest)', typ: 'zahl', standard: 4, min: 1, max: 100, schritt: 1 }, ZIEL_HINWEIS + ' Ergebnis: aufnehmbare Horizontalkraft je Bock und Kippmoment je m Wand.'),
     {
       titel: 'Wand',
       felder: [
         { id: 'wandHoehe', label: 'Wandhöhe über Gelände', typ: 'zahl', einheit: 'm', standard: 6, min: 1, max: 25, schritt: 0.05 },
         { id: 'wandDicke', label: 'Wanddicke (tragend)', typ: 'zahl', einheit: 'cm', standard: 36.5, min: 10, max: 100, schritt: 0.5, hilfe: 'Handbuch: Außenwände Altbau 36–50 cm, tragende Innenwände 24 cm' },
         { id: 'wandBreite', label: 'abzustützende Wandbreite', typ: 'zahl', einheit: 'm', standard: 4, min: 0.5, max: 60, schritt: 0.05 },
-        { id: 'wichte', label: 'Baustoff', typ: 'auswahl', standard: '25', optionen: [['25', 'Mauerwerk / Beton (Handbuch: bis 25 kN/m³)'], ['10', 'Holz (Handbuch: bis 10 kN/m³)']] },
-        { id: 'auslenkung', label: 'Schiefstellung am Wandkopf', typ: 'zahl', einheit: 'cm', standard: 5, min: 0, max: 100, schritt: 0.5, hilfe: 'mit Lot/Theodolit messen; nach außen gerichtet' },
-        { id: 'windzone', label: 'Windzone (DIN EN 1991-1-4/NA)', typ: 'auswahl', standard: '2', optionen: [['1', 'WZ 1'], ['2', 'WZ 2'], ['3', 'WZ 3'], ['4', 'WZ 4']], hilfe: 'Binnenland. Küste/Inseln/Höhenlagen > 800 m: Fachplaner.' },
-        { id: 'gebaeudehoehe', label: 'Gebäudehöhe', typ: 'zahl', einheit: 'm', standard: 9, min: 1, max: 25, schritt: 0.5 },
-        { id: 'cp', label: 'Lage der Wand', typ: 'auswahl', standard: 'gebaeude', optionen: [['gebaeude', 'Außenwand eines Gebäudes (c_p,net 1,6)'], ['freistehend', 'freistehende Wand / Giebel (c_p,net 3,4)'], ['keiner', 'kein Wind (geschützt)']] },
+        { id: 'wichte', label: 'Baustoff', typ: 'auswahl', standard: '25', optionen: [['25', 'Mauerwerk / Beton (Handbuch: bis 25 kN/m³)'], ['10', 'Holz (Handbuch: bis 10 kN/m³)']], wenn: lastBekannt },
+        { id: 'auslenkung', label: 'Schiefstellung am Wandkopf', typ: 'zahl', einheit: 'cm', standard: 5, min: 0, max: 100, schritt: 0.5, hilfe: 'mit Lot/Theodolit messen; nach außen gerichtet', wenn: lastBekannt },
+        { id: 'windzone', label: 'Windzone (DIN EN 1991-1-4/NA)', typ: 'auswahl', standard: '2', optionen: [['1', 'WZ 1'], ['2', 'WZ 2'], ['3', 'WZ 3'], ['4', 'WZ 4']], hilfe: 'Binnenland. Küste/Inseln/Höhenlagen > 800 m: Fachplaner.', wenn: lastBekannt },
+        { id: 'gebaeudehoehe', label: 'Gebäudehöhe', typ: 'zahl', einheit: 'm', standard: 9, min: 1, max: 25, schritt: 0.5, wenn: lastBekannt },
+        { id: 'cp', label: 'Lage der Wand', typ: 'auswahl', standard: 'gebaeude', optionen: [['gebaeude', 'Außenwand eines Gebäudes (c_p,net 1,6)'], ['freistehend', 'freistehende Wand / Giebel (c_p,net 3,4)'], ['keiner', 'kein Wind (geschützt)']], wenn: lastBekannt },
       ],
     },
     {
@@ -155,6 +175,7 @@ export const FORMULARE: Record<ArtId, Gruppe[]> = {
     HOLZ,
   ],
   spreize: [
+    ziel({ id: 'festAnzahl', label: 'Anzahl Spreizen (fest)', typ: 'zahl', standard: 3, min: 1, max: 100, schritt: 1 }, ZIEL_HINWEIS + ' Ergebnis: aufnehmbare Horizontalkraft je Spreize.'),
     {
       titel: 'Wände',
       felder: [
@@ -162,11 +183,11 @@ export const FORMULARE: Record<ArtId, Gruppe[]> = {
         { id: 'wandHoehe', label: 'Höhe der abzustützenden Wand', typ: 'zahl', einheit: 'm', standard: 9, min: 1, max: 25, schritt: 0.05 },
         { id: 'wandDicke', label: 'Wanddicke', typ: 'zahl', einheit: 'cm', standard: 36.5, min: 10, max: 100, schritt: 0.5 },
         { id: 'wandBreite', label: 'abzustützende Wandbreite', typ: 'zahl', einheit: 'm', standard: 6, min: 0.5, max: 60, schritt: 0.05 },
-        { id: 'wichte', label: 'Baustoff', typ: 'auswahl', standard: '25', optionen: [['25', 'Mauerwerk / Beton (bis 25 kN/m³)'], ['10', 'Holz (bis 10 kN/m³)']] },
-        { id: 'auslenkung', label: 'Schiefstellung am Wandkopf', typ: 'zahl', einheit: 'cm', standard: 3, min: 0, max: 100, schritt: 0.5 },
-        { id: 'windzone', label: 'Windzone', typ: 'auswahl', standard: '2', optionen: [['1', 'WZ 1'], ['2', 'WZ 2'], ['3', 'WZ 3'], ['4', 'WZ 4']] },
-        { id: 'gebaeudehoehe', label: 'Gebäudehöhe', typ: 'zahl', einheit: 'm', standard: 9, min: 1, max: 25, schritt: 0.5 },
-        { id: 'cp', label: 'Lage der Wand', typ: 'auswahl', standard: 'freistehend', optionen: [['gebaeude', 'Außenwand eines Gebäudes (c_p,net 1,6)'], ['freistehend', 'freigelegter Giebel (c_p,net 3,4)'], ['keiner', 'kein Wind']] },
+        { id: 'wichte', label: 'Baustoff', typ: 'auswahl', standard: '25', optionen: [['25', 'Mauerwerk / Beton (bis 25 kN/m³)'], ['10', 'Holz (bis 10 kN/m³)']], wenn: lastBekannt },
+        { id: 'auslenkung', label: 'Schiefstellung am Wandkopf', typ: 'zahl', einheit: 'cm', standard: 3, min: 0, max: 100, schritt: 0.5, wenn: lastBekannt },
+        { id: 'windzone', label: 'Windzone', typ: 'auswahl', standard: '2', optionen: [['1', 'WZ 1'], ['2', 'WZ 2'], ['3', 'WZ 3'], ['4', 'WZ 4']], wenn: lastBekannt },
+        { id: 'gebaeudehoehe', label: 'Gebäudehöhe', typ: 'zahl', einheit: 'm', standard: 9, min: 1, max: 25, schritt: 0.5, wenn: lastBekannt },
+        { id: 'cp', label: 'Lage der Wand', typ: 'auswahl', standard: 'freistehend', optionen: [['gebaeude', 'Außenwand eines Gebäudes (c_p,net 1,6)'], ['freistehend', 'freigelegter Giebel (c_p,net 3,4)'], ['keiner', 'kein Wind']], wenn: lastBekannt },
       ],
     },
     {
@@ -188,6 +209,7 @@ export const FORMULARE: Record<ArtId, Gruppe[]> = {
     HOLZ,
   ],
   schraeg: [
+    ziel({ id: 'fest', label: 'Stempel je Reihe (fest)', typ: 'zahl', standard: 3, min: 2, max: 40, schritt: 1 }, ZIEL_HINWEIS),
     {
       titel: 'Schräge Platte',
       felder: [

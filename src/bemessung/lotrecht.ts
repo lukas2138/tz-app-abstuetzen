@@ -35,6 +35,8 @@ export interface LotrechtEingabe {
   nachbeben: boolean;
   /** zulässige Last je Schalungsstütze in kN (Herstellerangabe, Handbuch: 20 kN) */
   schalungZul: number;
+  /** feste Aufteilung (Last unbekannt): Stützen je Joch; bei EGS > 0 = Turmraster nur aus dem Abstand */
+  fest?: number;
 }
 
 interface Feld {
@@ -109,10 +111,13 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
   };
 
   let feld = pruefe(2);
-  const max = Math.max(2, Math.ceil(e.laenge / Math.max(bp, 1)) + 1);
-  for (let n = 2; n <= max; n++) {
-    feld = pruefe(n);
-    if (feld.nachweise.every((x) => x.ed <= x.rd)) break;
+  if (e.fest && e.fest >= 2) feld = pruefe(Math.round(e.fest));
+  else {
+    const max = Math.max(2, Math.ceil(e.laenge / Math.max(bp, 1)) + 1);
+    for (let n = 2; n <= max; n++) {
+      feld = pruefe(n);
+      if (feld.nachweise.every((x) => x.ed <= x.rd)) break;
+    }
   }
 
   // Joche
@@ -235,6 +240,8 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
     bohrungen: bohr,
     montage,
     zeichnungen,
+    werte: { stuetzenJeJoch: feld.n, joche: nJ, stuetzen: nGesamt, NdStuetze: feld.NdStuetze, NkStuetze: feld.NkStuetze },
+    baugruppen: istHolz ? [{ name: 'Joch vormontiert: Unterzug mit Stempeln', anzahl: nJ, teile: [{ pos: 'U', anzahl: 1 }, { pos: 'S', anzahl: feld.n }] }] : [],
   };
 }
 
@@ -245,7 +252,7 @@ function berechneEgs(e: LotrechtEingabe): Ergebnis {
   const lastK = e.last.ek * flaeche; // kN
   const nx = Math.max(1, Math.ceil(e.laenge / e.jochabstand));
   const ny = Math.max(1, Math.ceil(e.breite / e.jochabstand));
-  let nT = Math.max(nx * ny, Math.ceil(lastK / turmKn));
+  let nT = e.fest ? nx * ny : Math.max(nx * ny, Math.ceil(lastK / turmKn));
   let gx = nx;
   let gy = ny;
   while (gx * gy < nT) {
@@ -295,6 +302,7 @@ function berechneEgs(e: LotrechtEingabe): Ergebnis {
       'Kantholz als Unterzug zwischen Gewindefußplatte und Bauteil einlegen, aufspindeln bis zum Kraftschluss.',
       'Kein Material werfen, nichts auf dem Gerüst ablegen.',
     ],
+    werte: { tuerme: nT },
     zeichnungen: [{ titel: 'Grundriss – Turmraster', svg: zeichneGrundriss(e.laenge, e.breite, gy, e.breite / gy, gx, gx > 1 ? (e.laenge - turmB) / (gx - 1) : 0, turmB) }],
   };
 }

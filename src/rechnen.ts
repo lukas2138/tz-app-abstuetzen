@@ -7,7 +7,8 @@ import { GAMMA_G, GAMMA_Q, type HolzId, type Kled, type Nkl, type NutzlastId } f
 import { berechneSchraeg } from './bemessung/schraeg';
 import { berechneSpreize } from './bemessung/spreize';
 import { berechneStrebe } from './bemessung/strebe';
-import type { Ergebnis } from './bemessung/typen';
+import { kN, zahl, type Ergebnis, type Kennwert } from './bemessung/typen';
+import { groessteLast } from './bemessung/tragfaehigkeit';
 import type { ArtId, Wert } from './formular';
 
 const z = (w: Record<string, Wert>, k: string): number => {
@@ -40,48 +41,94 @@ export function lastAus(w: Record<string, Wert>): Flaechenlast {
   return l;
 }
 
-export function rechne(art: ArtId, w: Record<string, Wert>): { ergebnis: Ergebnis; last?: Flaechenlast } {
+export interface Tragfaehigkeit {
+  /** Tragfähigkeit ermittelt (false: schon ohne Last nicht nachweisbar) */
+  ok: boolean;
+  /** Kurztext, z. B. „q ≤ 12,3 kN/m²“ */
+  text: string;
+  kennwerte: Kennwert[];
+}
+
+export interface Rechnung {
+  ergebnis: Ergebnis;
+  last?: Flaechenlast;
+  /** nur bei „Last unbekannt – Tragfähigkeit ermitteln“ (Issue #4) */
+  tragfaehigkeit?: Tragfaehigkeit;
+}
+
+/** Flächen- oder Einzellast, vollständig als veränderliche Last (Tragfähigkeit) */
+const nurQ = (q: number): Flaechenlast => ({ gk: 0, qk: q, ek: q, ed: GAMMA_Q * q, aufschluesselung: [{ name: 'Last unbekannt – als veränderliche Last angesetzt', wert: q }] });
+
+export function rechne(art: ArtId, w: Record<string, Wert>): Rechnung {
   const h = holzAngaben(w);
   const nachbeben = w.nachbeben === true;
+  const tf = w.modus === 'tragfaehigkeit';
+  const fest = Math.round(z(w, 'fest'));
+
   if (art === 'decke') {
-    const last = lastAus(w);
-    const rundholz = w.system === 'holz' && w.stempelForm === 'rund';
-    const ergebnis = berechneLotrecht({
-      system: s(w, 'system') as LotrechtSystem,
-      lichteHoehe: mm(w, 'lichteHoehe'),
-      laenge: mm(w, 'laenge'),
-      breite: mm(w, 'breite'),
-      jochabstand: mm(w, 'jochabstand'),
-      last,
-      ...h,
-      stempel: rundholz ? rund(cmmm(w, 'stempelB')) : rechteck(cmmm(w, 'stempelB'), cmmm(w, 'stempelH')),
-      unterzug: { b: cmmm(w, 'unterzugB'), h: cmmm(w, 'unterzugH') },
-      schwelle: { b: cmmm(w, 'schwelleB'), h: cmmm(w, 'schwelleH') },
-      keilmass: z(w, 'keilmass'),
-      untergrund: s(w, 'untergrund') as 'beton' | 'boden',
-      bodenSigmaRd: z(w, 'sigma'),
-      nachbeben,
-      schalungZul: z(w, 'schalungZul'),
-    });
-    return { ergebnis, last };
+    const ein = (last: Flaechenlast): Ergebnis => {
+      const rundholz = w.system === 'holz' && w.stempelForm === 'rund';
+      return berechneLotrecht({
+        system: s(w, 'system') as LotrechtSystem,
+        lichteHoehe: mm(w, 'lichteHoehe'),
+        laenge: mm(w, 'laenge'),
+        breite: mm(w, 'breite'),
+        jochabstand: mm(w, 'jochabstand'),
+        last,
+        ...h,
+        stempel: rundholz ? rund(cmmm(w, 'stempelB')) : rechteck(cmmm(w, 'stempelB'), cmmm(w, 'stempelH')),
+        unterzug: { b: cmmm(w, 'unterzugB'), h: cmmm(w, 'unterzugH') },
+        schwelle: { b: cmmm(w, 'schwelleB'), h: cmmm(w, 'schwelleH') },
+        keilmass: z(w, 'keilmass'),
+        untergrund: s(w, 'untergrund') as 'beton' | 'boden',
+        bodenSigmaRd: z(w, 'sigma'),
+        nachbeben,
+        schalungZul: z(w, 'schalungZul'),
+        fest: tf ? (w.system === 'egs' ? 1 : Math.max(2, fest)) : undefined,
+      });
+    };
+    if (!tf) {
+      const last = lastAus(w);
+      return { ergebnis: ein(last), last };
+    }
+    const flaeche = z(w, 'laenge') * z(w, 'breite');
+    return grenze((q) => ein(nurQ(q)), 1, (q) => ({
+      text: `q ≤ ${zahl(q)} kN/m²`,
+      kennwerte: [
+        { name: 'aufnehmbare Flächenlast (Gebrauchslast g + q)', wert: `${zahl(q)} kN/m²` },
+        { name: 'entspricht auf der Abstützfläche', wert: `${zahl(q * flaeche, 1)} kN auf ${zahl(flaeche, 2)} m²` },
+      ],
+    }), (q) => nurQ(q));
   }
+
   if (art === 'kreuz') {
-    const last = lastAus(w);
-    const flaeche = w.lastart === 'flaeche';
-    const gk = flaeche ? last.gk * z(w, 'einzug') : z(w, 'gk');
-    const qk = flaeche ? last.qk * z(w, 'einzug') : z(w, 'qk');
-    const ergebnis = berechneKreuzstapel({
-      gk, qk, ...h,
-      b: cmmm(w, 'kB'), h: cmmm(w, 'kH'),
-      holzLaenge: mm(w, 'holzLaenge'),
-      hoehe: mm(w, 'hoehe'),
-      untergrund: s(w, 'untergrund') as 'beton' | 'boden',
-      bodenSigmaRd: z(w, 'sigma'),
-      nFest: Number(w.nFest),
-    });
-    if (flaeche) ergebnis.kennwerte.unshift({ name: 'Einzugsfläche × Flächenlast', wert: `${z(w, 'einzug')} m² × (${last.gk.toFixed(2)} + ${last.qk.toFixed(2)}) kN/m²` });
-    return { ergebnis, last: flaeche ? last : undefined };
+    const ue = Math.max(cmmm(w, 'kB'), 100);
+    const nMax = Math.max(2, Math.min(10, Math.floor((mm(w, 'holzLaenge') - 2 * ue) / Math.max(cmmm(w, 'kB'), 1))));
+    const ein = (gk: number, qk: number): Ergebnis =>
+      berechneKreuzstapel({
+        gk, qk, ...h,
+        b: cmmm(w, 'kB'), h: cmmm(w, 'kH'),
+        holzLaenge: mm(w, 'holzLaenge'),
+        hoehe: mm(w, 'hoehe'),
+        untergrund: s(w, 'untergrund') as 'beton' | 'boden',
+        bodenSigmaRd: z(w, 'sigma'),
+        nFest: tf && Number(w.nFest) < 2 ? nMax : Number(w.nFest),
+      });
+    if (!tf) {
+      const last = lastAus(w);
+      const flaecheL = w.lastart === 'flaeche';
+      const gk = flaecheL ? last.gk * z(w, 'einzug') : z(w, 'gk');
+      const qk = flaecheL ? last.qk * z(w, 'einzug') : z(w, 'qk');
+      const ergebnis = ein(gk, qk);
+      if (flaecheL) ergebnis.kennwerte.unshift({ name: 'Einzugsfläche × Flächenlast', wert: `${z(w, 'einzug')} m² × (${last.gk.toFixed(2)} + ${last.qk.toFixed(2)}) kN/m²` });
+      return { ergebnis, last: flaecheL ? last : undefined };
+    }
+    return grenze((F) => ein(0, F), 10, (F) => ({
+      text: `F ≤ ${zahl(F, 1)} kN`,
+      kennwerte: [{ name: 'aufnehmbare Last auf den Stapel (Gebrauchslast)', wert: `${zahl(F, 1)} kN` }],
+    }));
   }
+
   const wand = {
     hoehe: mm(w, 'wandHoehe'),
     dicke: cmmm(w, 'wandDicke'),
@@ -92,9 +139,10 @@ export function rechne(art: ArtId, w: Record<string, Wert>): { ergebnis: Ergebni
     gebaeudehoeheM: z(w, 'gebaeudehoehe'),
     cp: s(w, 'cp') as CpId,
   };
+
   if (art === 'wand') {
-    return {
-      ergebnis: berechneStrebe({
+    const ein = (momentD?: number): Ergebnis =>
+      berechneStrebe({
         wand,
         breite: mm(w, 'wandBreite'),
         anschluss: [mm(w, 'h1'), mm(w, 'h2'), mm(w, 'h3')],
@@ -106,12 +154,27 @@ export function rechne(art: ArtId, w: Record<string, Wert>): { ergebnis: Ergebni
         bolzenD: Number(w.bolzen),
         bodenSigmaRd: z(w, 'sigma'),
         bockAbstandMax: mm(w, 'bockAbstand'),
-      }),
-    };
+        bockFest: tf ? Math.max(1, Math.round(z(w, 'festBoecke'))) : undefined,
+        momentD,
+      });
+    if (!tf) return { ergebnis: ein() };
+    return grenze(ein, 1, (mD, e) => {
+      const hk = (e.werte?.sumHd ?? 0) / GAMMA_Q;
+      const streben = Object.keys(e.werte ?? {}).filter((k) => /^Hd\d$/.test(k)).sort();
+      return {
+        text: `H ≤ ${kN(hk)} je Bock`,
+        kennwerte: [
+          { name: 'aufnehmbare Horizontalkraft je Bock (Gebrauchslast)', wert: kN(hk) },
+          ...(streben.length > 1 ? streben.map((k) => ({ name: `davon Strebe ${k.slice(2)}`, wert: kN((e.werte?.[k] ?? 0) / GAMMA_Q) })) : []),
+          { name: 'aufnehmbares Kippmoment je m Wand (Gebrauchslast)', wert: `${zahl(mD / GAMMA_Q, 2)} kNm/m` },
+        ],
+      };
+    });
   }
+
   if (art === 'spreize') {
-    return {
-      ergebnis: berechneSpreize({
+    const ein = (momentD?: number): Ergebnis =>
+      berechneSpreize({
         wand,
         abstand: mm(w, 'abstand'),
         breite: mm(w, 'wandBreite'),
@@ -126,12 +189,24 @@ export function rechne(art: ArtId, w: Record<string, Wert>): { ergebnis: Ergebni
         streich: { b: cmmm(w, 'streichB'), t: cmmm(w, 'streichT') },
         bolzenD: Number(w.bolzen),
         verschwertet: w.verschwertet === true,
-      }),
-    };
+        anzahlFest: tf ? Math.max(1, Math.round(z(w, 'festAnzahl'))) : undefined,
+        momentD,
+      });
+    if (!tf) return { ergebnis: ein() };
+    return grenze(ein, 1, (mD, e) => {
+      const hk = (e.werte?.Hges ?? 0) / GAMMA_Q;
+      return {
+        text: `H ≤ ${kN(hk)} je Spreize`,
+        kennwerte: [
+          { name: 'aufnehmbare Horizontalkraft je Spreize (Gebrauchslast)', wert: kN(hk) },
+          { name: 'aufnehmbares Kippmoment je m Wand (Gebrauchslast)', wert: `${zahl(mD / GAMMA_Q, 2)} kNm/m` },
+        ],
+      };
+    });
   }
-  const last = lastAus(w);
-  return {
-    ergebnis: berechneSchraeg({
+
+  const ein = (last: Flaechenlast): Ergebnis =>
+    berechneSchraeg({
       methode: s(w, 'methode') as 'lotrecht' | 'rechtwinklig',
       neigung: z(w, 'neigung'),
       hoeheUnten: mm(w, 'hoeheUnten'),
@@ -146,9 +221,38 @@ export function rechne(art: ArtId, w: Record<string, Wert>): { ergebnis: Ergebni
       keilmass: z(w, 'keilmass'),
       bolzenD: Number(w.bolzen),
       nachbeben,
-    }),
-    last,
-  };
+      fest: tf ? Math.max(2, fest) : undefined,
+    });
+  if (!tf) {
+    const last = lastAus(w);
+    return { ergebnis: ein(last), last };
+  }
+  return grenze((q) => ein(nurQ(q)), 1, (q) => ({
+    text: `q ≤ ${zahl(q)} kN/m² Plattenfläche`,
+    kennwerte: [{ name: 'aufnehmbare Last je m² Plattenfläche (Gebrauchslast)', wert: `${zahl(q)} kN/m²` }],
+  }), (q) => nurQ(q));
+}
+
+/** Grenzlastsuche und Aufbereitung des Ergebnisses bei der größten aufnehmbaren Last */
+function grenze(
+  f: (x: number) => Ergebnis,
+  start: number,
+  beschreibung: (x: number, e: Ergebnis) => { text: string; kennwerte: Kennwert[] },
+  lastBei?: (x: number) => Flaechenlast,
+): Rechnung {
+  const g = groessteLast(f, start);
+  if (!g) {
+    const ergebnis = f(start * 1e-6);
+    ergebnis.titel = `${ergebnis.titel} – nicht nachweisbar`;
+    ergebnis.hinweise.unshift({ stufe: 'fehler', text: 'Mit diesem Aufbau ist auch eine sehr kleine Last nicht nachweisbar. Die Meldungen unten nennen die Ursache (z. B. Handbuch-Mindestmaße, Geometrie).' });
+    return { ergebnis, tragfaehigkeit: { ok: false, text: 'nicht nachweisbar', kennwerte: [] } };
+  }
+  const b = beschreibung(g.wert, g.ergebnis);
+  const e = g.ergebnis;
+  e.titel = `${e.titel} – Tragfähigkeit ${b.text}`;
+  e.kennwerte.unshift(...b.kennwerte);
+  e.hinweise.unshift({ stufe: 'info', text: 'Tragfähigkeit bei unbekannter Last: Alle Nachweise und Pläne gelten für die angegebene größte Last (Ausnutzung des maßgebenden Nachweises 100 %). Die Last ist vollständig als veränderliche Last angesetzt (γ_Q = 1,5), Eigengewicht der Abstützung wie bei der Bemessung.' });
+  return { ergebnis: e, last: lastBei?.(g.wert), tragfaehigkeit: { ok: true, text: b.text, kennwerte: b.kennwerte } };
 }
 
 export const GAMMA = { G: GAMMA_G, Q: GAMMA_Q };

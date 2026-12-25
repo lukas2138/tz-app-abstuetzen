@@ -30,10 +30,15 @@ export interface SpreizeEingabe {
   bolzenD: number;
   /** zwei benachbarte Spreizen waagerecht verschwertet → seitliche Knicklänge = Abstand der Verschwertungspunkte */
   verschwertet: boolean;
+  /** feste Anzahl Spreizen (Last unbekannt) */
+  anzahlFest?: number;
+  /** Bemessungs-Kippmoment je m Wand in kNm/m statt aus der Wandlast (Last unbekannt) */
+  momentD?: number;
 }
 
 /** Erhöht die Anzahl der Spreizen (kleinerer Achsabstand), bis alle EC5-Nachweise erfüllt sind. */
 export function berechneSpreize(e: SpreizeEingabe): Ergebnis {
+  if (e.anzahlFest && e.anzahlFest >= 1) return berechneSpreizeIntern({ ...e, achsabstand: e.breite / Math.round(e.anzahlFest) });
   const start = Math.max(1, Math.ceil(e.breite / e.achsabstand));
   let r = berechneSpreizeIntern(e);
   for (let anz = start + 1; anz <= start + 40 && e.breite / anz >= 400; anz++) {
@@ -57,7 +62,7 @@ function berechneSpreizeIntern(e: SpreizeEingabe): Ergebnis {
 
   const wl = wandlast(e.wand);
   const Hw = e.wand.hoehe / 1000;
-  const mD = GAMMA_G * (wl.mSchief + wl.hMin * (Hw / 2)) + GAMMA_Q * (wl.w * Hw * Hw) / 2; // kNm/m
+  const mD = e.momentD ?? GAMMA_G * (wl.mSchief + wl.hMin * (Hw / 2)) + GAMMA_Q * (wl.w * Hw * Hw) / 2; // kNm/m
   const hs = spr ? [e.hoehe - e.versatz, e.hoehe, e.hoehe + e.versatz] : [e.hoehe];
   const sumH2 = hs.reduce((s, h) => s + (h / 1000) ** 2, 0);
   const anz = Math.max(1, Math.ceil(e.breite / e.achsabstand - 1e-9));
@@ -171,6 +176,11 @@ function berechneSpreizeIntern(e: SpreizeEingabe): Ergebnis {
       'Keile regelmäßig kontrollieren.',
     ],
     zeichnungen: [{ titel: 'Ansicht', svg: zeichne(e, xk, lStrebe) }],
+    werte: { anzahl: anz, Hges },
+    baugruppen: [
+      { name: 'Spreizbalken', anzahl: anz, teile: [{ pos: 'SP', anzahl: 1 }] },
+      { name: 'Streichbalken mit Mittelknagge', anzahl: 2 * anz, teile: [{ pos: 'SB', anzahl: 1 }, { pos: 'MK', anzahl: 1 }] },
+    ],
   };
 }
 

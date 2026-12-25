@@ -7,6 +7,7 @@ import { ausnutzung, gesamtOk, zahl, type Ergebnis } from './bemessung/typen';
 import type { Flaechenlast } from './bemessung/lasten';
 import { HAFTUNG, NACHWEIS_ERKLAERUNG, VERSCHNITT, fmtWert, holzbedarf } from './darstellung';
 import { PDF_DATEN_ABSTUETZUNG, datenEinbetten } from './pdfdaten';
+import { ausfuehrungEckdaten, standText, type AusfuehrungDaten, type Tabelle, type Zusatz } from './zusatz';
 
 export interface Skizzenbild {
   titel: string;
@@ -19,6 +20,10 @@ export interface Plan {
   last?: Flaechenlast;
   erstellt: Date;
   skizzen: Skizzenbild[];
+  /** Gewichte, Vormontage, Schnittplan (Issue #5) */
+  zusatz?: Zusatz;
+  /** Ausführungsstand (Issue #6) */
+  ausfuehrung?: AusfuehrungDaten;
 }
 
 const B = 595.28;
@@ -62,6 +67,7 @@ export function eckdaten(p: Plan): string {
     kennwerte: e.kennwerte,
     fehler: texte('fehler'),
     warnungen: texte('warnung'),
+    ...(p.ausfuehrung?.stand.erfasst ? { ausfuehrung: ausfuehrungEckdaten(p.ausfuehrung) } : {}),
   });
 }
 
@@ -235,10 +241,14 @@ export async function pdfErzeugen(p: Plan): Promise<Uint8Array> {
   }
   if (e.material.length) {
     z.titel('Materialliste');
+    const gw = p.zusatz?.gewichtSpalten;
     z.tabelle(
-      [{ titel: 'Pos.', b: 0.07 }, { titel: 'Bauteil', b: 0.27 }, { titel: 'Querschnitt', b: 0.16 }, { titel: 'Länge', b: 0.12, rechts: true }, { titel: 'Stück', b: 0.09, rechts: true }, { titel: 'Bemerkung', b: 0.29 }],
-      e.material.map((m) => [m.pos, m.bezeichnung, m.querschnitt, m.laenge > 0 ? `${zahl(m.laenge / 1000, 3)} m` : '–', m.anzahl > 0 ? String(m.anzahl) : 'n. B.', m.bemerkung ?? ''])
+      gw
+        ? [{ titel: 'Pos.', b: 0.06 }, { titel: 'Bauteil', b: 0.25 }, { titel: 'Querschnitt', b: 0.12 }, { titel: 'Länge', b: 0.1, rechts: true }, { titel: 'Stück', b: 0.07, rechts: true }, { titel: 'je Stück', b: 0.09, rechts: true }, { titel: 'gesamt', b: 0.09, rechts: true }, { titel: 'Bemerkung', b: 0.22 }]
+        : [{ titel: 'Pos.', b: 0.07 }, { titel: 'Bauteil', b: 0.27 }, { titel: 'Querschnitt', b: 0.16 }, { titel: 'Länge', b: 0.12, rechts: true }, { titel: 'Stück', b: 0.09, rechts: true }, { titel: 'Bemerkung', b: 0.29 }],
+      e.material.map((m, i) => [m.pos, m.bezeichnung, m.querschnitt, m.laenge > 0 ? `${zahl(m.laenge / 1000, 3)} m` : '–', m.anzahl > 0 ? String(m.anzahl) : 'n. B.', ...(gw ? gw[i] ?? ['–', '–'] : []), m.bemerkung ?? ''])
     );
+    if (p.zusatz) z.text(`Gewicht gesamt: Holz ${zahl(p.zusatz.gewichte.holz, 0)} kg, Stahlteile ${zahl(p.zusatz.gewichte.stahl, 0)} kg, zusammen ${zahl(p.zusatz.gewichte.summe, 0)} kg.`, { g: 9, fett: true });
     const holz = holzbedarf(e.material);
     if (holz.length) {
       z.titel('Holzbedarf je Querschnitt (ohne Verschnitt)');
@@ -249,9 +259,33 @@ export async function pdfErzeugen(p: Plan): Promise<Uint8Array> {
       z.text(VERSCHNITT, { g: 8, farbe: GRAU });
     }
   }
+  const tab = (t: Tabelle): void => {
+    z.titel(t.titel);
+    z.tabelle(t.spalten, t.zeilen);
+    if (t.hinweis) z.text(t.hinweis, { g: 8, farbe: GRAU });
+  };
+  if (p.zusatz?.vormontage) tab(p.zusatz.vormontage);
+  if (p.zusatz?.schnitt.length) {
+    for (const t of p.zusatz.schnitt) tab(t);
+    for (const t of p.zusatz.schnittText) z.text(t, { g: 8, farbe: GRAU });
+  }
   if (e.montage.length) {
     z.titel('Montageablauf');
     z.liste(e.montage, true);
+  }
+  const af = p.ausfuehrung;
+  if (af?.stand.erfasst) {
+    z.titel('Ausführungsstand');
+    z.text(standText(af.stand), { fett: true });
+    if (af.planstand) z.text(`Planstand: ${af.planstand}`);
+    if (af.gruppen.length) z.text(`Gruppen: ${af.gruppen.map((g) => (g.staerke ? `${g.name} (${g.staerke})` : g.name)).join(', ')}`);
+    if (af.abloesung.trim()) z.text(`Hinweise für die Ablösung: ${af.abloesung.trim()}`, { fett: true });
+    tab(af.schritte);
+    tab(af.material);
+    if (af.aenderungen.length) {
+      z.titel('Änderungen gegenüber dem Planstand');
+      z.tabelle([{ titel: 'Eingabe', b: 0.4 }, { titel: 'Planstand', b: 0.3 }, { titel: 'jetzt', b: 0.3 }], af.aenderungen.map((a) => [a.feld, a.alt, a.neu]));
+    }
   }
   if (e.nachweise.length) {
     z.titel('Nachweise', 70);

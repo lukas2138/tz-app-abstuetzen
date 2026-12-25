@@ -16,9 +16,21 @@ Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“**
 | Spreize / Sprengwerk | waagerechte Abstützung zwischen zwei Wänden |
 | Schräge Decke | lotrechte und Rechtwinkelmethode |
 
+## Planung und Einsatzführung
+
+- **Berechnungsziel**: „Last bekannt – Abstützung bemessen“ oder „Last unbekannt – Tragfähigkeit ermitteln“ – bei festgelegtem Aufbau
+  (Stützen je Joch, Stapelgröße, Böcke, Spreizen, Stempel) wird die größte Gebrauchslast gesucht, bei der alle Nachweise erfüllt sind
+  (Last vollständig veränderlich, γ = 1,5; auf drei Stellen abgerundet). `src/bemessung/tragfaehigkeit.ts`, `src/rechnen.ts`.
+- **Varianten und Variantenvergleich** je Abstützart, abweichende Werte hervorgehoben. `src/fuehrung.ts`.
+- **Gewichte** in der Materialliste (ρ_mean nach DIN EN 338 / EN 14080, NKL 3 mit 10 kN/m³, Stahl 7850 kg/m³), **Vormontage** mit Trägern
+  und Rundschlinge nach DIN EN 1492-2, **Holzlager** und **Schnittplan** (Best-Fit-Decreasing, Schnittfuge, Bestelllängen).
+  `src/gewicht.ts`, `src/schnitt.ts`, `src/zusatz.ts`.
+- **Ausführung**: Gruppen, Status je Montageschritt, Materialbereitstellung, Hinweise für die Ablösung, Planstände mit Änderungsliste.
+  Steht in PDF und ETB-Eintrag.
+
 ## Übergabe ans Einsatztagebuch
 
-- **„→ An ETB übergeben“**: Montageplan als PDF mit Eckdaten an die App „Einsatztagebuch“ auf demselben Gerät.
+- **„→ An ETB übergeben“**: Montageplan als PDF mit Eckdaten (samt Ausführungsstand, falls erfasst) an die App „Einsatztagebuch“ auf demselben Gerät.
 - **Verbindung zu einem anderen Gerät**: „⇆ Mit ETB verbinden“ koppelt die App über einen 6-stelligen Code mit dem Einsatztagebuch
   auf einem anderen PC (WebRTC über PeerJS, Internet nötig). „→ An ETB übergeben“ geht dann in dessen Posteingang.
   Ohne Internet, im selben WLAN: „Ohne Internet koppeln“ per QR-Code, Datei oder Handscanner in beide Richtungen.

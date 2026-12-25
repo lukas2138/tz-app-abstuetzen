@@ -31,6 +31,7 @@
       <ol class="inhalt">
         <li><a href="#ueberblick">Überblick</a></li>
         <li><a href="#bedienung">Bedienung</a></li>
+        <li><a href="#ziel">Berechnungsziel: Last bekannt oder unbekannt</a></li>
         <li><a href="#holz">Holz und Einsatzdauer</a></li>
         <li><a href="#last">Lastermittlung Decke</a></li>
         <li><a href="#decke">Decke lotrecht abstützen</a></li>
@@ -39,7 +40,11 @@
         <li><a href="#spreize">Spreize / Sprengwerk</a></li>
         <li><a href="#schraeg">Schräge Decke</a></li>
         <li><a href="#ergebnis">Das Ergebnis lesen</a></li>
+        <li><a href="#varianten">Varianten und Variantenvergleich</a></li>
+        <li><a href="#gewicht">Gewichte, Vormontage und Anschlagmittel</a></li>
+        <li><a href="#lager">Holzlager und Schnittplan</a></li>
         <li><a href="#drucken">Montageplan drucken / PDF</a></li>
+        <li><a href="#ausfuehrung">Ausführung: Gruppen, Fortschritt, Planstände, Ablösung</a></li>
         <li><a href="#etb">Übergabe an das Einsatztagebuch</a></li>
         <li><a href="#grundlagen">Rechengrundlagen</a></li>
         <li><a href="#darstellung">Darstellung hell/dunkel</a></li>
@@ -63,8 +68,13 @@
       <ul>
         <li><strong>„← Alle Apps“</strong> führt zur Übersicht der TZ-Apps.</li>
         <li><strong>„Anleitung“</strong> (auf dem Handy „?“) öffnet diese Seite.</li>
-        <li><strong>„Darstellung: Automatisch“</strong> schaltet zwischen hellem und dunklem Layout um (<a href="#darstellung">Abschnitt 14</a>).</li>
-        <li><strong>„⎙ Montageplan drucken / PDF“</strong> (auf dem Handy „⎙ PDF“) druckt das Ergebnis oder speichert es als PDF (<a href="#drucken">Abschnitt 11</a>).</li>
+        <li><strong>„Darstellung: Automatisch“</strong> schaltet zwischen hellem und dunklem Layout um (<a href="#darstellung">Abschnitt 19</a>).</li>
+        <li><strong>„⎙ Montageplan drucken / PDF“</strong> (auf dem Handy „⎙ PDF“) druckt das Ergebnis oder speichert es als PDF (<a href="#drucken">Abschnitt 15</a>).</li>
+      </ul>
+      <h3>Über dem Ergebnis</h3>
+      <ul>
+        <li><strong>„→ An ETB übergeben“</strong> und <strong>„⇆ Mit ETB verbinden“</strong> – siehe <a href="#etb">Übergabe an das Einsatztagebuch</a>.</li>
+        <li><strong>„▦ Holzlager“</strong> – vorhandene Hölzer und Einstellungen für Schnittplan und Gewichte (<a href="#lager">Holzlager</a>).</li>
       </ul>
       <h3>Abstützart wählen</h3>
       <p>Unter der Kopfzeile stehen die fünf Abstützarten als Kacheln: <strong>Decke</strong>, <strong>Kreuzstapel</strong>,
@@ -83,8 +93,39 @@
       </ul>
     </section>
 
+    <section class="karte" id="ziel">
+      <h2>3. Berechnungsziel: Last bekannt oder unbekannt</h2>
+      <p>Ganz oben in den Eingaben steht bei jeder Abstützart das Feld <strong>Berechnungsziel</strong>:</p>
+      <ul>
+        <li><strong>Last bekannt – Abstützung bemessen</strong> (Standard): Aus den Lastangaben bestimmt die App den Aufbau
+          (Anzahl Stützen, Stapelgröße, Böcke, Spreizen, Stempel) so, dass alle Nachweise erfüllt sind.</li>
+        <li><strong>Last unbekannt – Tragfähigkeit ermitteln</strong>: Der Aufbau wird festgelegt, die App ermittelt die
+          <strong>größte Last</strong>, die er aufnehmen kann. Festgelegt wird mit <strong>Stützen je Joch (fest)</strong> (Decke; bei
+          EGS-Türmen ergibt sich das Turmraster aus dem Abstand), der <strong>Stapelgröße</strong> (Kreuzstapel; „automatisch“ ist dann der
+          größte Stapel, den die Holzlänge zulässt, höchstens 10 × 10), <strong>Anzahl Böcke (fest)</strong> (Strebstütze),
+          <strong>Anzahl Spreizen (fest)</strong> (Sprengwerk) bzw. <strong>Stempel je Reihe (fest)</strong> (schräge Decke).
+          Die Lastangaben (Lastermittlung, Last auf den Stapel; bei Wänden Baustoff, Schiefstellung, Windzone, Gebäudehöhe und
+          Lage der Wand) werden dabei ausgeblendet.</li>
+      </ul>
+      <h3>Ergebnis bei unbekannter Last</h3>
+      <ul>
+        <li>Grüner Kasten <strong>„✔ Tragfähigkeit ermittelt: …“</strong> mit der aufnehmbaren Last als <strong>Gebrauchslast</strong>:
+          Decke – Flächenlast in kN/m² und die Summe auf der Abstützfläche; Kreuzstapel – Last in kN; Strebstütze – Horizontalkraft je Bock
+          (bei mehreren Streben auch je Strebe) und Kippmoment je m Wand; Sprengwerk – Horizontalkraft je Spreize und Kippmoment je m Wand;
+          schräge Decke – Last je m² Plattenfläche.</li>
+        <li>Skizzen, Zuschnitt, Materialliste und Nachweise gelten für genau diese größte Last; der maßgebende Nachweis ist dann zu 100 % ausgenutzt.</li>
+        <li>Roter Kasten <strong>„✖ Nicht nachweisbar – so nicht bauen“</strong>, wenn der Aufbau schon ohne nennenswerte Last nicht
+          nachweisbar ist (z. B. Handbuch-Mindestmaße, Schlankheit, Bockabstand). Die roten Meldungen nennen die Ursache.</li>
+      </ul>
+      <h3>So wird gerechnet</h3>
+      <p>Die Last wird gesteigert, bis der erste Nachweis (EC5, Handbuch, Boden) oder eine lastabhängige Handbuchregel nicht mehr erfüllt ist;
+        der Wert wird auf drei gültige Stellen <strong>abgerundet</strong>. Weil nicht bekannt ist, wie viel der Last ständig und wie viel
+        veränderlich ist, wird sie vollständig als veränderliche Last angesetzt (Teilsicherheitsbeiwert 1,5 statt 1,35) – das liegt für jede
+        Zusammensetzung auf der sicheren Seite. Das Eigengewicht der Abstützung selbst (z. B. des Spreizbalkens) wird wie bei der Bemessung berücksichtigt.</p>
+    </section>
+
     <section class="karte" id="holz">
-      <h2>3. Holz und Einsatzdauer</h2>
+      <h2>4. Holz und Einsatzdauer</h2>
       <p>Diese Gruppe gibt es bei allen Abstützarten.</p>
       <ul>
         <li><strong>Festigkeitsklasse:</strong> C24 (Nadelholz S10, entspricht der alten Güteklasse II), C30, GL24h
@@ -99,7 +140,7 @@
     </section>
 
     <section class="karte" id="last">
-      <h2>4. Lastermittlung Decke</h2>
+      <h2>5. Lastermittlung Decke</h2>
       <p>Bei Decke, Kreuzstapel und schräger Decke wird die Flächenlast in kN/m² ermittelt (bei der schrägen Decke je m²
         Plattenfläche).</p>
       <ul>
@@ -120,7 +161,7 @@
     </section>
 
     <section class="karte" id="decke">
-      <h2>5. Decke lotrecht abstützen</h2>
+      <h2>6. Decke lotrecht abstützen</h2>
       <h3>Raum und Abstützbereich</h3>
       <ul>
         <li><strong>System:</strong> Holzstützen / Schwelljoch, Schalungsstützen (EN 1065) oder EGS-Stütztürme.</li>
@@ -152,7 +193,7 @@
     </section>
 
     <section class="karte" id="kreuz">
-      <h2>6. Kreuzholzstapel</h2>
+      <h2>7. Kreuzholzstapel</h2>
       <p>Eingabegruppen: <strong>Last auf den Stapel</strong>, <strong>Stapel</strong>, Lastermittlung Decke, Holz und Einsatzdauer.</p>
       <ul>
         <li><strong>Lastangabe:</strong> aus Lastermittlung × Einzugsfläche (dann <strong>Einzugsfläche</strong> in m²) oder als
@@ -168,7 +209,7 @@
     </section>
 
     <section class="karte" id="wand">
-      <h2>7. Wand – Strebstütze</h2>
+      <h2>8. Wand – Strebstütze</h2>
       <h3>Wand</h3>
       <ul>
         <li><strong>Wandhöhe über Gelände</strong>, <strong>Wanddicke (tragend)</strong>, <strong>abzustützende Wandbreite</strong>,
@@ -201,7 +242,7 @@
     </section>
 
     <section class="karte" id="spreize">
-      <h2>8. Spreize / Sprengwerk</h2>
+      <h2>9. Spreize / Sprengwerk</h2>
       <ul>
         <li><strong>Wände:</strong> lichter Abstand der Wände, Höhe der abzustützenden Wand, Wanddicke, abzustützende Wandbreite,
           Baustoff, Schiefstellung am Wandkopf, Windzone, Gebäudehöhe, Lage der Wand.</li>
@@ -216,7 +257,7 @@
     </section>
 
     <section class="karte" id="schraeg">
-      <h2>9. Schräge Decke</h2>
+      <h2>10. Schräge Decke</h2>
       <p>Eingabegruppen: <strong>Schräge Platte</strong>, Querschnitte, Lastermittlung (je m² Plattenfläche), Holz und Einsatzdauer.</p>
       <ul>
         <li><strong>Methode:</strong> <em>Lotrechte Methode</em>, wenn die Platte noch rutschen kann (lotrechte Stempel, Platte
@@ -225,14 +266,14 @@
         <li><strong>Neigung der Platte</strong>, <strong>Höhe UK Platte am unteren Ende</strong>, <strong>Länge Abstützbereich
           entlang der Platte</strong>, <strong>Breite quer zur Falllinie</strong>, <strong>max. Abstand der Stützreihen</strong>.</li>
         <li>Querschnitte: Stempel (Breite = Maß in der Falllinie), Streichbalken, Schwelle / Treiblade, Keilmaß, Bolzen.</li>
-        <li>Die Last wird je m² Plattenfläche eingegeben (Abschnitt 4).</li>
+        <li>Die Last wird je m² Plattenfläche eingegeben (Abschnitt 5).</li>
         <li>Die App bestimmt die Stempel je Reihe, jede Stempellänge (lange Kante und Mittellinie) und die Gehrung am Kopf
           (lotrecht) bzw. am Fuß (rechtwinklig).</li>
       </ul>
     </section>
 
     <section class="karte" id="ergebnis">
-      <h2>10. Das Ergebnis lesen</h2>
+      <h2>11. Das Ergebnis lesen</h2>
       <ul>
         <li><strong>Grüner Kasten „✔ Alle Nachweise erfüllt“</strong> mit der höchsten Ausnutzung – oder <strong>roter Kasten
           „✖ Nicht nachgewiesen – so nicht bauen“</strong>.</li>
@@ -245,27 +286,118 @@
         <li><strong>Materialliste</strong> mit Positionen, Querschnitt, Zuschnittlänge, Stückzahl und darunter der
           <strong>Holzbedarf je Querschnitt</strong> (laufende Meter und m³, ohne Verschnitt – 10–15 % zuschlagen).
           „n. B.“ heißt: Menge nach Bedarf vor Ort.</li>
+        <li>Bei der Materialliste die Gewichte, danach <a href="#gewicht">Vormontage und Anschlagmittel</a> und der <a href="#lager">Schnittplan</a>.</li>
         <li><strong>Montageablauf</strong> – Reihenfolge der Arbeitsschritte.</li>
         <li><strong>Nachweise</strong> – jede Prüfung mit vorhandenem und zulässigem Wert, Quelle und Ausnutzungsbalken:
           grün bis 90 %, gelb bis 100 %, rot darüber.</li>
         <li><strong>Hinweise</strong> – Lastansatz und weitere Ausführungshinweise.</li>
+        <li>Darunter folgen der <a href="#varianten">Variantenvergleich</a> (sobald eine Variante gespeichert ist) und die Karte
+          <a href="#ausfuehrung">Ausführung</a>.</li>
+      </ul>
+    </section>
+
+    <section class="karte" id="varianten">
+      <h2>12. Varianten und Variantenvergleich</h2>
+      <p>Unter den Eingaben steht die Karte <strong>„Varianten und Planstände“</strong>. Damit lassen sich verschiedene
+        Konstruktionen (z. B. andere Querschnitte, Winkel oder Anzahlen) vergleichen.</p>
+      <ul>
+        <li><strong>Name der Variante</strong> eingeben und <strong>„＋ Als Variante speichern“</strong> tippen – gespeichert werden alle
+          Eingaben der gewählten Abstützart. Ohne Namen heißt sie „Variante 1“, „Variante 2“ …</li>
+        <li><strong>„Laden“</strong> übernimmt eine Variante in die Eingabe, „✕“ löscht sie (mit Rückfrage).</li>
+        <li>Rechts unter dem Ergebnis erscheint der <strong>Variantenvergleich</strong>: eine Spalte für die aktuelle Eingabe und je eine für
+          jede gespeicherte Variante (📌 = Planstand, siehe <a href="#ausfuehrung">Ausführung</a>). Zeilen: Ergebnis (nachgewiesen bzw.
+          Tragfähigkeit), höchste Ausnutzung, Holzbedarf, Gewicht Holz + Stahl, Hölzer (Stück), Bolzen/Gewindestangen (Stück) und alle
+          Werte aus „Ergebnis“. Zeilen mit abweichenden Werten sind gelb hinterlegt.</li>
+        <li>Varianten gelten je Abstützart und bleiben auf diesem Gerät gespeichert.</li>
+      </ul>
+    </section>
+
+    <section class="karte" id="gewicht">
+      <h2>13. Gewichte, Vormontage und Anschlagmittel</h2>
+      <ul>
+        <li>Die <strong>Materialliste</strong> zeigt je Position <strong>Gewicht je Stück</strong> und <strong>Gewicht gesamt</strong>,
+          darunter die Summe für Holz, Stahlteile und zusammen.</li>
+        <li>Holz wird mit der mittleren Rohdichte nach DIN EN 338 / EN 14080 gerechnet (C24 und GL24h 420 kg/m³, C30 460 kg/m³,
+          D30 640 kg/m³). Bei <strong>NKL 3</strong> (nasses oder frisches Holz) gilt der obere Handbuchwert 10 kN/m³ ≙ rund 1020 kg/m³ –
+          bewusst hoch, damit Träger und Hebemittel nicht zu knapp geplant werden.</li>
+        <li>Stahl: 7850 kg/m³; Bolzen als Vollstab mit Nenndurchmesser, Scheiben mit ihren Maßen. <strong>Nicht enthalten</strong> sind Muttern,
+          Keile, Lochband, Schrauben, Windrispenband, Schalungsstützen und EGS-Systemteile („–“ in der Gewichtsspalte).</li>
+        <li><strong>Vormontage und Anschlagmittel</strong> listet die Baugruppen, die vormontiert bewegt werden, z. B. „Joch vormontiert:
+          Unterzug mit Stempeln“, „Streichbalken mit Kopfknaggen“, „Treiblade mit Fußknaggen“, „Strebe“, „Spreizbalken“: Anzahl, Gewicht je Stück,
+          nötige <strong>Träger</strong> und die kleinste passende <strong>Rundschlinge nach DIN EN 1492-2</strong> – direkt angeschlagen und im
+          Schnürgang (Tragfähigkeit × 0,8). Kennfarben: violett 1 t, grün 2 t, gelb 3 t, grau 4 t, rot 5 t, braun 6 t, blau 8 t, orange 10 t.
+          Darunter steht das schwerste Einzelteil. Kreuzholzstapel werden aus Einzelhölzern gebaut und haben keine Baugruppen.</li>
+        <li>Die Zahl der Träger ergibt sich aus der <strong>Traglast je Einsatzkraft</strong> (Einstellung im Holzlager, vorbelegt 25 kg). Das ist
+          ein Einstellwert, <strong>kein Normwert</strong> – nach Gefährdungsbeurteilung und Lage vor Ort festlegen.</li>
+      </ul>
+    </section>
+
+    <section class="karte" id="lager">
+      <h2>14. Holzlager und Schnittplan</h2>
+      <h3>Holzlager</h3>
+      <p><strong>„▦ Holzlager“</strong> (über dem Ergebnis) bzw. <strong>„▦ Holzlager bearbeiten“</strong> (unter dem Schnittplan) öffnet das Lager.
+        Es gilt für alle Abstützarten und bleibt auf diesem Gerät gespeichert.</p>
+      <ul>
+        <li><strong>„＋ Holz hinzufügen“</strong> legt eine Zeile an (übernimmt die Maße der letzten Zeile): Breite und Höhe in cm (Reihenfolge egal),
+          Länge in m, Anzahl, Bemerkung. „✕“ entfernt die Zeile.</li>
+        <li><strong>Schnittfuge je Schnitt</strong> in mm (vorbelegt 4 mm) wird bei jedem Zuschnitt abgezogen.</li>
+        <li><strong>Bestelllängen</strong> in m, mit Semikolon getrennt (z. B. das Lieferprogramm des Händlers). Leer = nur das Lager verwenden.</li>
+        <li><strong>Traglast je Einsatzkraft</strong> in kg für die Zahl der Träger (siehe <a href="#gewicht">Gewichte</a>).</li>
+        <li><strong>„Schließen“</strong> beendet die Eingabe; das Ergebnis wird neu berechnet.</li>
+      </ul>
+      <h3>Schnittplan</h3>
+      <ul>
+        <li>Für jeden Holzquerschnitt der Materialliste werden die Zuschnitte verteilt: die längsten zuerst, jeweils in das Holz mit dem kleinsten
+          passenden Rest, sonst in ein neues – zuerst das kürzeste passende Lagerholz, dann die kürzeste passende Bestelllänge.
+          Das ist eine bewährte Näherung, nicht zwingend die kleinste mögliche Holzmenge.</li>
+        <li>Gleiche Schnittbilder sind zusammengefasst („4 ×“). Je Zeile: Herkunft (Lager oder Bestellung), Rohlänge, Zuschnitte mit Position
+          und Länge, Rest je Holz.</li>
+        <li>„fehlt“: Für diesen Zuschnitt gibt es weder im Lager noch bei den Bestelllängen ein ausreichend langes Holz – längeres Holz beschaffen
+          oder (nur wo zulässig) stoßen.</li>
+        <li>Unter jeder Tabelle: Bedarf, verwendete Lagerhölzer, zu bestellende Hölzer und Verschnitt.</li>
+        <li>Das Lager wird durch den Schnittplan nicht verändert – verbaute Hölzer bei Bedarf im Lager von Hand abziehen.</li>
       </ul>
     </section>
 
     <section class="karte" id="drucken">
-      <h2>11. Montageplan drucken / PDF</h2>
+      <h2>15. Montageplan drucken / PDF</h2>
       <p><strong>„⎙ Montageplan drucken / PDF“</strong> öffnet den Druckdialog des Browsers. Gedruckt wird nur das Ergebnis mit
         einem Kopf aus Abstützart, Einsatzstelle und Datum/Uhrzeit, immer schwarz auf weiß. Als „Drucker“ <em>„Als PDF
         speichern“</em> wählen, um eine PDF-Datei zu erhalten. Diese Anleitung lässt sich über „⎙ Drucken“ ebenfalls drucken.</p>
     </section>
 
+    <section class="karte" id="ausfuehrung">
+      <h2>16. Ausführung: Gruppen, Fortschritt, Planstände, Ablösung</h2>
+      <p>Unter dem Ergebnis steht die Karte <strong>„Ausführung“</strong> für Einsatzleitung, Einsatzabschnitt und Ablösung.</p>
+      <ul>
+        <li>Oben steht der <strong>Fortschritt</strong> („3 von 10 Montageschritten erledigt, 1 in Arbeit“) und wie viele Materialpositionen
+          noch nicht bereitgestellt sind.</li>
+        <li><strong>Gruppen:</strong> <strong>„＋ Gruppe hinzufügen“</strong> legt eine Gruppe an; Name (z. B. „B-Gruppe 1“) und Stärke
+          (z. B. „0/1/8/9“) eintragen, „✕“ löscht sie. Gruppen gelten für alle Abstützarten.</li>
+        <li><strong>Montageschritte:</strong> je Schritt Gruppe, Status (offen / in Arbeit / erledigt – erledigte Zeilen grün, laufende gelb) und
+          Bemerkung.</li>
+        <li><strong>Materialbereitstellung:</strong> je Position „bereit“ abhaken und eine Gruppe zuordnen (z. B. wer das Material holt oder zuschneidet).</li>
+        <li><strong>Hinweise für die Ablösung / offene Aufgaben:</strong> freier Text für die übernehmenden Kräfte.</li>
+        <li><strong>„📌 Planstand festschreiben“</strong> speichert die aktuellen Eingaben als „Planstand 1“, „Planstand 2“ … (sie erscheinen auch
+          bei den Varianten). Darunter stehen alle <strong>Eingaben, die sich seit dem letzten Planstand geändert haben</strong> (alt → jetzt) – so
+          sieht die Ablösung sofort, ob noch nach dem festgeschriebenen Plan gebaut wird.</li>
+        <li><strong>„Ausführungsstand zurücksetzen“</strong> löscht Fortschritt, Materialbereitstellung und Hinweise der gewählten Abstützart
+          (mit Rückfrage). Gruppen und Planstände bleiben.</li>
+        <li>Fortschritt und Bereitstellung gelten je Abstützart. Ein Schritt wird an seinem Text erkannt: Ändern sich die Eingaben so, dass ein
+          Schritt anders lautet (z. B. andere Maße), gilt er wieder als offen.</li>
+        <li>Der Ausführungsstand steht im Ausdruck und in der PDF (Abschnitt „Ausführungsstand“) und geht mit <strong>„→ An ETB übergeben“</strong>
+          ins Einsatztagebuch: Dort nennt der Eintrag die erledigten Schritte, den Planstand, die Gruppen, die offenen Schritte, das fehlende Material und
+          die Hinweise für die Ablösung.</li>
+      </ul>
+    </section>
+
     <section class="karte" id="etb">
-      <h2>12. Übergabe an das Einsatztagebuch</h2>
+      <h2>17. Übergabe an das Einsatztagebuch</h2>
       <p>Der Montageplan kann in ein Einsatztagebuch der App „Einsatztagebuch“ übernommen werden – als neuer Eintrag, mit dem
         Montageplan als PDF-<strong>Anlage</strong>. Übergeben wird der Stand von jetzt; spätere Änderungen hier ändern den Eintrag nicht.</p>
       <ul>
-        <li>In der PDF stehen dieselben Angaben wie rechts im Ergebnis: Skizzen, Zuschnitt, Bohrungen, Materialliste, Montageablauf,
-          Nachweise, Lasten und Hinweise.</li>
+        <li>In der PDF stehen dieselben Angaben wie rechts im Ergebnis: Skizzen, Zuschnitt, Bohrungen, Materialliste mit Gewichten,
+          Vormontage und Anschlagmittel, Schnittplan, Montageablauf, Ausführungsstand (wenn erfasst), Nachweise, Lasten und Hinweise.</li>
         <li>Ist die Abstützung <strong>nicht nachgewiesen</strong>, steht „NICHT NACHGEWIESEN – SO NICHT BAUEN“ auf jeder Seite der PDF
           und in der ersten Zeile des Eintrags.</li>
         <li>In der PDF werden Formelzeichen ausgeschrieben, die die Standardschrift nicht kennt (z. B. „lambda“, „&gt;=“).</li>
@@ -327,7 +459,7 @@
     </section>
 
     <section class="karte" id="grundlagen">
-      <h2>13. Rechengrundlagen</h2>
+      <h2>18. Rechengrundlagen</h2>
       <p>Jede Abstützung wird <strong>doppelt</strong> nachgewiesen; maßgebend ist das ungünstigere Ergebnis:</p>
       <table class="vergleich">
         <thead><tr><th>Art</th><th>Last</th><th>Widerstand</th></tr></thead>
@@ -345,12 +477,15 @@
           Gebäudewand, 3,4 für eine freistehende Wand.</li>
         <li>Wände werden als starrer Körper betrachtet, der um den Fußpunkt kippt. Kippmoment aus Schiefstellung, Mindesthorizontallast
           (2 %, bei Nachbeben 10 % des Wandgewichts nach FEMA) und Wind; Verteilung auf die Streben im Verhältnis der Anschlusshöhen.</li>
+        <li>Gewichte: mittlere Rohdichte nach DIN EN 338 / EN 14080 (nach EC5-Formelsammlung des BuBiZa), nasses Holz 10 kN/m³ (Handbuch), Stahl 7850 kg/m³
+          (DIN EN 1991-1-1); Rundschlingen nach DIN EN 1492-2 (Kennfarben und Faktoren nach BG BAU h 905).</li>
+        <li>Tragfähigkeit bei unbekannter Last: größte Last, bei der alle Nachweise erfüllt sind, vollständig als veränderliche Last (γ = 1,5).</li>
         <li>Bei Durchlaufträgern (Unterzug, Streichbalken) mit drei und mehr Stützen wird mit 1,25-facher Stützenlast (q·a) und M = q·a²/8 gerechnet (sichere Seite).</li>
       </ul>
     </section>
 
     <section class="karte" id="darstellung">
-      <h2>14. Darstellung hell/dunkel</h2>
+      <h2>19. Darstellung hell/dunkel</h2>
       <p>Oben im Kopf schaltet der Knopf <strong>„Darstellung: Automatisch“</strong> (auf dem Handy nur das Symbol: halber Kreis / Sonne / Mond)
         bei jedem Tippen weiter: <strong>Automatisch → Hell → Dunkel</strong> → Automatisch …</p>
       <ul>
@@ -363,12 +498,15 @@
     </section>
 
     <section class="karte" id="wichtig">
-      <h2>15. Wichtig zu wissen</h2>
+      <h2>20. Wichtig zu wissen</h2>
       <ul>
         <li>Nicht berechnet werden: die Tragfähigkeit der geschädigten Bauteile selbst, die Verankerung der Bolzen im Mauerwerk
           oder Beton (nur die Holzseite ist nachgewiesen) und Bodenkennwerte (Eingabe). Windwerte gelten nicht für Küste, Inseln
           und Höhenlagen über 800 m.</li>
         <li>Stückzahlen für EGS-Systemteile sind Richtwerte – nach der Bausatzliste der Regelausführung zusammenstellen.</li>
+        <li>Gewichte sind Rechenwerte ohne Kleinteile; Holz kann je nach Feuchte deutlich schwerer sein. Traglast je Einsatzkraft und Bestelllängen
+          sind Einstellwerte, keine Normwerte.</li>
+        <li>Varianten, Planstände, Gruppen, Ausführungsstand und Holzlager liegen nur im Browser dieses Geräts.</li>
         <li>Holz schwindet: Keile und Verbindungen regelmäßig kontrollieren und nachziehen.</li>
         <li>Die Eingaben liegen nur im Browser dieses Geräts. Über „Zum Startbildschirm hinzufügen“ ist die App auch offline nutzbar.</li>
       </ul>

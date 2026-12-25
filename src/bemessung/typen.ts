@@ -40,6 +40,13 @@ export interface Bohrung {
   verbindungsmittel: string;
 }
 
+export interface Baugruppe {
+  name: string;
+  /** wie oft die Baugruppe gebaut wird */
+  anzahl: number;
+  teile: { pos: string; anzahl: number }[];
+}
+
 export interface Kennwert {
   name: string;
   wert: string;
@@ -54,6 +61,10 @@ export interface Ergebnis {
   zuschnitt: string[];
   bohrungen: Bohrung[];
   montage: string[];
+  /** maschinenlesbare Eckwerte (Anzahlen, Kräfte in N) für Vergleich und Tragfähigkeit */
+  werte?: Record<string, number>;
+  /** Vormontage-Baugruppen (Issue #5): Teile mit Positionsnummer der Materialliste und Anzahl je Baugruppe */
+  baugruppen?: Baugruppe[];
   /** SVG-Quelltext der Montageskizze(n) */
   zeichnungen: { titel: string; svg: string }[];
 }

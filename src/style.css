@@ -288,3 +288,34 @@ details[open].karte summary::before { content: '▾ '; }
   details.karte summary::before { content: ''; }
   h3 { break-after: avoid; }
 }
+
+/* Varianten, Vergleich, Ausführung, Holzlager (Issues #4–#6) */
+.variante-neu { display: grid; grid-template-columns: 1fr auto; gap: .5rem; align-items: end; }
+.varianten { list-style: none; margin: .7rem 0 0; padding: 0; display: grid; gap: .35rem; }
+.varianten li { display: flex; align-items: center; gap: .5rem; border: 1px solid var(--linie); border-radius: 6px; padding: .3rem .5rem; font-size: .85rem; }
+.varianten li > span { flex: 1; min-width: 0; display: grid; }
+.varianten small { color: var(--grau); font-size: .7rem; }
+.vergleich-tab td:first-child { color: var(--grau); }
+.tab tr.abweichend td { background: var(--gelb-bg); color: var(--gelb-text); }
+.tab tr.abweichend td:first-child { color: var(--gelb-text); }
+.gewicht-summe { font-size: .86rem; margin: .6rem 0 0; }
+.ausfuehrung h4 { margin-top: 1rem; }
+.fortschritt { display: flex; align-items: center; gap: .6rem; font-size: .9rem; }
+.fortschritt .eta { width: 9rem; }
+.gruppen { display: grid; gap: .35rem; margin-bottom: .5rem; }
+.gruppe-zeile { display: grid; grid-template-columns: 1fr 9rem auto; gap: .4rem; align-items: center; }
+.ausfuehrung input[type="text"], .ausfuehrung select, .ausfuehrung textarea, .lager-tab input { font: inherit; font-size: .85rem; color: var(--text); padding: .3rem .4rem; border: 1px solid var(--linie); border-radius: 6px; background: var(--eingabe); width: 100%; }
+.ausfuehrung textarea { resize: vertical; }
+.af-tab tr.st-erledigt td { background: var(--ok-bg); color: var(--ok-text); }
+.af-tab tr.st-arbeit td { background: var(--gelb-bg); color: var(--gelb-text); }
+.af-tab select { min-width: 7rem; }
+.lager-tab input[type="number"] { width: 5.5rem; }
+@media (max-width: 640px) {
+  .variante-neu { grid-template-columns: 1fr; }
+  .gruppe-zeile { grid-template-columns: 1fr 6rem auto; }
+}
+@media print {
+  .ausfuehrung input, .ausfuehrung select, .ausfuehrung textarea { border: 0; appearance: none; padding: 0; background: none; }
+  .ausfuehrung .aktionen, .ausfuehrung button, #ergebnis button { display: none !important; }
+  .tab tr.abweichend td, .af-tab tr td { background: none !important; color: #000 !important; }
+}

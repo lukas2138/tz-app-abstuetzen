@@ -33,4 +33,10 @@ Ausnahme: rein interne Änderungen ohne sichtbare Auswirkung (Refactoring, Tests
 - Übergabe ans Einsatztagebuch: `src/etb.ts` wie in tz-app-meldung, Nachricht `tz-abstuetzung` { pdf }, neuer Tab über
   `#abstuetzung-empfang`. Die PDF (`src/pdf.ts`) trägt die Eckdaten als `tz-abstuetzung.json`; das ETB liest sie in `src/abstuetzung.ts`.
   PDF und Bildschirm müssen dieselben Werte zeigen (gemeinsam in `src/darstellung.ts`).
+  Die Eckdaten tragen optional `ausfuehrung` (Ausführungsstand aus `src/zusatz.ts`); das ETB liest es in `src/abstuetzung.ts`
+  (tz-app-einsatztagebuch#28) – Feldnamen nur gemeinsam ändern.
   `src/pdfdaten.ts` gibt es gleichlautend in tz-app-meldung, tz-app-atemschutzueberwachung und tz-app-einsatztagebuch.
+- Zusatzauswertungen (Issues #4–#6): Tragfähigkeit `src/bemessung/tragfaehigkeit.ts` (Last vollständig veränderlich, Ergebnis abrunden),
+  Gewichte `src/gewicht.ts`, Schnittplan `src/schnitt.ts`, Varianten/Planstände/Ausführung `src/fuehrung.ts`, gemeinsam für Bildschirm und PDF
+  in `src/zusatz.ts`. Bemessungsfunktionen liefern dafür `werte` und `baugruppen` (`src/bemessung/typen.ts`).
+  Traglast je Einsatzkraft und Bestelllängen sind Einstellwerte, keine Normwerte – nie als solche ausgeben.

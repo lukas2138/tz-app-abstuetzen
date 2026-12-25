@@ -1,7 +1,11 @@
 import './style.css';
 import './thema';
 import { ARTEN, FORMULARE, standardwerte, type ArtId, type Feld, type Wert } from './formular';
-import { rechne } from './rechnen';
+import { rechne, type Rechnung } from './rechnen';
+import type { HolzId, Nkl } from './bemessung/material';
+import { STATUS_TEXT, aenderungen, kennzahlen, leereAusfuehrung, type Ausfuehrung, type Einheit, type Status, type Variante } from './fuehrung';
+import { STANDARD_EINSTELLUNGEN, type Lagereinstellungen, type Lagerholz } from './schnitt';
+import { ausfuehrungDaten, standText, zusatzBerechnen, type AusfuehrungDaten, type Tabelle, type Zusatz } from './zusatz';
 import { ausnutzung, gesamtOk, zahl, type Ergebnis, type Position } from './bemessung/typen';
 import { HAFTUNG, NACHWEIS_ERKLAERUNG, VERSCHNITT, fmtWert, holzbedarf } from './darstellung';
 import { ETB_ADRESSE, ETB_FENSTER, EtbBruecke, anEtbUebergeben } from './etb';
@@ -15,10 +19,25 @@ interface Zustand {
   art: ArtId;
   einsatz: string;
   werte: Record<ArtId, Record<string, Wert>>;
+  /** gespeicherte Varianten und Planstände (Issues #4, #6) */
+  varianten: Variante[];
+  /** Gruppen/Einheiten an der Einsatzstelle (Issue #6) */
+  gruppen: Einheit[];
+  /** Ausführungsstand je Abstützart (Issue #6) */
+  ausfuehrung: Record<ArtId, Ausfuehrung>;
 }
 
+const ARTEN_IDS = ['decke', 'kreuz', 'wand', 'spreize', 'schraeg'] as const;
+
 function laden(): Zustand {
-  const z: Zustand = { art: 'decke', einsatz: '', werte: { decke: standardwerte('decke'), kreuz: standardwerte('kreuz'), wand: standardwerte('wand'), spreize: standardwerte('spreize'), schraeg: standardwerte('schraeg') } };
+  const z: Zustand = {
+    art: 'decke',
+    einsatz: '',
+    werte: { decke: standardwerte('decke'), kreuz: standardwerte('kreuz'), wand: standardwerte('wand'), spreize: standardwerte('spreize'), schraeg: standardwerte('schraeg') },
+    varianten: [],
+    gruppen: [],
+    ausfuehrung: { decke: leereAusfuehrung(), kreuz: leereAusfuehrung(), wand: leereAusfuehrung(), spreize: leereAusfuehrung(), schraeg: leereAusfuehrung() },
+  };
   try {
     const roh = localStorage.getItem(SPEICHER);
     if (roh) {
@@ -26,6 +45,12 @@ function laden(): Zustand {
       if (g.art && ARTEN.some((a) => a.id === g.art)) z.art = g.art;
       if (typeof g.einsatz === 'string') z.einsatz = g.einsatz;
       for (const a of ARTEN) Object.assign(z.werte[a.id], g.werte?.[a.id] ?? {});
+      if (Array.isArray(g.varianten)) z.varianten = g.varianten.filter((v) => v && ARTEN_IDS.includes(v.art) && typeof v.werte === 'object');
+      if (Array.isArray(g.gruppen)) z.gruppen = g.gruppen.filter((x) => x && typeof x.id === 'string').map((x) => ({ id: x.id, name: String(x.name ?? ''), staerke: String(x.staerke ?? '') }));
+      for (const a of ARTEN_IDS) {
+        const af = g.ausfuehrung?.[a];
+        if (af) z.ausfuehrung[a] = { schritte: af.schritte ?? {}, material: af.material ?? {}, abloesung: String(af.abloesung ?? '') };
+      }
     }
   } catch {
     /* Speicher nicht verfügbar */
@@ -40,6 +65,33 @@ function sichern(): void {
     /* ignorieren */
   }
 }
+
+// ---------- Holzlager (Issue #5), gilt für alle Abstützarten ----------
+const LAGER = 'tz-abstuetzen-lager-v1';
+interface LagerZustand {
+  hoelzer: Lagerholz[];
+  ein: Lagereinstellungen;
+}
+function lagerLaden(): LagerZustand {
+  const l: LagerZustand = { hoelzer: [], ein: { ...STANDARD_EINSTELLUNGEN } };
+  try {
+    const g = JSON.parse(localStorage.getItem(LAGER) ?? 'null') as Partial<LagerZustand> | null;
+    if (g && Array.isArray(g.hoelzer)) l.hoelzer = g.hoelzer.map((h) => ({ id: String(h.id), b: Number(h.b) || 0, h: Number(h.h) || 0, laenge: Number(h.laenge) || 0, anzahl: Number(h.anzahl) || 0, bemerkung: String(h.bemerkung ?? '') }));
+    if (g?.ein) l.ein = { fuge: Number(g.ein.fuge) >= 0 ? Number(g.ein.fuge) : 4, bestelllaengen: Array.isArray(g.ein.bestelllaengen) ? g.ein.bestelllaengen.map(Number).filter((x) => x > 0) : [], tragelast: Number(g.ein.tragelast) > 0 ? Number(g.ein.tragelast) : 25 };
+  } catch {
+    /* ignorieren */
+  }
+  return l;
+}
+const lager = lagerLaden();
+function lagerSichern(): void {
+  try {
+    localStorage.setItem(LAGER, JSON.stringify(lager));
+  } catch {
+    /* ignorieren */
+  }
+}
+const neueId = (): string => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 function $<T extends Element = HTMLElement>(sel: string): T {
   const el = document.querySelector<T>(sel);
@@ -69,8 +121,9 @@ function zeigeFormular(): void {
   $('#formular').innerHTML =
     `<section class="karte"><label class="feld"><span>Einsatzstelle / Objekt (erscheint auf dem Montageplan)</span><input type="text" id="einsatz" value="${esc(zustand.einsatz)}" autocomplete="off"></label></section>` +
     FORMULARE[art]
-      .map((g) => `<section class="karte"><h2>${esc(g.titel)}</h2>${g.hinweis ? `<p class="hinweis">${esc(g.hinweis)}</p>` : ''}<div class="felder">${g.felder.map((f) => feldHtml(f, w)).join('')}</div></section>`)
+      .map((g, i) => `<section class="karte" data-gruppe="${i}"${g.wenn && !g.wenn(w) ? ' hidden' : ''}><h2>${esc(g.titel)}</h2>${g.hinweis ? `<p class="hinweis">${esc(g.hinweis)}</p>` : ''}<div class="felder">${g.felder.map((f) => feldHtml(f, w)).join('')}</div></section>`)
       .join('') +
+    `<section class="karte" id="varianten">${variantenHtml()}</section>` +
     `<section class="karte"><button class="knopf" id="btn-standard">Eingaben dieser Abstützart zurücksetzen</button></section>`;
   document.querySelectorAll('.art-wahl button').forEach((b) => b.classList.toggle('aktiv', (b as HTMLElement).dataset.art === art));
 }
@@ -84,6 +137,60 @@ function sichtbarkeitAktualisieren(): void {
     const lab = el.closest('label');
     if (f && lab) lab.hidden = !!f.wenn && !f.wenn(w);
   });
+  document.querySelectorAll<HTMLElement>('#formular [data-gruppe]').forEach((el) => {
+    const g = FORMULARE[art][Number(el.dataset.gruppe)];
+    if (g) el.hidden = !!g.wenn && !g.wenn(w);
+  });
+}
+
+// ---------- Varianten und Planstände (Issues #4, #6) ----------
+const zeitText = (iso: string): string => new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+const variantenDerArt = (): Variante[] => zustand.varianten.filter((v) => v.art === zustand.art);
+const letzterPlanstand = (): Variante | undefined => variantenDerArt().filter((v) => v.planstand).sort((a, b) => b.erstellt.localeCompare(a.erstellt))[0];
+
+function variantenHtml(): string {
+  const liste = variantenDerArt();
+  return `<h2>Varianten und Planstände</h2>
+    <p class="hinweis">Aktuelle Eingaben unter einem Namen speichern und rechts im Variantenvergleich gegenüberstellen. Planstände entstehen unter „Ausführung“.</p>
+    <div class="variante-neu"><label class="feld"><span>Name der Variante</span><input type="text" id="var-name" maxlength="40" placeholder="z. B. 14/14 statt 12/12" autocomplete="off"></label>
+    <button class="knopf" id="btn-variante" type="button">＋ Als Variante speichern</button></div>
+    ${liste.length ? `<ul class="varianten">${liste.map((v) => `<li><span>${v.planstand ? '📌 ' : ''}${esc(v.name)}<small>${esc(zeitText(v.erstellt))}</small></span><button class="knopf klein" type="button" data-laden="${esc(v.id)}">Laden</button><button class="knopf-flach" type="button" data-loeschen="${esc(v.id)}" aria-label="${esc(v.name)} löschen" title="Löschen">✕</button></li>`).join('')}</ul>` : ''}`;
+}
+
+function variantenNeuZeichnen(): void {
+  const el = document.querySelector('#varianten');
+  if (el) el.innerHTML = variantenHtml();
+}
+
+function varianteSpeichern(name: string, planstand: boolean): Variante {
+  const v: Variante = { id: neueId(), name, art: zustand.art, erstellt: new Date().toISOString(), werte: { ...zustand.werte[zustand.art] }, einsatz: zustand.einsatz, planstand };
+  zustand.varianten.push(v);
+  sichern();
+  variantenNeuZeichnen();
+  return v;
+}
+
+function vergleichHtml(aktuell: Rechnung): string {
+  const liste = variantenDerArt();
+  if (!liste.length) return '';
+  const spalten: { name: string; z: Map<string, string> }[] = [{ name: 'aktuelle Eingabe', z: kennzahlen(aktuell, zustand.werte[zustand.art]) }];
+  for (const v of liste) {
+    const w = { ...standardwerte(v.art), ...v.werte };
+    try {
+      spalten.push({ name: `${v.planstand ? '📌 ' : ''}${v.name}`, z: kennzahlen(rechne(v.art, w), w) });
+    } catch {
+      spalten.push({ name: v.name, z: new Map([['Ergebnis', 'Berechnung nicht möglich']]) });
+    }
+  }
+  const zeilen: string[] = [];
+  for (const s of spalten) for (const k of s.z.keys()) if (!zeilen.includes(k)) zeilen.push(k);
+  return `<h3>Variantenvergleich</h3><p class="hinweis">Abweichende Werte sind hervorgehoben. „Laden“ links übernimmt eine Variante in die Eingabe.</p>
+    <div class="tab-rahmen"><table class="tab vergleich-tab"><thead><tr><th></th>${spalten.map((s) => `<th>${esc(s.name)}</th>`).join('')}</tr></thead><tbody>
+    ${zeilen.map((k) => {
+      const werte = spalten.map((s) => s.z.get(k) ?? '–');
+      const abw = new Set(werte).size > 1;
+      return `<tr class="${abw ? 'abweichend' : ''}"><td>${esc(k)}</td>${werte.map((x) => `<td>${esc(x)}</td>`).join('')}</tr>`;
+    }).join('')}</tbody></table></div>`;
 }
 
 // ---------- Ergebnis ----------
@@ -108,7 +215,14 @@ function lastHtml(l: Flaechenlast): string {
     <tr><td>Bemessungslast 1,35 g_k + 1,5 q_k</td><td class="r">${zahl(l.ed)} kN/m²</td></tr></tbody></table></section>`;
 }
 
-function ergebnisHtml(e: Ergebnis, last?: Flaechenlast): string {
+function tabelleHtml(t: Tabelle, extra = ''): string {
+  return `<h4>${esc(t.titel)}</h4><div class="tab-rahmen"><table class="tab"><thead><tr>${t.spalten.map((s) => `<th${s.rechts ? ' class="r"' : ''}>${esc(s.titel)}</th>`).join('')}</tr></thead><tbody>${t.zeilen.map((z) => `<tr>${z.map((c, i) => `<td${t.spalten[i]?.rechts ? ' class="r"' : ''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${t.hinweis ? `<p class="hinweis">${esc(t.hinweis)}</p>` : ''}${extra}`;
+}
+
+function ergebnisHtml(r: Rechnung, zus: Zusatz): string {
+  const e = r.ergebnis;
+  const last = r.last;
+  const trag = r.tragfaehigkeit;
   const ok = gesamtOk(e);
   const etaMax = Math.max(0, ...e.nachweise.filter((n) => n.art !== 'Geometrie').map(ausnutzung));
   const fehler = e.hinweise.filter((h) => h.stufe === 'fehler');
@@ -119,7 +233,7 @@ function ergebnisHtml(e: Ergebnis, last?: Flaechenlast): string {
   return `
   <header class="druckkopf"><div><strong>Montageplan Abstützung</strong> – ${esc(art.titel)}</div><div>${esc(zustand.einsatz || 'Einsatzstelle: ____________________')}</div><div>${esc(datum)}</div></header>
   <section class="status ${ok ? 'ok' : 'nok'}">
-    <strong>${ok ? '✔ Alle Nachweise erfüllt' : '✖ Nicht nachgewiesen – so nicht bauen'}</strong>
+    <strong>${trag ? (trag.ok ? `✔ Tragfähigkeit ermittelt: ${esc(trag.text)}` : '✖ Nicht nachweisbar – so nicht bauen') : ok ? '✔ Alle Nachweise erfüllt' : '✖ Nicht nachgewiesen – so nicht bauen'}</strong>
     <span>${esc(e.titel)} · höchste Ausnutzung ${Number.isFinite(etaMax) ? Math.round(etaMax * 100) : '∞'} %</span>
   </section>
   ${fehler.length ? `<section class="meldungen fehler">${fehler.map((h) => `<p>✖ ${esc(h.text)}</p>`).join('')}</section>` : ''}
@@ -128,7 +242,10 @@ function ergebnisHtml(e: Ergebnis, last?: Flaechenlast): string {
   ${e.zeichnungen.map((z) => `<figure class="karte skizze"><figcaption>${esc(z.titel)}</figcaption>${z.svg}</figure>`).join('')}
   ${e.zuschnitt.length ? `<section class="karte"><h3>Zuschnitt, Maße und Winkel</h3><ul class="liste-text">${e.zuschnitt.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></section>` : ''}
   ${e.bohrungen.length ? `<section class="karte"><h3>Bohrungen</h3><div class="tab-rahmen"><table class="tab"><thead><tr><th>Bauteil</th><th>Lage</th><th class="r">Ø mm</th><th>Tiefe</th><th class="r">Anzahl</th><th>Verbindungsmittel</th></tr></thead><tbody>${e.bohrungen.map((b) => `<tr><td>${esc(b.bauteil)}</td><td>${esc(b.lage)}</td><td class="r">${b.durchmesser}</td><td>${esc(b.tiefe)}</td><td class="r">${b.anzahl}</td><td>${esc(b.verbindungsmittel)}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
-  ${e.material.length ? `<section class="karte"><h3>Materialliste</h3><div class="tab-rahmen"><table class="tab"><thead><tr><th>Pos.</th><th>Bauteil</th><th>Querschnitt</th><th class="r">Länge</th><th class="r">Stück</th><th>Bemerkung</th></tr></thead><tbody>${e.material.map((p) => `<tr><td>${esc(p.pos)}</td><td>${esc(p.bezeichnung)}</td><td>${esc(p.querschnitt)}</td><td class="r">${p.laenge > 0 ? zahl(p.laenge / 1000, 3) + ' m' : '–'}</td><td class="r">${p.anzahl > 0 ? p.anzahl : 'n. B.'}</td><td>${esc(p.bemerkung ?? '')}</td></tr>`).join('')}</tbody></table></div>${materialSumme(e.material)}</section>` : ''}
+  ${e.material.length ? `<section class="karte"><h3>Materialliste</h3><div class="tab-rahmen"><table class="tab"><thead><tr><th>Pos.</th><th>Bauteil</th><th>Querschnitt</th><th class="r">Länge</th><th class="r">Stück</th><th class="r">Gewicht je Stück</th><th class="r">Gewicht gesamt</th><th>Bemerkung</th></tr></thead><tbody>${e.material.map((p, i) => `<tr><td>${esc(p.pos)}</td><td>${esc(p.bezeichnung)}</td><td>${esc(p.querschnitt)}</td><td class="r">${p.laenge > 0 ? zahl(p.laenge / 1000, 3) + ' m' : '–'}</td><td class="r">${p.anzahl > 0 ? p.anzahl : 'n. B.'}</td><td class="r">${zus.gewichtSpalten[i]?.[0] ?? '–'}</td><td class="r">${zus.gewichtSpalten[i]?.[1] ?? '–'}</td><td>${esc(p.bemerkung ?? '')}</td></tr>`).join('')}</tbody></table></div>${materialSumme(e.material)}
+    <p class="gewicht-summe">Gewicht gesamt: Holz ${zahl(zus.gewichte.holz, 0)} kg, Stahlteile ${zahl(zus.gewichte.stahl, 0)} kg, zusammen <strong>${zahl(zus.gewichte.summe, 0)} kg</strong></p></section>` : ''}
+  ${zus.vormontage ? `<section class="karte">${tabelleHtml(zus.vormontage).replace('<h4>', '<h3>').replace('</h4>', '</h3>')}</section>` : ''}
+  ${zus.schnitt.length ? `<section class="karte"><h3>Schnittplan</h3>${zus.schnitt.map((t) => tabelleHtml(t)).join('')}${zus.schnittText.map((t) => `<p class="hinweis">${esc(t)}</p>`).join('')}<button class="knopf" type="button" data-aktion="lager">▦ Holzlager bearbeiten</button></section>` : ''}
   ${e.montage.length ? `<section class="karte"><h3>Montageablauf</h3><ol class="liste-text">${e.montage.map((t) => `<li>${esc(t)}</li>`).join('')}</ol></section>` : ''}
   ${e.nachweise.length ? `<section class="karte"><h3>Nachweise</h3><p class="hinweis">${NACHWEIS_ERKLAERUNG}</p><div class="tab-rahmen"><table class="tab nachweise"><thead><tr><th>Nachweis</th><th>Art</th><th class="r">vorhanden</th><th class="r">zulässig</th><th>Ausnutzung</th></tr></thead><tbody>${e.nachweise.map((n) => `<tr class="${ausnutzung(n) > 1 ? 'zu-hoch' : ''}"><td>${esc(n.titel)}<small>${esc(n.quelle)}${n.detail ? ' · ' + esc(n.detail) : ''}</small></td><td>${n.art}</td><td class="r">${fmtWert(n, n.ed)}</td><td class="r">${fmtWert(n, n.rd)}</td><td class="eta-zelle">${balken(ausnutzung(n))}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
   ${last ? lastHtml(last) : ''}
@@ -144,18 +261,206 @@ function zusatzpruefung(e: Ergebnis): void {
 }
 
 /** zuletzt berechnetes Ergebnis; null, wenn die Berechnung nicht möglich war */
-let letztes: { ergebnis: Ergebnis; last?: Flaechenlast } | null = null;
+let letztes: (Rechnung & { zusatz: Zusatz }) | null = null;
+
+function zusatzFuer(e: Ergebnis): Zusatz {
+  const w = zustand.werte[zustand.art];
+  return zusatzBerechnen(e, String(w.holz) as HolzId, Number(w.nkl) as Nkl, lager.hoelzer, lager.ein);
+}
 
 function berechnen(): void {
   letztes = null;
   try {
-    const { ergebnis, last } = rechne(zustand.art, zustand.werte[zustand.art]);
-    zusatzpruefung(ergebnis);
-    $('#ergebnis').innerHTML = ergebnisHtml(ergebnis, last);
-    letztes = { ergebnis, last };
+    const r = rechne(zustand.art, zustand.werte[zustand.art]);
+    zusatzpruefung(r.ergebnis);
+    const zusatz = zusatzFuer(r.ergebnis);
+    $('#ergebnis').innerHTML = ergebnisHtml(r, zusatz);
+    letztes = { ...r, zusatz };
+    $('#vergleich').innerHTML = vergleichHtml(r);
+    $('#vergleich').hidden = !variantenDerArt().length;
   } catch (err) {
     $('#ergebnis').innerHTML = `<section class="status nok"><strong>Berechnung nicht möglich</strong><span>${esc(err instanceof Error ? err.message : String(err))}</span></section>`;
+    $('#vergleich').hidden = true;
   }
+  ausfuehrungZeichnen();
+}
+
+// ---------- Einsatzführung / Ausführung (Issue #6) ----------
+function aktuelleAusfuehrung(): AusfuehrungDaten | null {
+  if (!letztes) return null;
+  const ps = letzterPlanstand();
+  return ausfuehrungDaten(
+    letztes.ergebnis,
+    zustand.ausfuehrung[zustand.art],
+    zustand.gruppen,
+    ps ? `${ps.name} (${zeitText(ps.erstellt)})` : '',
+    ps ? aenderungen(zustand.art, { ...standardwerte(ps.art), ...ps.werte }, zustand.werte[zustand.art]) : []
+  );
+}
+
+function standHtml(d: AusfuehrungDaten): string {
+  const p = d.stand.gesamt ? Math.round((d.stand.erledigt / d.stand.gesamt) * 100) : 0;
+  return `<div class="fortschritt"><span class="eta gruen"><span style="width:${p}%"></span></span><strong>${esc(standText(d.stand))}</strong></div>
+    ${d.stand.materialFehlt.length ? `<p class="hinweis">Noch nicht bereitgestellt: ${d.stand.materialFehlt.length} Position(en).</p>` : d.stand.gesamt ? '<p class="hinweis">Alles Material bereitgestellt.</p>' : ''}`;
+}
+
+function ausfuehrungZeichnen(): void {
+  const box = $('#ausfuehrung');
+  const d = aktuelleAusfuehrung();
+  if (!d || !letztes) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  const e = letztes.ergebnis;
+  const a = zustand.ausfuehrung[zustand.art];
+  const gOpt = (wert: string): string => `<option value="">–</option>${zustand.gruppen.map((g) => `<option value="${esc(g.id)}"${g.id === wert ? ' selected' : ''}>${esc(g.name || 'ohne Namen')}</option>`).join('')}`;
+  const ps = letzterPlanstand();
+  box.innerHTML = `<h3>Ausführung</h3>
+    <p class="hinweis">Für Einsatzleitung und Ablösung: Gruppen zuordnen, Fortschritt und Materialbereitstellung abhaken, Planstand festschreiben. Der Stand geht mit dem Montageplan ins Einsatztagebuch.</p>
+    <div id="af-stand">${standHtml(d)}</div>
+    <h4>Gruppen</h4>
+    <div class="gruppen">${zustand.gruppen.map((g) => `<div class="gruppe-zeile"><input type="text" data-af="gname" data-id="${esc(g.id)}" value="${esc(g.name)}" placeholder="z. B. B-Gruppe 1" aria-label="Name der Gruppe" maxlength="40"><input type="text" data-af="gstaerke" data-id="${esc(g.id)}" value="${esc(g.staerke)}" placeholder="Stärke 0/1/8/9" aria-label="Stärke" maxlength="15"><button class="knopf-flach" type="button" data-af-loeschen="${esc(g.id)}" aria-label="Gruppe löschen" title="Löschen">✕</button></div>`).join('')}</div>
+    <button class="knopf" type="button" data-aktion="gruppe">＋ Gruppe hinzufügen</button>
+    <h4>Montageschritte</h4>
+    <div class="tab-rahmen"><table class="tab af-tab"><thead><tr><th>Nr.</th><th>Schritt</th><th>Gruppe</th><th>Status</th><th>Bemerkung</th></tr></thead><tbody>
+    ${e.montage.map((t, i) => {
+      const s = a.schritte[t];
+      return `<tr class="st-${s?.status ?? 'offen'}"><td>${i + 1}</td><td>${esc(t)}</td><td><select data-af="sgruppe" data-schritt="${i}">${gOpt(s?.gruppe ?? '')}</select></td><td><select data-af="sstatus" data-schritt="${i}">${(Object.keys(STATUS_TEXT) as Status[]).map((k) => `<option value="${k}"${(s?.status ?? 'offen') === k ? ' selected' : ''}>${STATUS_TEXT[k]}</option>`).join('')}</select></td><td><input type="text" data-af="sbem" data-schritt="${i}" value="${esc(s?.bem ?? '')}" maxlength="120" aria-label="Bemerkung"></td></tr>`;
+    }).join('')}</tbody></table></div>
+    <h4>Materialbereitstellung</h4>
+    <div class="tab-rahmen"><table class="tab af-tab"><thead><tr><th>Pos.</th><th>Bauteil</th><th class="r">Stück</th><th>bereit</th><th>Gruppe</th></tr></thead><tbody>
+    ${e.material.map((p) => `<tr><td>${esc(p.pos)}</td><td>${esc(p.bezeichnung)}</td><td class="r">${p.anzahl > 0 ? p.anzahl : 'n. B.'}</td><td><input type="checkbox" data-af="mbereit" data-pos="${esc(p.pos)}"${a.material[p.pos]?.bereit ? ' checked' : ''} aria-label="${esc(p.pos)} bereitgestellt"></td><td><select data-af="mgruppe" data-pos="${esc(p.pos)}">${gOpt(a.material[p.pos]?.gruppe ?? '')}</select></td></tr>`).join('')}</tbody></table></div>
+    <label class="feld"><span>Hinweise für die Ablösung / offene Aufgaben</span><textarea data-af="abloesung" rows="3" maxlength="1500">${esc(a.abloesung)}</textarea></label>
+    <h4>Planstand</h4>
+    ${ps ? `<p>Letzter Planstand: <strong>📌 ${esc(ps.name)}</strong> vom ${esc(zeitText(ps.erstellt))}</p>${d.aenderungen.length ? `<div class="tab-rahmen"><table class="tab"><thead><tr><th>Eingabe</th><th>Planstand</th><th>jetzt</th></tr></thead><tbody>${d.aenderungen.map((x) => `<tr class="abweichend"><td>${esc(x.feld)}</td><td>${esc(x.alt)}</td><td>${esc(x.neu)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="hinweis">Keine Änderungen der Eingaben seit diesem Planstand.</p>'}` : '<p class="hinweis">Noch kein Planstand festgeschrieben.</p>'}
+    <div class="aktionen"><button class="knopf" type="button" data-aktion="planstand">📌 Planstand festschreiben</button><button class="knopf gefahr" type="button" data-aktion="af-reset">Ausführungsstand zurücksetzen</button></div>`;
+}
+
+function ausfuehrungAenderung(ev: Event): void {
+  const el = ev.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+  const typ = el.dataset.af;
+  if (!typ || !letztes) return;
+  const a = zustand.ausfuehrung[zustand.art];
+  const schritt = el.dataset.schritt !== undefined ? letztes.ergebnis.montage[Number(el.dataset.schritt)] : undefined;
+  const pos = el.dataset.pos;
+  const sch = (t: string): { status: Status; gruppe: string; bem: string } => (a.schritte[t] ??= { status: 'offen', gruppe: '', bem: '' });
+  const mat = (p: string): { bereit: boolean; gruppe: string } => (a.material[p] ??= { bereit: false, gruppe: '' });
+  const g = zustand.gruppen.find((x) => x.id === el.dataset.id);
+  switch (typ) {
+    case 'gname':
+      if (g) g.name = el.value.trim();
+      break;
+    case 'gstaerke':
+      if (g) g.staerke = el.value.trim();
+      break;
+    case 'sgruppe':
+      if (schritt) sch(schritt).gruppe = el.value;
+      break;
+    case 'sstatus':
+      if (schritt) {
+        sch(schritt).status = el.value as Status;
+        el.closest('tr')?.setAttribute('class', `st-${el.value}`);
+      }
+      break;
+    case 'sbem':
+      if (schritt) sch(schritt).bem = el.value.trim();
+      break;
+    case 'mbereit':
+      if (pos) mat(pos).bereit = (el as HTMLInputElement).checked;
+      break;
+    case 'mgruppe':
+      if (pos) mat(pos).gruppe = el.value;
+      break;
+    case 'abloesung':
+      a.abloesung = el.value;
+      break;
+  }
+  sichern();
+  const d = aktuelleAusfuehrung();
+  if (d) $('#af-stand').innerHTML = standHtml(d);
+  // Gruppennamen erscheinen in den Auswahllisten
+  if (typ === 'gname') ausfuehrungZeichnen();
+}
+
+function ausfuehrungKlick(ev: Event): void {
+  const t = (ev.target as HTMLElement).closest<HTMLElement>('[data-aktion], [data-af-loeschen]');
+  if (!t) return;
+  const loeschen = t.dataset.afLoeschen;
+  if (loeschen) {
+    zustand.gruppen = zustand.gruppen.filter((g) => g.id !== loeschen);
+    for (const a of Object.values(zustand.ausfuehrung)) {
+      for (const s of Object.values(a.schritte)) if (s.gruppe === loeschen) s.gruppe = '';
+      for (const m of Object.values(a.material)) if (m.gruppe === loeschen) m.gruppe = '';
+    }
+  } else if (t.dataset.aktion === 'gruppe') {
+    zustand.gruppen.push({ id: neueId(), name: `Gruppe ${zustand.gruppen.length + 1}`, staerke: '' });
+  } else if (t.dataset.aktion === 'planstand') {
+    const name = `Planstand ${variantenDerArt().filter((v) => v.planstand).length + 1}`;
+    varianteSpeichern(name, true);
+    melden(`📌 ${name} festgeschrieben.`);
+    berechnen();
+    return;
+  } else if (t.dataset.aktion === 'af-reset') {
+    if (!window.confirm('Fortschritt, Materialbereitstellung und Hinweise dieser Abstützart zurücksetzen? Gruppen und Planstände bleiben erhalten.')) return;
+    zustand.ausfuehrung[zustand.art] = leereAusfuehrung();
+  } else if (t.dataset.aktion === 'lager') {
+    lagerOeffnen();
+    return;
+  } else return;
+  sichern();
+  ausfuehrungZeichnen();
+}
+
+// ---------- Holzlager-Dialog (Issue #5) ----------
+function lagerZeichnen(): void {
+  $('#lager-liste').innerHTML = lager.hoelzer.length
+    ? `<div class="tab-rahmen"><table class="tab lager-tab"><thead><tr><th>Breite cm</th><th>Höhe cm</th><th>Länge m</th><th>Anzahl</th><th>Bemerkung</th><th></th></tr></thead><tbody>${lager.hoelzer
+        .map((h) => `<tr><td><input type="number" inputmode="decimal" min="1" step="1" data-lg="b" data-id="${esc(h.id)}" value="${h.b}" aria-label="Breite"></td><td><input type="number" inputmode="decimal" min="1" step="1" data-lg="h" data-id="${esc(h.id)}" value="${h.h}" aria-label="Höhe"></td><td><input type="number" inputmode="decimal" min="0.1" step="0.05" data-lg="laenge" data-id="${esc(h.id)}" value="${h.laenge}" aria-label="Länge"></td><td><input type="number" inputmode="numeric" min="0" step="1" data-lg="anzahl" data-id="${esc(h.id)}" value="${h.anzahl}" aria-label="Anzahl"></td><td><input type="text" data-lg="bemerkung" data-id="${esc(h.id)}" value="${esc(h.bemerkung)}" maxlength="60" aria-label="Bemerkung"></td><td><button class="knopf-flach" type="button" data-lg-loeschen="${esc(h.id)}" aria-label="Löschen" title="Löschen">✕</button></td></tr>`)
+        .join('')}</tbody></table></div>`
+    : '<p class="hinweis">Noch keine Hölzer im Lager.</p>';
+  ($('#lg-fuge') as HTMLInputElement).value = String(lager.ein.fuge);
+  ($('#lg-bestell') as HTMLInputElement).value = lager.ein.bestelllaengen.map((x) => x.toLocaleString('de-DE')).join('; ');
+  ($('#lg-trag') as HTMLInputElement).value = String(lager.ein.tragelast);
+}
+
+function lagerOeffnen(): void {
+  lagerZeichnen();
+  $<HTMLDialogElement>('#dlg-lager').showModal();
+}
+
+function lagerInit(): void {
+  const dlg = $<HTMLDialogElement>('#dlg-lager');
+  $('#btn-lager').addEventListener('click', lagerOeffnen);
+  $('#lg-schliessen').addEventListener('click', () => dlg.close());
+  dlg.addEventListener('close', () => berechnen());
+  $('#lg-neu').addEventListener('click', () => {
+    const letzt = lager.hoelzer[lager.hoelzer.length - 1];
+    lager.hoelzer.push({ id: neueId(), b: letzt?.b ?? 12, h: letzt?.h ?? 12, laenge: letzt?.laenge ?? 4, anzahl: 1, bemerkung: '' });
+    lagerSichern();
+    lagerZeichnen();
+  });
+  dlg.addEventListener('change', (ev) => {
+    const el = ev.target as HTMLInputElement;
+    if (el.id === 'lg-fuge') lager.ein.fuge = Math.max(0, Number(el.value) || 0);
+    else if (el.id === 'lg-trag') lager.ein.tragelast = Math.max(1, Number(el.value) || 25);
+    else if (el.id === 'lg-bestell') lager.ein.bestelllaengen = el.value.split(/[;\s]+/).map((x) => Number(x.replace(',', '.'))).filter((x) => x > 0);
+    else {
+      const h = lager.hoelzer.find((x) => x.id === el.dataset.id);
+      const k = el.dataset.lg as keyof Lagerholz | undefined;
+      if (!h || !k) return;
+      if (k === 'bemerkung') h.bemerkung = el.value;
+      else if (k !== 'id') h[k] = Math.max(0, Number(el.value) || 0);
+    }
+    lagerSichern();
+  });
+  dlg.addEventListener('click', (ev) => {
+    const id = (ev.target as HTMLElement).closest<HTMLElement>('[data-lg-loeschen]')?.dataset.lgLoeschen;
+    if (!id) return;
+    lager.hoelzer = lager.hoelzer.filter((h) => h.id !== id);
+    lagerSichern();
+    lagerZeichnen();
+  });
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -184,12 +489,12 @@ async function montageplan(): Promise<Uint8Array> {
   sichern();
   berechnen();
   if (!letztes) throw new Error('Die Berechnung ist mit diesen Eingaben nicht möglich – es gibt keinen Montageplan zum Übergeben.');
-  const { ergebnis, last } = letztes;
+  const { ergebnis, last, zusatz } = letztes;
   const art = ARTEN.find((a) => a.id === zustand.art)!.titel;
   const einsatzstelle = zustand.einsatz.trim();
   const skizzen = [];
   for (const z of ergebnis.zeichnungen) skizzen.push({ titel: z.titel, png: await skizzeAlsPng(z.svg) });
-  return pdfErzeugen({ einsatzstelle, art, ergebnis, last, erstellt: new Date(), skizzen });
+  return pdfErzeugen({ einsatzstelle, art, ergebnis, last, erstellt: new Date(), skizzen, zusatz, ausfuehrung: aktuelleAusfuehrung() ?? undefined });
 }
 
 function etbInit(): void {
@@ -263,8 +568,47 @@ function init(): void {
     sichtbarkeitAktualisieren();
     spaeter();
   };
-  form.addEventListener('input', aenderung);
-  form.addEventListener('change', aenderung);
+  form.addEventListener('click', (ev) => {
+    const t = ev.target as HTMLElement;
+    const laden = t.closest<HTMLElement>('[data-laden]')?.dataset.laden;
+    const weg = t.closest<HTMLElement>('[data-loeschen]')?.dataset.loeschen;
+    if (t.id === 'btn-variante') {
+      const feld = $<HTMLInputElement>('#var-name');
+      const name = feld.value.trim() || `Variante ${variantenDerArt().filter((v) => !v.planstand).length + 1}`;
+      varianteSpeichern(name, false);
+      melden(`Variante „${name}“ gespeichert.`);
+      berechnen();
+    } else if (laden) {
+      const v = zustand.varianten.find((x) => x.id === laden);
+      if (!v) return;
+      zustand.werte[v.art] = { ...standardwerte(v.art), ...v.werte };
+      sichern();
+      zeigeFormular();
+      berechnen();
+      melden(`„${v.name}“ geladen.`);
+    } else if (weg) {
+      const v = zustand.varianten.find((x) => x.id === weg);
+      if (!v || !window.confirm(`„${v.name}“ löschen?`)) return;
+      zustand.varianten = zustand.varianten.filter((x) => x.id !== weg);
+      sichern();
+      variantenNeuZeichnen();
+      berechnen();
+    }
+  });
+  form.addEventListener('input', (ev) => {
+    if ((ev.target as HTMLElement).id !== 'var-name') aenderung(ev);
+  });
+  form.addEventListener('change', (ev) => {
+    const el = ev.target as HTMLElement;
+    if (el.id === 'var-name') return;
+    aenderung(ev);
+    if (el.dataset.id === 'modus') zeigeFormular();
+  });
+  const af = $('#ausfuehrung');
+  af.addEventListener('change', ausfuehrungAenderung);
+  af.addEventListener('click', ausfuehrungKlick);
+  $('#ergebnis').addEventListener('click', ausfuehrungKlick);
+  lagerInit();
   form.addEventListener('click', (ev) => {
     if ((ev.target as HTMLElement).id === 'btn-standard') {
       zustand.werte[zustand.art] = standardwerte(zustand.art);

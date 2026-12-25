@@ -29,6 +29,8 @@ export interface SchraegEingabe {
   keilmass: number;
   bolzenD: number;
   nachbeben: boolean;
+  /** feste Anzahl Stempel je Reihe (Last unbekannt) */
+  fest?: number;
 }
 
 export function berechneSchraeg(e: SchraegEingabe): Ergebnis {
@@ -92,9 +94,9 @@ export function berechneSchraeg(e: SchraegEingabe): Ergebnis {
     return { a, nw, Nd, nKn };
   };
 
-  let n = 2;
+  let n = e.fest && e.fest >= 2 ? Math.round(e.fest) : 2;
   let r = pruefe(n);
-  while (n < 40 && r.nw.some((x) => x.ed > x.rd)) r = pruefe(++n);
+  while (!e.fest && n < 40 && r.nw.some((x) => x.ed > x.rd)) r = pruefe(++n);
   const nachweise = r.nw;
   if (nachweise.some((x) => x.ed > x.rd)) hinweise.push({ stufe: 'fehler', text: 'Nicht nachweisbar – größere Querschnitte oder engere Reihen wählen.' });
 
@@ -157,6 +159,12 @@ export function berechneSchraeg(e: SchraegEingabe): Ergebnis {
       ? ['Schwellen großflächig auf tragfähigem Grund auslegen.', 'Streichbalken mit Knaggen vorbereiten, Stempel (Kopf mit Gehrung) zuschneiden.', 'Stempel aufstellen, Streichbalken auflegen, Stempel mit Keilpaaren am Fuß anspannen.', 'Sicherungsbolzen durch Streichbalken in die Platte setzen.', 'Kreuzverband zwischen Schwelle, Stempel und Streichbalken; Reihen untereinander verschwerten (Raumfachwerk).']
       : ['Bei Erdreich schrägen Aushub (90° zum Stempel) mit kreuzweise geschichtetem Auflager, bei festem Boden Treiblade auslegen und fixieren.', 'Fußknaggen auf die Treiblade bolzen.', 'Stempel rechtwinklig zur Platte einstellen, Streichbalken anlegen und mit Keilpaaren am Fuß anspannen.', 'Kreuzverband anbringen, Reihen verschwerten.'],
     zeichnungen: [{ titel: 'Schnitt in der Falllinie', svg: zeichne(e, st) }],
+    werte: { stempelJeReihe: n, reihen: nR, Nd: r.Nd },
+    baugruppen: [
+      lot
+        ? { name: 'Streichbalken mit Kopfknaggen', anzahl: nR, teile: [{ pos: 'SB', anzahl: 1 }, { pos: 'KN', anzahl: n }, { pos: 'B', anzahl: r.nKn * n }] }
+        : { name: 'Treiblade mit Fußknaggen', anzahl: nR, teile: [{ pos: 'TL', anzahl: 1 }, { pos: 'KN', anzahl: n }, { pos: 'B', anzahl: r.nKn * n }] },
+    ],
   };
 }
 

@@ -113,6 +113,7 @@ export function berechneKreuzstapel(e: KreuzEingabe): Ergebnis {
     zuschnitt: zus,
     bohrungen: [],
     montage,
+    werte: { stapel: n, lagen },
     zeichnungen: [
       { titel: 'Ansicht', svg: zeichneAnsicht(e, n, lagen, S, ue, c) },
       { titel: 'Draufsicht', svg: zeichneDraufsicht(e, n, S, ue, c) },

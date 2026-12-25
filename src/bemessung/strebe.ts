@@ -29,6 +29,10 @@ export interface StrebeEingabe {
   bodenSigmaRd: number;
   /** maximal zulässiger Abstand der Böcke (Eingabe, mm); 0 = nach Handbuchtabelle */
   bockAbstandMax: number;
+  /** feste Anzahl Böcke (Last unbekannt) */
+  bockFest?: number;
+  /** Bemessungs-Kippmoment je m Wand in kNm/m statt aus der Wandlast (Last unbekannt) */
+  momentD?: number;
 }
 
 interface StrebeLevel {
@@ -61,7 +65,7 @@ export function berechneStrebe(e: StrebeEingabe): Ergebnis {
   const Hw = e.wand.hoehe / 1000; // m
   const mG = wl.mSchief + wl.hMin * (Hw / 2); // kNm/m
   const mW = (wl.w * Hw * Hw) / 2; // kNm/m
-  const mD = GAMMA_G * mG + GAMMA_Q * mW;
+  const mD = e.momentD ?? GAMMA_G * mG + GAMMA_Q * mW;
   const sumH2 = hs.reduce((s, h) => s + (h / 1000) ** 2, 0); // m²
   if (wl.qp === null) hinweise.push({ stufe: 'fehler', text: 'Gebäudehöhe > 25 m: vereinfachter Böengeschwindigkeitsdruck nicht anwendbar – Windlast vom Fachplaner ermitteln lassen.' });
 
@@ -153,9 +157,9 @@ export function berechneStrebe(e: StrebeEingabe): Ergebnis {
     return { nw, lv, nKnagge, nWand: nW };
   };
 
-  let nB = Math.max(2, Math.ceil(e.breite / aMaxEingabe));
+  let nB = e.bockFest && e.bockFest >= 1 ? Math.round(e.bockFest) : Math.max(2, Math.ceil(e.breite / aMaxEingabe));
   let res = nachweiseFuer(e.breite / nB);
-  while (nB < 200 && res.nw.some((x) => x.art !== 'Boden' && x.ed > x.rd)) {
+  while (!e.bockFest && nB < 200 && res.nw.some((x) => x.art !== 'Boden' && x.ed > x.rd)) {
     nB++;
     res = nachweiseFuer(e.breite / nB);
     if (e.breite / nB < 300) break;
@@ -281,6 +285,12 @@ export function berechneStrebe(e: StrebeEingabe): Ergebnis {
     bohrungen: bohr,
     montage,
     zeichnungen,
+    werte: { boecke: nB, bockAbstand: abstand, sumHd, sumVd, ...Object.fromEntries(lv.map((l, i) => [`Hd${i + 1}`, l.Hd])) },
+    baugruppen: [
+      { name: 'Streichbalken mit Kopfknaggen', anzahl: nB, teile: [{ pos: 'SB', anzahl: 1 }, ...lv.map((_, i) => ({ pos: `KK${i + 1}`, anzahl: 1 })), { pos: 'B1', anzahl: sumNk }] },
+      { name: 'Treiblade mit Fußknaggen', anzahl: nB, teile: [{ pos: 'TL', anzahl: 1 }, ...lv.map((_, i) => ({ pos: `FK${i + 1}`, anzahl: 1 })), { pos: 'B1', anzahl: sumNk }] },
+      ...lv.map((_, i) => ({ name: `Strebe ${i + 1}`, anzahl: nB, teile: [{ pos: `S${i + 1}`, anzahl: 1 }] })),
+    ],
   };
 }
 
