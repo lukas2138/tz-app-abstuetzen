@@ -6,6 +6,7 @@ import type { Flaechenlast } from './lasten';
 import { HOELZER, kmod as kmodF, type HolzId, type Kled, type Nkl } from './material';
 import { cm, kN, last, m, zahl, type Teilkarte, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
 import { FARBE, Skizze } from './zeichnung';
+import { EGS_MASS, EGS_VERMERK, EgsZeichner } from './egsteile';
 
 export type LotrechtSystem = 'holz' | 'schalung' | 'egs';
 
@@ -324,6 +325,7 @@ function berechneEgs(e: LotrechtEingabe): Ergebnis {
         { pos: 'D', bezeichnung: 'Vertikaldiagonale (je Turmseite und 2-m-Feld)', querschnitt: '–', laenge: 0, anzahl: nT * 4 * stiele },
         { pos: 'U', bezeichnung: 'Kantholz/Bohle zwischen Gerüst und Decke', querschnitt: '12/12 cm', laenge: turmB + 500, anzahl: nT * 2 },
       ];
+  const posVon = (name: string): string | undefined => mat.find((p) => p.bezeichnung.startsWith(name))?.pos;
   return {
     titel: 'Lotrechte Abstützung – EGS-Stütztürme',
     kennwerte: [
@@ -352,46 +354,96 @@ function berechneEgs(e: LotrechtEingabe): Ergebnis {
     werte: { tuerme: nT },
     zeichnungen: [
       { titel: 'Grundriss – Turmraster', svg: zeichneGrundriss(e.laenge, e.breite, gy, e.breite / gy, gx, gx > 1 ? (e.laenge - turmB) / (gx - 1) : 0, turmB) },
-      { titel: 'Seitenansicht EGS-Turm', svg: zeichneEgsTurm(e.lichteHoehe, holz, H, turmB, !!regel?.ausleger) },
+      { titel: 'Seitenansicht EGS-Turm', svg: zeichneEgsTurm(e.lichteHoehe, holz, H, regel ? 1000 : turmB, !!regel?.ausleger, false, posVon) },
+      { titel: 'Vorderansicht EGS-Turm', svg: zeichneEgsTurm(e.lichteHoehe, holz, H, regel ? 1000 : turmB, !!regel?.ausleger, true, posVon) },
+      { titel: 'Draufsicht EGS-Turm', svg: zeichneEgsTurmOben(regel ? 1000 : turmB, !!regel?.ausleger, posVon) },
     ],
   };
 }
 
-/** Seitenansicht eines EGS-Turms (schematisch): Riegelebenen im 2-m-Raster, Diagonalen je Feld, Hölzer, Decke, ggf. Ausleger */
-function zeichneEgsTurm(lichte: number, holz: number, H: number, B: number, ausleger: boolean): string {
-  const s = new Skizze(1.0);
+/** Geometrie eines EGS-Turms für die Skizzen (mm ab Gelände; Grundrahmen und Kopfspindel schematisch) */
+function turmGeometrie(holz: number, H: number) {
   const unten = Math.min(holz, 60); // Bohle unten (schematisch höchstens 6 cm)
   const oben = Math.max(holz - unten, 0);
-  const z0 = unten + 250; // unterste Riegelebene (Anfangsstück auf Fußplatte, schematisch)
-  const zTop = unten + H - 250; // oberste Lochscheibe (schematisch)
+  const zA = unten + 400; // Lochscheibe Anfangsstück
+  const yS = unten + H - 300; // Stielkopf (Kopfspindel schematisch 30 cm)
+  const zTop = zA + Math.floor((yS - 100 - zA) / EGS_MASS.raster) * EGS_MASS.raster; // oberste Lochscheibe
+  const ebenen: number[] = [zA];
+  for (let z = zA + 2000; z < zTop - 300; z += 2000) ebenen.push(z);
+  ebenen.push(zTop);
+  return { unten, oben, zA, yS, ebenen };
+}
+
+/** Ansicht eines EGS-Turms mit gezeichneten Teilen; gespiegelt = Vorderansicht (Diagonalen gegenläufig) */
+function zeichneEgsTurm(lichte: number, holz: number, H: number, B: number, ausleger: boolean, gespiegelt: boolean, pos: (n: string) => string | undefined): string {
+  const s = new Skizze(1.0);
+  const z = new EgsZeichner(s);
+  const { unten, oben, zA, yS, ebenen } = turmGeometrie(holz, H);
   const xa = ausleger ? -2000 : 0;
   const xe = ausleger ? B + 2000 : B;
   s.boden(xa - 600, xe + 600, 0);
   s.rect(xa - 600, lichte, xe - xa + 1200, 200, FARBE.wand, FARBE.wandRand);
+  s.text((xa + xe) / 2, lichte + 100, 'Decke', { groesse: 0.8 });
+  if (oben > 0) s.rect(-150, unten + H, B + 300, oben, FARBE.holz2);
+  const fuss = ausleger ? [xa, 0, B, xe] : [0, B];
+  for (const x of fuss) {
+    z.holz(x - 250, 0, 500, unten);
+    z.gfp(x, unten, zA - 80);
+    z.anfangsstueck(x, zA);
+  }
   for (const x of [0, B]) {
-    s.rect(x - 250, 0, 500, unten, FARBE.holz);
-    s.linie(x, unten, x, unten + H, FARBE.stahl, 2.4);
+    z.stiel(x, zA - 80 + EGS_MASS.anfangsstueck, yS, zA);
+    z.gfpKopf(x, yS, unten + H);
   }
-  s.rect(-150, unten + H, B + 300, oben, FARBE.holz2);
-  const ebenen: number[] = [z0];
-  for (let z = z0 + 2000; z < zTop - 300; z += 2000) ebenen.push(z);
-  ebenen.push(zTop);
-  ebenen.forEach((z) => s.linie(0, z, B, z, FARBE.stahl, 2));
-  for (let i = 0; i + 1 < ebenen.length; i++) s.linie(i % 2 ? B : 0, ebenen[i]!, i % 2 ? 0 : B, ebenen[i + 1]!, FARBE.stahl, 1.3);
+  ebenen.forEach((h) => z.riegel(0, B, h));
+  for (let i = 0; i + 1 < ebenen.length; i++) {
+    const links = (i % 2 === 0) !== gespiegelt;
+    z.diagonale(links ? 0 : B, ebenen[i]!, links ? B : 0, ebenen[i + 1]!);
+  }
   if (ausleger) {
-    for (const [x1, x2] of [[xa, 0], [B, xe]] as const) {
-      s.linie(x1, z0, x2, z0, FARBE.stahl, 2);
-      const xf = x1 === xa ? xa : xe;
-      s.rect(xf - 250, 0, 500, unten, FARBE.holz);
-      s.linie(xf, unten, xf, z0, FARBE.stahl, 2.4);
-      s.linie(xf, z0, x1 === xa ? 0 : B, z0 + 2000, FARBE.stahl, 1.3);
-    }
-    s.text((xa + 0) / 2, z0 + 150, 'Ausleger', { groesse: 0.75 });
+    z.riegel(xa, 0, zA).riegel(B, xe, zA);
+    z.diagonale(xa, zA, 0, zA + 2000).diagonale(xe, zA, B, zA + 2000);
+    z.marke(xa / 2, zA, pos('Riegel 200'), xa / 2 - 300, zA - 450);
+    z.marke(xa / 2, zA + 1000, pos('Vertikaldiagonale 200'), xa / 2 - 500, zA + 1300);
   }
-  s.mass(xe, 0, xe, lichte, -500, `lichte Höhe ${m(lichte)}`);
-  s.mass(xa, unten, xa, unten + H, 500, `System ${m(H)}`);
+  z.marke(B / 2, zA, pos('Riegel 100'), B / 2 + 250, zA + 450);
+  if (ebenen.length > 1) z.marke(B / 2, (ebenen[0]! + ebenen[1]!) / 2, pos('Vertikaldiagonale 100'), B + 450, (ebenen[0]! + ebenen[1]!) / 2 + 300);
+  z.marke(0, zA + 1250, pos('Vertikalstiel'), -450, zA + 1500);
+  z.marke(B, zA - 40, pos('Anfangsstück'), B + 450, zA - 300);
+  z.marke(B, unten + H - 120, pos('Gewindefußplatte'), B + 450, unten + H - 500);
+  s.mass(xe, 0, xe, lichte, -700, `lichte Höhe ${m(lichte)}`);
+  s.mass(xa, unten, xa, unten + H, 600, `System ${m(H)}`);
   s.mass(0, -150, B, -150, -300, m(B, 0));
-  s.text(xe + 500, -650, 'schematisch', { anker: 'end', groesse: 0.75 });
+  s.text(xe + 600, -800, EGS_VERMERK, { anker: 'end', groesse: 0.7 });
+  return s.svg(0.06);
+}
+
+/** Draufsicht eines EGS-Turms: Stiele, Riegel, Ausleger (Lage schematisch), Bohlen */
+function zeichneEgsTurmOben(B: number, ausleger: boolean, pos: (n: string) => string | undefined): string {
+  const s = new Skizze(1.0);
+  const z = new EgsZeichner(s);
+  const ecken: [number, number][] = [[0, 0], [B, 0], [B, B], [0, B]];
+  // Ausleger windmühlenartig je Seite (Lage schematisch, EGS 2019 nennt nur „4 Ausleger-Riegel 200“)
+  const aus: [number, number, number, number][] = ausleger ? [[0, 0, -2000, 0], [B, 0, B, -2000], [B, B, B + 2000, B], [0, B, 0, B + 2000]] : [];
+  for (const [x, y] of [...ecken, ...aus.map(([, , x, y]) => [x, y] as [number, number])]) z.holz(x - 200, y - 200, 400, 400);
+  for (let i = 0; i < 4; i++) {
+    const [x1, y1] = ecken[i]!;
+    const [x2, y2] = ecken[(i + 1) % 4]!;
+    z.riegelOben(x1, y1, x2, y2);
+  }
+  for (const [x1, y1, x2, y2] of aus) z.riegelOben(x1, y1, x2, y2);
+  for (const [x, y] of ecken) z.stielOben(x, y);
+  for (const [, , x, y] of aus) z.stielOben(x, y);
+  z.marke(B / 2, 0, pos('Riegel 100'), B / 2 + 200, -450);
+  if (ausleger) {
+    z.marke(-1000, 0, pos('Riegel 200'), -1000, 450);
+    s.text(B / 2, -2600, 'Lage der Ausleger schematisch', { groesse: 0.75 });
+  }
+  const r = ausleger ? 2300 : 300;
+  s.mass(0, B + r, B, B + r, 200, m(B, 0));
+  s.mass(B + r, 0, B + r, B, -200, m(B, 0));
+  if (ausleger) s.mass(-2000, -400, 0, -400, -200, m(2000, 0));
+  s.text(ausleger ? B + 2300 : B + 500, ausleger ? -2900 : -700, EGS_VERMERK, { anker: 'end', groesse: 0.7 });
   return s.svg(0.06);
 }
 

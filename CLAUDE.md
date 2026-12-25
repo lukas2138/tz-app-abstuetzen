@@ -50,3 +50,5 @@ Ausnahme: rein interne Änderungen ohne sichtbare Auswirkung (Refactoring, Tests
   Gewichte der EGS-Teile nur als Richtwerte (EGS-Handbuch 2005, herstellerabhängig, `EGS_GEWICHTE` in `src/gewicht.ts`).
 - EGS-Wandabstützung und Schnellabstützung PKW (Issue #12): `src/bemessung/egswand.ts` (Abstützsystem `wandSystem` in der Strebstütze) und
   `src/bemessung/pkw.ts` (eigene Abstützart `pkw`). Teilelisten über mehr Scheiben sind aus der Regelausführung abgeleitet – als Richtwerte kennzeichnen.
+- EGS-Skizzen (Issue #13): Teile in `src/bemessung/egsteile.ts` (`EgsZeichner`), je Abstützung Seiten-, Vorder- und Draufsicht. Nur Maße mit Quelle
+  (Plettac-Broschüre 08/2022), alles andere schematisch mit `EGS_VERMERK`; keine Grafiken von Plettac oder THW übernehmen.

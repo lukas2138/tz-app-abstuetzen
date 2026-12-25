@@ -1,8 +1,9 @@
 // Schnellabstützung PKW mit EGS-Teilen (Issue #12) nach dem Ausbildungshandbuch EGS der THW-Leitung (09/2019).
 // Nur Zahlenwerte mit Quelle, Texte in eigenen Worten.
 
-import { kN, zahl, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
+import { kN, m, zahl, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
 import { FARBE, Skizze } from './zeichnung';
+import { EGS_MASS, EGS_VERMERK, EgsZeichner } from './egsteile';
 
 /**
  * Belastbarkeit je Schnellabstützung (Gebrauchslast). EGS 2019, Schnellabstützung PKW: Statikskizze „P = 10“ – dort mit der Einheit kN/m²,
@@ -66,26 +67,127 @@ export function berechnePkw(e: PkwEingabe): Ergebnis {
       'Abbau in umgekehrter Reihenfolge; Gurte nach Kontakt mit Betriebsstoffen prüfen und ggf. aussondern.',
     ],
     werte: { anzahl: n },
-    zeichnungen: [{ titel: 'Schnellabstützung PKW – Prinzip', svg: zeichne(e) }],
+    zeichnungen: [
+      { titel: 'Seitenansicht Schnellabstützung PKW', svg: zeichne(e) },
+      { titel: 'Vorderansicht Schnellabstützung PKW', svg: zeichneVorne(e, n) },
+      { titel: 'Draufsicht Schnellabstützung PKW', svg: zeichneOben(e, n) },
+    ],
   };
 }
 
+// Schematische Geometrie: Fahrzeug auf der Seite liegend, Abstützung unter 55° (nicht vorgegeben), Fahrzeuglänge 4,5 m
+const PKW_LAENGE = 4500;
+const PKW_FUSS = 1400; // Abstand Fußplatte von der Bezugslinie
+const PKW_WINKEL = (55 * Math.PI) / 180;
+
+function kopfpunkt(e: PkwEingabe): [number, number] {
+  const L = e.stiel + EGS_MASS.gewinderohr + 300;
+  return [PKW_FUSS - L * Math.cos(PKW_WINKEL), 60 + L * Math.sin(PKW_WINKEL)];
+}
+
+/** eine Schnellabstützung von Fuß (fx, fy) zum Festpunkt (kx, ky): Gewindefußplatte schwenkbar mit Schäkel, Stiel, Gewinderohr */
+function abstuetzung(z: EgsZeichner, e: PkwEingabe, fx: number, fy: number, kx: number, ky: number): void {
+  const l = Math.hypot(kx - fx, ky - fy) || 1;
+  const ux = (kx - fx) / l;
+  const uy = (ky - fy) / l;
+  const p = (d: number): [number, number] => [fx + ux * d, fy + uy * d];
+  z.s.rect(fx - EGS_MASS.platte / 2, fy, EGS_MASS.platte, 10, '#7d8792', '#4b5563');
+  z.s.kreis(fx, fy + 40, 32, '#7d8792', '#4b5563'); // Gelenk (schematisch)
+  z.s.kreis(fx + 130, fy + 45, 26, 'none', '#39424d'); // Schäkel
+  const [s1x, s1y] = p(300);
+  z.rohr(fx, fy + 40, s1x, s1y, EGS_MASS.spindel, '#aab2bb');
+  const [s2x, s2y] = p(300 + e.stiel);
+  z.rohr(s1x, s1y, s2x, s2y);
+  for (let d = 300 + 250; d < 300 + e.stiel - 50; d += EGS_MASS.raster) {
+    const [cx, cy] = p(d);
+    z.rohr(cx - ux * 9, cy - uy * 9, cx + ux * 9, cy + uy * 9, EGS_MASS.scheibe, '#9aa3ad');
+  }
+  const [s3x, s3y] = p(l - 60);
+  z.rohr(s2x, s2y, s3x, s3y, EGS_MASS.spindel, '#aab2bb');
+  const [mx, my] = p(l - 160);
+  z.rohr(mx - ux * 15, my - uy * 15, mx + ux * 15, my + uy * 15, 90, '#39424d');
+  z.s.poly([[s3x - uy * 20, s3y + ux * 20], [kx, ky], [s3x + uy * 20, s3y - ux * 20]], '#39424d', '#39424d', 0.5); // Dorn
+}
+
+/** Umriss des liegenden Fahrzeugs in der Seitenansicht so, dass der Festpunkt auf seiner Kante liegt (schematisch) */
+function fahrzeug(e: PkwEingabe): { x0: number; xu: number; xo: number; h: number } {
+  const [kx, ky] = kopfpunkt(e);
+  const h = ky + 250;
+  const xu = kx - 400;
+  return { x0: kx - 1800, xu, xo: xu + (400 * h) / ky, h };
+}
+
+function fahrzeugSeite(s: Skizze, e: PkwEingabe): void {
+  const f = fahrzeug(e);
+  s.poly([[f.x0, 0], [f.xu, 0], [f.xo, f.h], [f.x0 + 300, f.h]], '#c7cbd3', FARBE.wandRand);
+}
+
+/** Seitenansicht (quer zur Fahrzeuglängsachse) */
 function zeichne(e: PkwEingabe): string {
   const s = new Skizze(1.0);
-  // Fahrzeug auf der Seite liegend, schematisch
-  s.boden(-1800, 2600, 0);
-  s.poly([[-1600, 0], [-200, 0], [100, 1500], [-1300, 1500]], '#c7cbd3', FARBE.wandRand);
-  const fuss: [number, number] = [1400, 60];
-  const a = (55 * Math.PI) / 180; // Neigung schematisch
-  const L = e.stiel + 500;
-  const kopf: [number, number] = [fuss[0] - L * Math.cos(a), fuss[1] + L * Math.sin(a)];
-  s.balken(fuss[0], fuss[1], kopf[0], kopf[1], 60, FARBE.stahl);
-  s.rect(fuss[0] - 150, 0, 300, 60, FARBE.holz);
-  s.kreis(kopf[0], kopf[1], 45, FARBE.warn);
-  s.linie(fuss[0], 40, -350, 300, '#c46a00', 2);
-  s.text(kopf[0] - 80, kopf[1] + 120, 'Festpunkt', { anker: 'end', groesse: 0.8 });
-  s.text((fuss[0] + kopf[0]) / 2 + 220, (fuss[1] + kopf[1]) / 2, `Stiel ${e.stiel / 10} + Gewinderohr`, { anker: 'start', groesse: 0.8 });
-  s.text(500, 380, 'Zurrgurt (leicht gespannt)', { groesse: 0.8, farbe: '#c46a00' });
-  s.text(2500, -300, 'schematisch', { anker: 'end', groesse: 0.75 });
+  const z = new EgsZeichner(s);
+  const [kx, ky] = kopfpunkt(e);
+  const fz = fahrzeug(e);
+  s.boden(fz.x0 - 200, 2600, 0);
+  fahrzeugSeite(s, e);
+  z.holz(PKW_FUSS - 200, 0, 400, 50);
+  s.linie(PKW_FUSS + 130, 95, fz.xu + 60, 300, '#c46a00', 2);
+  abstuetzung(z, e, PKW_FUSS, 50, kx, ky);
+  s.kreis(kx, ky, 40, FARBE.warn);
+  s.text(kx - 80, ky + 120, 'Festpunkt (tragendes Teil)', { anker: 'end', groesse: 0.8 });
+  z.marke(PKW_FUSS - 40, 60, 'P1', PKW_FUSS + 400, -250);
+  const m2 = (d: number): [number, number] => [PKW_FUSS + (kx - PKW_FUSS) * d, 50 + (ky - 50) * d];
+  const [ax, ay] = m2(0.45);
+  z.marke(ax, ay, 'P2', ax + 500, ay + 100);
+  const [bx, by] = m2(0.88);
+  z.marke(bx, by, 'P3', bx + 450, by + 150);
+  z.marke((fz.xu + PKW_FUSS) / 2, 200, 'P4', (fz.xu + PKW_FUSS) / 2, -250);
+  s.text(2500, -500, EGS_VERMERK, { anker: 'end', groesse: 0.7 });
+  return s.svg(0.06);
+}
+
+/** Vorderansicht (in Richtung der Abstützungen auf das Fahrzeug gesehen) */
+function zeichneVorne(e: PkwEingabe, n: number): string {
+  const s = new Skizze(1.0);
+  const z = new EgsZeichner(s);
+  const [, ky] = kopfpunkt(e);
+  const L = PKW_LAENGE;
+  s.boden(-500, L + 500, 0);
+  s.rect(0, 0, L, fahrzeug(e).h, '#c7cbd3', FARBE.wandRand);
+  s.text(L / 2, fahrzeug(e).h + 150, 'Fahrzeug (liegend), schematisch', { groesse: 0.8 });
+  for (let i = 0; i < n; i++) {
+    const x = ((i + 1) * L) / (n + 1);
+    z.holz(x - 200, 0, 400, 50);
+    for (const r of e.gurte >= 2 ? [-1, 1] : [1]) s.linie(x + r * 60, 90, x + r * 600, 350, '#c46a00', 2);
+    abstuetzung(z, e, x, 50, x, ky);
+    s.kreis(x, ky, 40, FARBE.warn);
+  }
+  const x1 = L / (n + 1);
+  z.marke(x1 + 400, 300, 'P4', x1 + 750, -250);
+  s.text(L + 500, -500, EGS_VERMERK, { anker: 'end', groesse: 0.7 });
+  return s.svg(0.06);
+}
+
+/** Draufsicht: Lage der Abstützungen und Gurte am Fahrzeug */
+function zeichneOben(e: PkwEingabe, n: number): string {
+  const s = new Skizze(1.0);
+  const z = new EgsZeichner(s);
+  const [kx] = kopfpunkt(e);
+  const L = PKW_LAENGE;
+  const fz = fahrzeug(e);
+  const yHinten = fz.x0;
+  const yVorn = Math.max(fz.xo, fz.xu);
+  s.rect(0, yHinten, L, yVorn - yHinten, '#c7cbd3', FARBE.wandRand);
+  s.text(L / 2, (yHinten + fz.xu) / 2, 'Fahrzeug (liegend)', { groesse: 0.8 });
+  for (let i = 0; i < n; i++) {
+    const x = ((i + 1) * L) / (n + 1);
+    z.holz(x - 200, PKW_FUSS - 200, 400, 400);
+    for (const r of e.gurte >= 2 ? [-1, 1] : [1]) s.linie(x + r * 40, PKW_FUSS - 60, x + r * 600, fz.xu, '#c46a00', 2);
+    z.rohr(x, PKW_FUSS, x, kx);
+    s.rect(x - EGS_MASS.platte / 2, PKW_FUSS - EGS_MASS.platte / 2, EGS_MASS.platte, EGS_MASS.platte, '#7d8792', '#4b5563');
+    s.kreis(x, kx, 40, FARBE.warn);
+  }
+  if (n > 1) s.mass(L / (n + 1), PKW_FUSS + 300, (2 * L) / (n + 1), PKW_FUSS + 300, 250, `≈ ${m(L / (n + 1), 1)}`);
+  s.text(L, yHinten - 300, `${EGS_VERMERK}; Abstände schematisch`, { anker: 'end', groesse: 0.7 });
   return s.svg(0.06);
 }

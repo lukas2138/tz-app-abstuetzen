@@ -64,10 +64,10 @@ export class Skizze {
     return this;
   }
 
-  kreis(x: number, y: number, r: number, fill = FARBE.bolzen): this {
+  kreis(x: number, y: number, r: number, fill = FARBE.bolzen, stroke = ''): this {
     this.erweitere(x - r, y - r);
     this.erweitere(x + r, y + r);
-    this.teile.push(`<circle cx="${f(x)}" cy="${f(-y)}" r="${f(r)}" fill="${fill}"/>`);
+    this.teile.push(`<circle cx="${f(x)}" cy="${f(-y)}" r="${f(r)}" fill="${fill}"${stroke ? ` stroke="${stroke}" stroke-width="0.8" vector-effect="non-scaling-stroke"` : ''}/>`);
     return this;
   }
 

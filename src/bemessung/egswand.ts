@@ -8,6 +8,7 @@
 import { CP_NETTO, wandlast, type WandlastEingabe } from './lasten';
 import { kN, last, m, zahl, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
 import { FARBE, Skizze } from './zeichnung';
+import { EGS_MASS, EGS_VERMERK, EgsZeichner } from './egsteile';
 
 export type EgsWandVariante = 'egs42' | 'egs21';
 
@@ -158,6 +159,8 @@ export function berechneEgsWand(e: EgsWandEingabe): Ergebnis {
     ...(e.aufgleiten === 'ballast' && zeile ? [{ pos: 'BA', bezeichnung: `Ballast je wandseitigem Stiel ≥ ${zahl(zeile.mit, 1)} t (z. B. IBC, Steinpalette) mit Spanngurt`, querschnitt: '–', laenge: 0, anzahl: n }] : []),
   ];
 
+  const posVon: PosVon = (name) => mat.find((p) => p.querschnitt === 'EGS' && p.bezeichnung.startsWith(name))?.pos;
+
   const montage = [
     'Wandabstand festlegen: Lage der Streichbalken bestimmen, Abstand Gerüstrohr – Vorderkante Streichbalken mindestens 55 cm.',
     'Grundrahmen der Gerüstscheiben ohne Kontakt zur Wand in Endlage aufbauen, auf Unterbauholz stellen und ausrichten; bei Bedarf Lage sichern.',
@@ -186,44 +189,147 @@ export function berechneEgsWand(e: EgsWandEingabe): Ergebnis {
     bohrungen: [],
     montage,
     werte: { scheiben: n, sumH: sumS * 1000, M },
-    zeichnungen: [{ titel: `Seitenansicht Gerüstscheibe – ${v.name}`, svg: zeichneScheibe(e) }],
+    zeichnungen: [
+      { titel: `Seitenansicht Gerüstscheibe – ${v.name}`, svg: zeichneScheibe(e, posVon) },
+      { titel: `Vorderansicht wandseitige Stielebene – ${v.name}`, svg: zeichneVorne(e, n, posVon) },
+      { titel: `Draufsicht – ${v.name}`, svg: zeichneOben(e, n, posVon) },
+    ],
   };
 }
 
-function zeichneScheibe(e: EgsWandEingabe): string {
+type PosVon = (name: string) => string | undefined;
+
+/** gemeinsame Geometrie der Gerüstscheibe (mm). Höhen ab Gelände, Grundrahmen schematisch */
+function geometrie(e: EgsWandEingabe) {
   const v = EGS_WAND[e.variante];
-  const s = new Skizze(1.0);
-  const tw = Math.max(e.wand.dicke, 250);
-  const sb = 160; // Streichbalken in der Skizze (schematisch)
-  const x0 = sb + e.abstand; // wandseitige Stielreihe
+  const sb = 160; // Streichbalkendicke schematisch (Querschnitt nach Baufachberater)
+  const x0 = sb + e.abstand + EGS_MASS.rohr / 2; // Achse der wandseitigen Stiele
+  const zA = 400; // Lochscheibe des Anfangsstücks (Grundrahmen), schematisch
+  const zUB = 60; // Unterbauholz, schematisch
   const reihen = e.variante === 'egs42' ? [x0, x0 + 2000, x0 + 4000] : [x0, x0 + 2000];
-  const hW = Math.max(e.wand.hoehe, v.hoehe + 300);
-  const z0 = 300; // Grundrahmen (schematisch)
-  const stahl = FARBE.stahl;
-  s.boden(-tw - 300, reihen[reihen.length - 1]! + 600, 0);
+  const ebenen = e.variante === 'egs42' ? [zA, zA + 2000, zA + 4000] : [zA, zA + 2000];
+  const oben = ebenen[ebenen.length - 1]!;
+  return { v, sb, x0, zA, zUB, reihen, ebenen, oben };
+}
+
+/** Seitenansicht einer Gerüstscheibe mit gezeichneten Teilen */
+function zeichneScheibe(e: EgsWandEingabe, pos: PosVon): string {
+  const { v, sb, zA, zUB, reihen, ebenen, oben } = geometrie(e);
+  const s = new Skizze(1.0);
+  const z = new EgsZeichner(s);
+  const tw = Math.max(e.wand.dicke, 250);
+  const hW = Math.max(e.wand.hoehe, oben + 400);
+  const xe = reihen[reihen.length - 1]!;
+  s.boden(-tw - 300, xe + 600, 0);
   s.rect(-tw, 0, tw, hW, FARBE.wand, FARBE.wandRand);
-  s.rect(0, 0, sb, v.ebenen[v.ebenen.length - 1]! + 600, FARBE.holz2);
-  // Stiele
-  const stielTop = e.variante === 'egs42' ? [v.ebenen[1]!, v.ebenen[0]!, z0] : [v.ebenen[0]!, z0];
-  reihen.forEach((x, i) => {
-    s.linie(x, 0, x, stielTop[i]!, stahl, 2.4);
-    s.rect(x - 250, -50, 500, 50, FARBE.holz);
-  });
-  // Riegel 200 (Grundrahmen und Ebene 2 m)
-  s.linie(reihen[0]!, z0, reihen[reihen.length - 1]!, z0, stahl, 2);
-  s.linie(reihen[0]!, v.ebenen[0]!, reihen[1]!, v.ebenen[0]!, stahl, 2);
-  // Diagonalen zur Wand hin aufsteigend
-  for (let i = 1; i < reihen.length; i++) s.linie(reihen[i]!, z0, reihen[i - 1]!, i === 1 ? v.ebenen[0]! : v.ebenen[0]!, stahl, 1.4);
-  if (e.variante === 'egs42') s.linie(reihen[1]!, v.ebenen[0]!, reihen[0]!, v.ebenen[1]!, stahl, 1.4);
-  // Wandanschlüsse mit Fußplatten gegen den Streichbalken
-  for (const h of [z0, ...v.ebenen]) {
-    s.linie(sb, h, reihen[0]!, h, FARBE.warn, 2.2);
-    s.rect(sb, h - 90, 25, 180, FARBE.stahl, FARBE.stahl);
+  s.rect(0, 0, sb, oben + 500, FARBE.holz2);
+  // Fußpunkte: Unterbauholz, Gewindefußplatte, Anfangsstück
+  for (const x of reihen) {
+    z.holz(x - 250, 0, 500, zUB);
+    z.gfp(x, zUB, zA - 80);
+    z.anfangsstueck(x, zA);
   }
-  s.mass(reihen[0]!, 0, reihen[reihen.length - 1]!, 0, -420, `Tiefe ${m(v.tiefe, 0)}`);
-  s.mass(sb, v.ebenen[v.ebenen.length - 1]! + 250, reihen[0]!, v.ebenen[v.ebenen.length - 1]! + 250, 250, `≥ ${m(EGS_WAND_ABSTAND_MIN)} (gewählt ${m(e.abstand)})`);
-  v.ebenen.forEach((h, i) => s.mass(reihen[reihen.length - 1]!, 0, reihen[reihen.length - 1]!, h, -400 - i * 350, `Anschluss ${m(h)}`));
+  // Stiele: wandseitig bis zur obersten Ebene, Mitte (4 × 2 m) bis 2 m
+  const sk = zA - 80 + EGS_MASS.anfangsstueck;
+  z.stiel(reihen[0]!, sk, oben + 250, zA).rohrverbinder(reihen[0]!, oben + 250);
+  if (e.variante === 'egs42') z.stiel(reihen[1]!, sk, zA + 2250, zA).rohrverbinder(reihen[1]!, zA + 2250);
+  // Riegel 200
+  for (let i = 0; i + 1 < reihen.length; i++) z.riegel(reihen[i]!, reihen[i + 1]!, zA);
+  if (e.variante === 'egs42') z.riegel(reihen[0]!, reihen[1]!, zA + 2000);
+  // Diagonalen 200 × H, paarweise, zur Wand hin aufsteigend
+  for (let i = reihen.length - 1; i >= 1; i--) z.diagonale(reihen[i]!, zA, reihen[i - 1]!, zA + 2000, true);
+  if (e.variante === 'egs42') z.diagonale(reihen[1]!, zA + 2000, reihen[0]!, zA + 4000, true);
+  // Wandanschluss: unten Fußplattenadapter, oben Fußplattenkonsole mit Strebe zur nächsttieferen Lochscheibe (Form schematisch)
+  const x0 = reihen[0]!;
+  z.rohr(x0 - 90, zA, x0 - EGS_MASS.adapter, zA).kopf(x0, zA, -1).gfpLiegend(x0 - EGS_MASS.adapter, zA, sb);
+  for (const h of ebenen.slice(1)) {
+    z.rohr(x0 - 90, h, x0 - EGS_MASS.konsole, h).kopf(x0, h, -1).kopf(x0, h - 500, -1);
+    z.rohr(x0 - 80, h - 480, x0 - 260, h - 30, 34);
+    z.gfpLiegend(x0 - EGS_MASS.konsole, h, sb);
+  }
+  // Lasteinleitung (Pfeile von der Wand)
+  for (const h of ebenen.slice(1)) {
+    s.linie(-tw * 0.8, h - 220, -40, h - 220, FARBE.warn, 2);
+    s.poly([[-20, h - 220], [-130, h - 160], [-130, h - 280]], FARBE.warn, FARBE.warn, 0.5);
+  }
+  // Positionen
+  const xm = reihen[1]!;
+  z.marke(xe, zA + 150, pos('Anfangsstück'), xe - 450, zA + 750);
+  z.marke(x0 - 220, zA, pos('Fußplattenadapter'), x0 - 300, zA - 420);
+  z.marke(x0 - 300, ebenen[1]!, pos('Fußplattenkonsole'), x0 - 200, ebenen[1]! + 450);
+  z.marke((reihen[0]! + reihen[1]!) / 2, zA, pos('Riegel 200'), (reihen[0]! + reihen[1]!) / 2 + 200, zA + 450);
+  const xd = (reihen[reihen.length - 1]! + reihen[reihen.length - 2]!) / 2;
+  z.marke(xd, zA + 1000, pos('Vertikaldiagonale 200'), xd + 350, zA + 1450);
+  z.marke(x0, zA + 1250, pos('Vertikalstiel 200'), x0 + 350, zA + 1350);
+  z.marke(xm - 600, zUB + 30, 'UB', xm - 600, -230);
+  z.marke(sb / 2, zA + 1200, 'SB', -tw - 350, zA + 1000);
+  // Maße
+  s.mass(x0, 0, xe, 0, -450, `Tiefe ${m(v.tiefe, 0)}`);
+  s.mass(sb, oben + 250, x0 - EGS_MASS.rohr / 2, oben + 250, 600, `${m(e.abstand)} (≥ ${m(EGS_WAND_ABSTAND_MIN)})`);
+  ebenen.slice(1).forEach((h, i) => s.mass(xe, zA, xe, h, -800 - i * 500, `Ebene ${m(h - zA, 0)}`));
   s.text(-tw / 2, hW + 150, 'Wand', { groesse: 0.9 });
-  s.text(reihen[reihen.length - 1]!, -700, 'schematisch – Aufbau nach EGS-Handbuch', { anker: 'end', groesse: 0.75 });
+  s.text(xe + 600, -800, EGS_VERMERK, { anker: 'end', groesse: 0.7 });
+  return s.svg(0.06);
+}
+
+/** Vorderansicht: Ebene der wandseitigen Stiele, von der Gerüstseite gesehen */
+function zeichneVorne(e: EgsWandEingabe, n: number, pos: PosVon): string {
+  const { sb, zA, zUB, ebenen, oben } = geometrie(e);
+  void sb;
+  const s = new Skizze(1.0);
+  const z = new EgsZeichner(s);
+  const B = (n - 1) * 1000;
+  const hW = Math.max(e.wand.hoehe, oben + 400);
+  s.boden(-800, B + 800, 0);
+  s.rect(-700, 0, B + 1400, hW, FARBE.wand, FARBE.wandRand);
+  const xs = Array.from({ length: n }, (_, i) => i * 1000);
+  for (const x of xs) s.rect(x - 110, 0, 220, oben + 500, FARBE.holz2);
+  for (const x of xs) for (const h of ebenen) z.platteVorn(x, h);
+  for (const x of xs) {
+    z.holz(x - 125, 0, 250, zUB);
+    z.gfp(x, zUB, zA - 80);
+    z.anfangsstueck(x, zA);
+    z.stiel(x, zA - 80 + EGS_MASS.anfangsstueck, oben + 250, zA).rohrverbinder(x, oben + 250);
+  }
+  for (let i = 0; i + 1 < n; i++) for (const h of ebenen) z.riegel(xs[i]!, xs[i + 1]!, h);
+  // wandparallele Diagonalen 100 × H mindestens in jedem dritten Feld
+  for (let i = 0; i + 1 < n; i += 3) for (let k = 0; k + 1 < ebenen.length; k++) z.diagonale(xs[i]!, ebenen[k]!, xs[i + 1]!, ebenen[k + 1]!);
+  z.marke(1000 + 500, zA, pos('Riegel 100'), 1000 + 650, zA + 500);
+  if (n > 1) z.marke(500, zA + 1000, pos('Vertikaldiagonale 100'), 850, zA + 1250);
+  z.marke(xs[n - 1]!, ebenen[1]!, pos('Fußplattenkonsole'), xs[n - 1]! + 450, ebenen[1]! + 400);
+  s.mass(0, 0, B, 0, -450, `${n} Gerüstscheiben, Abstand 1,00 m – Breite ${m(B, 0)}`);
+  s.text(B / 2, hW + 150, 'Wand mit Streichbalken (hinter dem Gerüst)', { groesse: 0.8 });
+  s.text(B + 700, -800, EGS_VERMERK, { anker: 'end', groesse: 0.7 });
+  return s.svg(0.06);
+}
+
+/** Draufsicht: Stielraster, Riegel, Wandanschlüsse, Streichbalken, Unterbauholz */
+function zeichneOben(e: EgsWandEingabe, n: number, pos: PosVon): string {
+  const { v, sb, reihen } = geometrie(e);
+  const s = new Skizze(1.0);
+  const z = new EgsZeichner(s);
+  const B = (n - 1) * 1000;
+  const tw = Math.max(e.wand.dicke, 250);
+  const xs = Array.from({ length: n }, (_, i) => i * 1000);
+  s.rect(-700, -tw, B + 1400, tw, FARBE.wand, FARBE.wandRand);
+  for (const x of xs) s.rect(x - 110, 0, 220, sb, FARBE.holz2);
+  for (const x of xs) for (const y of reihen) z.holz(x - 125, y - 250, 250, 500);
+  for (const x of xs) {
+    for (let r = 0; r + 1 < reihen.length; r++) z.riegelOben(x, reihen[r]!, x, reihen[r + 1]!);
+    z.rohr(x, reihen[0]! - EGS_MASS.scheibe / 2, x, sb + 8, EGS_MASS.spindel, '#aab2bb');
+    s.rect(x - EGS_MASS.platte / 2, sb, EGS_MASS.platte, 8, '#7d8792', '#4b5563');
+  }
+  for (let i = 0; i + 1 < n; i++) for (const y of reihen) z.riegelOben(xs[i]!, y, xs[i + 1]!, y);
+  for (const x of xs) for (const y of reihen) z.stielOben(x, y);
+  const xl = xs[n - 1]!;
+  z.marke(xl + 100, reihen[1]! - 200, 'UB', xl + 700, reihen[1]! - 700);
+  z.marke(xl, (sb + reihen[0]!) / 2, pos('Fußplattenkonsole'), xl + 500, (sb + reihen[0]!) / 2 + 150);
+  z.marke(500, reihen[0]!, pos('Riegel 100'), 650, reihen[0]! + 450);
+  z.marke(0, (reihen[0]! + reihen[1]!) / 2, pos('Riegel 200'), -500, (reihen[0]! + reihen[1]!) / 2 + 200);
+  s.mass(xl, reihen[0]!, xl, reihen[reihen.length - 1]!, -500, `Tiefe ${m(v.tiefe, 0)}`);
+  s.mass(0, reihen[reihen.length - 1]!, B, reihen[reihen.length - 1]!, 400, `Breite ${m(B, 0)} (${n} Scheiben)`);
+  s.mass(-200, sb, -200, reihen[0]! - EGS_MASS.rohr / 2, 350, `${m(e.abstand)}`);
+  s.text(B / 2, -tw / 2 - 60, 'Wand', { groesse: 0.9 });
+  s.text(B + 700, -tw - 500, EGS_VERMERK, { anker: 'end', groesse: 0.7 });
   return s.svg(0.06);
 }

@@ -263,3 +263,25 @@ describe('EGS-Wandabstützung und Schnellabstützung PKW (Issue #12)', () => {
     expect(tf.tragfaehigkeit?.text).toContain('20,0 kN');
   });
 });
+
+describe('EGS-Skizzen mit Teilen (Issue #13)', () => {
+  const titel = (r: { zeichnungen: { titel: string; svg: string }[] }) => r.zeichnungen.map((z) => z.titel.split(' ')[0]);
+  it('Wandabstützung, Turm und PKW haben Seiten-, Vorder- und Draufsicht', () => {
+    for (const sys of ['egs42', 'egs21']) {
+      const r = rechne('wand', { ...standardwerte('wand'), wandSystem: sys }).ergebnis;
+      expect(titel(r)).toEqual(['Seitenansicht', 'Vorderansicht', 'Draufsicht']);
+    }
+    const t = rechne('decke', { ...standardwerte('decke'), system: 'egs', lichteHoehe: 4.3 }).ergebnis;
+    expect(titel(t)).toEqual(['Grundriss', 'Seitenansicht', 'Vorderansicht', 'Draufsicht']);
+    const p = rechne('pkw', standardwerte('pkw')).ergebnis;
+    expect(titel(p)).toEqual(['Seitenansicht', 'Vorderansicht', 'Draufsicht']);
+  });
+  it('Positionsnummern in der Skizze stehen in der Materialliste', () => {
+    const r = rechne('wand', { ...standardwerte('wand'), wandSystem: 'egs42' }).ergebnis;
+    const pos = new Set(r.material.map((m) => m.pos));
+    for (const z of r.zeichnungen) {
+      for (const [, p] of z.svg.matchAll(/>(E\d+|UB|SB)</g)) expect(pos.has(p!)).toBe(true);
+      expect(z.svg).toContain('Teile schematisch');
+    }
+  });
+});

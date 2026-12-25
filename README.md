@@ -17,6 +17,8 @@ Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“**
 | Schräge Decke | lotrechte und Rechtwinkelmethode |
 | PKW (EGS) | Schnellabstützung PKW nach Ausbildungshandbuch EGS 2019 (10 kN je Abstützung) |
 
+EGS-Skizzen zeigen die Systemteile (Stiele mit Lochscheiben, Riegel, Diagonalen, Gewindefußplatten, Adapter, Konsolen) in Seiten-, Vorder- und Draufsicht mit Positionsnummern der Materialliste – eigene Zeichnungen, Teile schematisch, Maße nach Plettac (`src/bemessung/egsteile.ts`).
+
 ## Eingabe
 
 - **Kurzmaske** (Standard): nur die nötigen Angaben; Querschnitte als Auswahl (gängige Maße, Holzlager, „eigene Maße …“),
