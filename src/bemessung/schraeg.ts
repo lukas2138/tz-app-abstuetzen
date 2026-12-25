@@ -252,6 +252,7 @@ function zeichne(e: SchraegEingabe, st: { x: number; yKopf: number; L: number; x
   }
   s.winkel(0, e.hoeheUnten, 900, 0, e.neigung, grad(e.neigung));
   s.mass(-400, 0, -400, e.hoeheUnten, 0, '');
+  s.punkt(-1300, 0);
   s.text(-500, e.hoeheUnten / 2, m(e.hoeheUnten), { anker: 'end', farbe: FARBE.mass, fett: true });
   st.forEach((p, i) => s.text(lot ? p.x + 120 : (p.x + p.xFuss) / 2 + 150, lot ? (p.yKopf + e.schwelle.h) / 2 : (p.yKopf + e.schwelle.h) / 2, `${i + 1}: ${m(p.L, 2)}`, { anker: 'start', farbe: FARBE.mass, groesse: 0.85, drehung: lot ? 90 : 90 - e.neigung }));
   return s.svg(0.06);
@@ -285,7 +286,7 @@ function zeichneVorne(e: SchraegEingabe, st: Stuetze[], nR: number, eR: number):
   }
   if (nR >= 2) s.mass(xs[0]!, -120, xs[1]!, -120, -300, `Reihenabstand ${m(eR)}`);
   s.mass(0, -120, B, -120, -750, `Breite ${m(B)}`);
-  s.text(B / 2, -1100, `kräftig: vorderer Stempel 1, hell dahinter: Stempel ${st.length}`, { groesse: 0.75 });
+  s.text(B / 2, yOben + 650, `kräftig: vorderer Stempel 1, hell dahinter: Stempel ${st.length}`, { groesse: 0.75 });
   return s.svg(0.06);
 }
 
