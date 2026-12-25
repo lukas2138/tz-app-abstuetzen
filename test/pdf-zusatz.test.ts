@@ -15,7 +15,7 @@ function plan(art: ArtId): Plan {
   const r = rechne(art, standardwerte(art));
   const e = r.ergebnis;
   const a: Ausfuehrung = {
-    schritte: { [e.montage[0]]: { status: 'erledigt', gruppe: 'g1', bem: 'fertig' } },
+    schritte: { [e.montage[0]!]: { status: 'erledigt', gruppe: 'g1', bem: 'fertig' } },
     material: e.material[0] ? { [e.material[0].pos]: { bereit: true, gruppe: 'g1' } } : {},
     abloesung: 'Keile nach 2 h nachziehen',
   };
@@ -25,7 +25,7 @@ function plan(art: ArtId): Plan {
     ...r,
     erstellt: new Date('2026-12-25T10:00:00'),
     skizzen: [],
-    zusatz: zusatzBerechnen(e, 'C24', '2', [{ id: 'l1', b: 10, h: 10, laenge: 4, anzahl: 2, bemerkung: '' }], STANDARD_EINSTELLUNGEN),
+    zusatz: zusatzBerechnen(e, 'C24', 2, [{ id: 'l1', b: 10, h: 10, laenge: 4, anzahl: 2, bemerkung: '' }], STANDARD_EINSTELLUNGEN),
     ausfuehrung: ausfuehrungDaten(e, a, gruppen, 'Planstand 1', []),
   };
 }
