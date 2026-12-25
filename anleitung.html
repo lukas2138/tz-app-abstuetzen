@@ -92,7 +92,8 @@
           <strong>sofort neu berechnet</strong>.</li>
         <li>Das Feld <strong>„Einsatzstelle / Objekt“</strong> erscheint im Kopf des gedruckten Montageplans.</li>
         <li>Felder, die zur gewählten Ausführung nicht passen, werden ausgeblendet (z. B. „Sohlwiderstand“ nur bei Erdreich).</li>
-        <li>Einheiten stehen in eckigen Klammern hinter der Feldbezeichnung; Querschnitte immer in cm, Längen und Höhen in m.</li>
+        <li>Einheiten stehen in eckigen Klammern hinter der Feldbezeichnung; alle Maße – Querschnitte, Längen, Höhen und Abstände – werden in cm eingegeben und ausgegeben, auch in Skizzen, Materialliste, Zuschnittkarten und Ausdruck. Nur Lasten behalten ihren Bezug auf m bzw. m² (z. B. kN/m, kN/m², kNm/m).</li>
+        <li>Eingaben, die vor der Umstellung auf cm gespeichert wurden (früher in m), werden beim ersten Öffnen automatisch umgerechnet – auch die Varianten.</li>
         <li>Wer lieber Schritt für Schritt eingibt, nutzt <strong>„🧭 Geführte Eingabe“</strong> unter dem Feld Einsatzstelle
           (<a href="#gefuehrt">Abschnitt 3</a>).</li>
         <li>Die Eingaben werden je Abstützart auf dem Gerät gespeichert und sind beim nächsten Öffnen wieder da.</li>
@@ -227,13 +228,13 @@
         nächsthöhere Auszugshöhe (kleinerer Wert).</p>
       <ul>
         <li><strong>Ausführung TITAN HV:</strong> <em>automatisch</em> (Einzelstütze, wenn die Höhe passt, sonst zusammengesetzte Stütze),
-          <em>Einzelstütze HV / HV Maxi</em> (1,75–3,05 m bzw. 2,95–4,25 m, bis 96,1 kN; die App nimmt die Größe mit der höheren zulässigen
-          Last), <em>zusammengesetzte Stütze</em> (3,50–6,10 m, 32 bis 7 kN; Stütze mit 1 m Aufstockung, mit Zusatzspindel oder zwei
+          <em>Einzelstütze HV / HV Maxi</em> (175–305 cm bzw. 295–425 cm, bis 96,1 kN; die App nimmt die Größe mit der höheren zulässigen
+          Last), <em>zusammengesetzte Stütze</em> (350–610 cm, 32 bis 7 kN; Stütze mit 100 cm Aufstockung, mit Zusatzspindel oder zwei
           Stützen – die App wählt die leichteste Zusammensetzung, die die Höhe erreicht; höchstens ein Stoß in der Höhe) oder
-          <em>4-stieliger Turm mit Aussteifungsrahmen</em> (3,50–6,10 m, 40 bis 35 kN je Stiel).</li>
+          <em>4-stieliger Turm mit Aussteifungsrahmen</em> (350–610 cm, 40 bis 35 kN je Stiel).</li>
         <li><strong>Lage der Spindel</strong> (nur Einzelstütze): unten, oben oder unbekannt – bei unbekannt gilt der kleinere Tabellenwert.</li>
         <li><strong>Scheibe unter der Wirbelmutter:</strong> Stahlscheibe (volle Tabellenwerte) oder Iflonscheibe – dann höchstens 40 kN je Stütze bzw. Stiel.</li>
-        <li><strong>Achsmaß der Aussteifungsrahmen (Turm)</strong>: 0,60 bis 3,00 m (Rahmenhöhe 84 cm); das Achsmaß ist zugleich die Turmbreite.</li>
+        <li><strong>Achsmaß der Aussteifungsrahmen (Turm)</strong>: 60 bis 300 cm (Rahmenhöhe 84 cm); das Achsmaß ist zugleich die Turmbreite.</li>
         <li><strong>Hölzer unter und über dem Turm (TITAN HV)</strong>: Bohle unter den Fußplatten plus Kantholz/Bohle unter der Decke, wird
           von der lichten Höhe abgezogen (Auszugshöhe der Stiele).</li>
         <li>Einzel- und zusammengesetzte Stützen stehen wie Schalungsstützen auf der Schwelle unter dem Unterzug; Auszugshöhe = lichte Höhe −
@@ -275,17 +276,17 @@
         <li>Verschwertung mit zwei gekreuzten Bohlen je Joch, bei mehreren Jochen Querverschwertung.</li>
         <li>Bei EGS: Zahl und Raster der Türme mit <strong>20 kN je Vertikalstiel</strong> (80 kN je Turm) nach dem Ausbildungshandbuch
           EGS 2019 – das Praxishandbuch nennt ca. 25 kN, es gilt der kleinere Wert.</li>
-        <li>Bei EGS die <strong>Regelausführung</strong> nach der Systemhöhe (lichte Höhe − Hölzer): Deckenabstützung 2 m (2,08–2,92 m)
-          bzw. Deckenabstützung 3 m / 4 m mit Stiellänge 2,5 / 3,0 / 3,5 / 4,0 m (bis 4,92 m), jeweils mit der Kombination der
+        <li>Bei EGS die <strong>Regelausführung</strong> nach der Systemhöhe (lichte Höhe − Hölzer): Deckenabstützung 200 cm (208–292 cm)
+          bzw. Deckenabstützung 300 cm / 400 cm mit Stiellänge 250 / 300 / 350 / 400 cm (bis 492 cm), jeweils mit der Kombination der
           Gewindefußplatten 40/60 cm, die am wenigsten ausgespindelt werden muss. Die Materialliste nennt die Teile der
-          Regelausführung je Turm und gesamt sowie den benötigten Bausatz; bei 3 m / 4 m mit den vier Auslegern am Grundrahmen.</li>
+          Regelausführung je Turm und gesamt sowie den benötigten Bausatz; bei 300 cm / 400 cm mit den vier Auslegern am Grundrahmen.</li>
         <li>Skizzen bei EGS: Grundriss mit Turmraster sowie <strong>Seitenansicht</strong>, <strong>Vorderansicht</strong> und
           <strong>Draufsicht EGS-Turm</strong> mit gezeichneten Teilen (siehe <a href="#egsskizzen">EGS-Skizzen</a>): lichte Höhe, Systemhöhe,
           Riegelebenen, gegenläufige Diagonalen, Gewindefußplatten unten und oben und ggf. die vier Ausleger. Die Lage der Ausleger im Grundriss
           ist schematisch – das EGS-Handbuch nennt nur „vier Ausleger-Riegel 200“.</li>
-        <li>Systemhöhe unter 2,08 m: Fehler (keine Regelausführung). Über 4,92 m: Warnung – modulare Erweiterung im 2-m-Raster wie die
-          Deckenabstützung 4 m, keine Regelausführung im EGS-Handbuch 2019; Aufbau mit der befähigten Person EGS bzw. dem Baufachberater
-          abstimmen. Dann gelten Höhe ≤ 3 × Turmbreite (Praxishandbuch) und höchstens 9 m, die Stückzahlen sind Richtwerte.</li>
+        <li>Systemhöhe unter 208 cm: Fehler (keine Regelausführung). Über 492 cm: Warnung – modulare Erweiterung im 200-cm-Raster wie die
+          Deckenabstützung 400 cm, keine Regelausführung im EGS-Handbuch 2019; Aufbau mit der befähigten Person EGS bzw. dem Baufachberater
+          abstimmen. Dann gelten Höhe ≤ 3 × Turmbreite (Praxishandbuch) und höchstens 900 cm, die Stückzahlen sind Richtwerte.</li>
       </ul>
     </section>
 
@@ -305,7 +306,7 @@
         <li><strong>Stapel aus:</strong> Kanthölzern (Kreuzholzstapel) oder <strong>Europaletten</strong> (80 × 120 cm, Klötze aus Massivholz).
           Bei Paletten entfallen Kantholz, Kantholzlänge und Stapelgröße. Nachweise: Handbuch 9 Abtragepunkte à 30 kN = 270 kN je Stapel
           (bei NKL 3 × 2/3, Handbuch S. 56) und EC5-Querdruck der 9 Klötze (je 10 × 15 cm, Druck quer zur Faser – der ungünstigere Fall).
-          Die Zahl der Stapel ergibt sich aus der Last (bei „Last unbekannt“ ein Stapel); Höhe höchstens 3 × 0,8 m.</li>
+          Die Zahl der Stapel ergibt sich aus der Last (bei „Last unbekannt“ ein Stapel); Höhe höchstens 3 × 80 cm.</li>
         <li><strong>Sonderform (nicht quadratisch/rechteckig, Höhe ≤ 1 × kürzeste Seite)</strong>: für dreieckige oder unregelmäßige Grundrisse
           (Handbuch S. 55). Die App rechnet mit den regulären Kreuzungspunkten, begrenzt die Höhe aber auf 1 × kürzeste Grundseite statt 3 ×.</li>
         <li><strong>Kreuzungspunkte überblattet</strong>: Hölzer an den Kreuzungen ausgeklinkt (überblattet) – der Stapel kann nicht
@@ -322,12 +323,12 @@
         <li><strong>Wandhöhe über Gelände</strong>, <strong>Wanddicke (tragend)</strong>, <strong>abzustützende Wandbreite</strong>,
           <strong>Baustoff</strong> (Mauerwerk/Beton 25 kN/m³ oder Holz 10 kN/m³).</li>
         <li><strong>Schiefstellung am Wandkopf</strong> in cm, nach außen gemessen (Lot).</li>
-        <li><strong>Windzone</strong>, <strong>Gebäudehöhe</strong> (bis 25 m) und <strong>Lage der Wand</strong>: Außenwand eines
+        <li><strong>Windzone</strong>, <strong>Gebäudehöhe</strong> (bis 2500 cm) und <strong>Lage der Wand</strong>: Außenwand eines
           Gebäudes, freistehende Wand / Giebel oder kein Wind.</li>
       </ul>
       <h3>Abstützsystem</h3>
       <p>Das Feld <strong>Abstützsystem</strong> (Gruppe Wand) wählt zwischen <strong>Strebstützbock aus Holz</strong> und den
-        EGS-Regelausführungen <strong>EGS-Wandabstützung 4 × 2 m</strong> und <strong>2 × 1 m</strong> (nur Material von Plettac). Beim EGS
+        EGS-Regelausführungen <strong>EGS-Wandabstützung 400 × 200 cm</strong> und <strong>200 × 100 cm</strong> (nur Material von Plettac). Beim EGS
         entfallen die Gruppe Strebstützbock und die Holzquerschnitte; dafür erscheint die Gruppe EGS-Wandabstützung
         (<a href="#egswand">Abschnitt 10</a>).</p>
       <h3>Strebstützbock</h3>
@@ -350,7 +351,7 @@
         <li>Anzahl der Böcke (mindestens 2, paarweise verschwertet) und ihren Abstand – so eng, dass alle Nachweise erfüllt sind
           und der Abstand nach Handbuchtabelle eingehalten ist.</li>
         <li>Kräfte je Strebe (waagerecht H<sub>d</sub>, Strebenkraft N<sub>d</sub>, auftreibend V<sub>d</sub>), Strebenlängen,
-          Fußabstand von der Wand und die Zangenhöhen (Abstand entlang der Strebe höchstens 2,0 m bzw. Tabellenwert).</li>
+          Fußabstand von der Wand und die Zangenhöhen (Abstand entlang der Strebe höchstens 200 cm bzw. Tabellenwert).</li>
         <li><strong>Zuschnitt der Strebe:</strong> Kopf und Fuß als Klaue – zwei rechtwinklig zueinander stehende Flächen, deren
           Ecke genau auf der Mittellinie liegt. Die lotrechte Fläche liegt am Streichbalken bzw. an der Fußknagge, die waagerechte
           an der Kopfknagge bzw. auf der Treiblade. Die Skizze „Zuschnitt Strebe“ zeigt Länge auf der Mittellinie, Kantenlängen
@@ -372,12 +373,12 @@
       </ul>
       <h3>Was die App bestimmt</h3>
       <ul>
-        <li><strong>Gerüstscheiben</strong> im Abstand 1 m: mindestens 3 (4 × 2 m) bzw. 2 (2 × 1 m), seitlich erweitert, bis die abzustützende
+        <li><strong>Gerüstscheiben</strong> im Abstand 100 cm: mindestens 3 (400 × 200 cm) bzw. 2 (200 × 100 cm), seitlich erweitert, bis die abzustützende
           Wandbreite abgedeckt ist.</li>
-        <li><strong>Horizontalkräfte</strong> je Gerüstscheibe an den Lasteinleitungsebenen (4 × 2 m: 2 m und 4 m; 2 × 1 m: 2 m) aus dem
+        <li><strong>Horizontalkräfte</strong> je Gerüstscheibe an den Lasteinleitungsebenen (400 × 200 cm: 200 cm und 400 cm; 200 × 100 cm: 200 cm) aus dem
           charakteristischen Kippmoment der Wand (Schiefstellung, Mindesthorizontallast, Wind), verteilt proportional zur Höhe; Einzugsbreite
-          1 m je Scheibe, auch an den Rändern.</li>
-        <li>Nachweise (Gebrauchslast): höchstens 10 kN je Gewindefußplatte am Wandanschluss und insgesamt 20 kN (4 × 2 m) bzw. 10 kN (2 × 1 m) je
+          100 cm je Scheibe, auch an den Rändern.</li>
+        <li>Nachweise (Gebrauchslast): höchstens 10 kN je Gewindefußplatte am Wandanschluss und insgesamt 20 kN (400 × 200 cm) bzw. 10 kN (200 × 100 cm) je
           Gerüstscheibe; die Wand muss bis zur obersten Anschlussebene reichen; Abstand mindestens 55 cm. Werden die Grenzwerte überschritten,
           helfen weitere Scheiben nicht – dann die größere Variante oder den Holz-Strebstützbock wählen.</li>
         <li><strong>Verschiebesicherung</strong>: erforderliche Aufnahme als 1,5-Faches der Summe der eingeleiteten Horizontalkräfte.</li>
@@ -387,7 +388,7 @@
           Diagonalen mindestens in jedem dritten Feld. Dazu Streichbalken je Scheibe (Querschnitt nach Baufachberater), Unterbauholz,
           Verschiebesicherung und Ballast.</li>
         <li><strong>Skizzen</strong> mit gezeichneten Teilen (siehe <a href="#egsskizzen">EGS-Skizzen</a>): <em>Seitenansicht Gerüstscheibe</em>
-          mit Tiefe, Ebenen 2 m / 4 m, Wandanschlüssen (unten Fußplattenadapter, oben Fußplattenkonsole) und Wandabstand;
+          mit Tiefe, Ebenen 200 cm / 400 cm, Wandanschlüssen (unten Fußplattenadapter, oben Fußplattenkonsole) und Wandabstand;
           <em>Vorderansicht wandseitige Stielebene</em> mit allen Gerüstscheiben, Riegeln 100 und den wandparallelen Diagonalen in jedem dritten Feld;
           <em>Draufsicht</em> mit Stielraster, Riegeln, Wandanschlüssen, Streichbalken und Unterbauholz.</li>
       </ul>
@@ -429,7 +430,7 @@
           Bei TITAN HV außerdem <strong>Lage der Spindel</strong> und <strong>Scheibe unter der Wirbelmutter</strong> wie bei der Decke
           (<a href="#titanhv">Spindelstütze TITAN HV</a>). Jeder Stempel bekommt nach seiner Auszugshöhe (Schwelle bis Streichbalken, ohne Keilpaar)
           die passende Ausführung – HV, HV Maxi oder zusammengesetzt; nachgewiesen wird der Stempel mit der kleinsten zulässigen Last.
-          Liegt ein Stempel außerhalb 1,75–6,10 m, meldet die App einen Fehler. Zwischen Kopfplatte und geneigtem Streichbalken gehört ein
+          Liegt ein Stempel außerhalb 175–610 cm, meldet die App einen Fehler. Zwischen Kopfplatte und geneigtem Streichbalken gehört ein
           Ausgleichsholz mit der Plattenneigung; seine Dicke von der Auszugshöhe abziehen. Kopfknaggen, Querdruck und Kreuzverband werden wie beim
           Holzstempel gerechnet (Maß „Stempel“ = Plattengröße).</li>
         <li>Die Last wird je m² Plattenfläche eingegeben (Abschnitt 6).</li>
@@ -530,7 +531,7 @@
         <li><strong>Zuschnitt, Maße und Winkel</strong> – Ablängmaße, Schnittwinkel und Sägeeinstellungen.</li>
         <li><strong>Bohrungen</strong> – Bauteil, Lage, Durchmesser (Holz: Bolzen + 1 mm), Tiefe, Anzahl, Verbindungsmittel.</li>
         <li><strong>Materialliste</strong> mit Positionen, Querschnitt, Zuschnittlänge, Stückzahl und darunter der
-          <strong>Holzbedarf je Querschnitt</strong> (laufende Meter und m³, ohne Verschnitt – 10–15 % zuschlagen).
+          <strong>Holzbedarf je Querschnitt</strong> (Gesamtlänge in cm und m³, ohne Verschnitt – 10–15 % zuschlagen).
           „n. B.“ heißt: Menge nach Bedarf vor Ort.</li>
         <li>Bei der Materialliste die Gewichte, danach <a href="#gewicht">Vormontage und Anschlagmittel</a>, der <a href="#lager">Schnittplan</a>
           und die <a href="#karten">Zuschnittkarten</a>.</li>
@@ -592,9 +593,9 @@
         Es gilt für alle Abstützarten und bleibt auf diesem Gerät gespeichert.</p>
       <ul>
         <li><strong>„＋ Holz hinzufügen“</strong> legt eine Zeile an (übernimmt die Maße der letzten Zeile): Breite und Höhe in cm (Reihenfolge egal),
-          Länge in m, Anzahl, Bemerkung. „✕“ entfernt die Zeile.</li>
+          Länge in cm, Anzahl, Bemerkung. „✕“ entfernt die Zeile.</li>
         <li><strong>Schnittfuge je Schnitt</strong> in mm (vorbelegt 4 mm) wird bei jedem Zuschnitt abgezogen.</li>
-        <li><strong>Bestelllängen</strong> in m, mit Semikolon getrennt (z. B. das Lieferprogramm des Händlers). Leer = nur das Lager verwenden.</li>
+        <li><strong>Bestelllängen</strong> in cm, mit Semikolon getrennt (z. B. das Lieferprogramm des Händlers). Leer = nur das Lager verwenden.</li>
         <li><strong>Traglast je Einsatzkraft</strong> in kg für die Zahl der Träger (siehe <a href="#gewicht">Gewichte</a>).</li>
         <li><strong>„⤓ CSV einlesen“</strong>, <strong>„⤒ Als CSV speichern“</strong> und <strong>„Beispieldatei“</strong>: Lagerliste aus einer
           CSV-Datei übernehmen, das Lager als CSV-Datei speichern oder die Beispieldatei herunterladen (<a href="#csv">Aufbau der CSV-Dateien</a>).
@@ -623,12 +624,13 @@
           weitere Spalten werden ignoriert, leere Zeilen übersprungen.</li>
         <li>Trennzeichen <strong>Semikolon</strong> (empfohlen); Komma oder Tabulator werden an der ersten Zeile erkannt. Zahlen mit Dezimalkomma
           oder Dezimalpunkt, ohne Einheit. Texte mit Semikolon in Anführungszeichen setzen.</li>
-        <li><strong>Holzlager</strong> – Spalten <code>Breite_cm</code>, <code>Hoehe_cm</code>, <code>Laenge_m</code>, <code>Anzahl</code> und
-          optional <code>Bemerkung</code> (auch „Breite [cm]“, „Höhe“, „Länge“, „Stück“ werden erkannt). Breite und Höhe in cm, Länge in m,
+        <li><strong>Holzlager</strong> – Spalten <code>Breite_cm</code>, <code>Hoehe_cm</code>, <code>Laenge_cm</code>, <code>Anzahl</code> und
+          optional <code>Bemerkung</code> (auch „Breite [cm]“, „Höhe“, „Länge“, „Stück“ werden erkannt). Breite, Höhe und Länge in cm,
           Anzahl als ganze Zahl:
-          <pre class="code">Breite_cm;Hoehe_cm;Laenge_m;Anzahl;Bemerkung
-10;10;4;12;Stempel
-14;16;4,5;4;Unterzug</pre>
+          <pre class="code">Breite_cm;Hoehe_cm;Laenge_cm;Anzahl;Bemerkung
+10;10;400;12;Stempel
+14;16;450;4;Unterzug</pre>
+          Ältere Dateien mit der Spalte <code>Laenge_m</code> (Länge in m) werden weiter richtig eingelesen.
           Beispieldatei: <a href="beispiele/holzlager-beispiel.csv" download>holzlager-beispiel.csv</a>.</li>
         <li><strong>EGS-Lager</strong> – Spalten <code>Teil</code>, <code>Anzahl</code> und optional <code>Bemerkung</code> (auch „Bezeichnung“,
           „Bestand“, „Stück“). Teil mit der Bezeichnung wie in der Materialliste, z. B. „Gewindefußplatte 40 cm“, „Riegel 100“,
@@ -664,7 +666,7 @@ Riegel 100;40;</pre>
         <li><strong>Skizze</strong> maßstäblich, Bauteil waagerecht: Länge (bei Streben und schrägen Stempeln auf der Mittellinie), Kanten,
           Winkel (rot), Bohrungen (schwarze Punkte) und Anrisse (rot gestrichelt, z. B. Stempelachsen auf Unterzug und Schwelle).
           Maße gelten ab dem links genannten Ende (z. B. „Unterkante“, „Kopf (Wand)“, „belastetes Ende“). Dicht beieinander liegende
-          Bohrungen werden als „0,14 m + 2 × 10 cm“ beschriftet; die einzelnen Maße stehen in der Tabelle.</li>
+          Bohrungen werden als „14 cm + 2 × 10 cm“ beschriftet; die einzelnen Maße stehen in der Tabelle.</li>
         <li><strong>Tabelle:</strong> Längen, Klauen- bzw. Gehrungsmaße, Winkel zur Kante und Sägeeinstellung; Bohrungen mit Anzahl,
           Durchmesser, Tiefe und Lage; Lage von Knaggen und Stützen; dazu <strong>Rohholz (Schnittplan)</strong> – aus welchen Rohlängen
           (Lager oder Bestellung) das Bauteil geschnitten wird, oder „fehlt“, wenn kein ausreichend langes Holz verfügbar ist.</li>
@@ -794,7 +796,7 @@ Riegel 100;40;</pre>
       </table>
       <ul>
         <li>Wichten nach Handbuch (Beton/Mauerwerk 25 kN/m³, Holz 10 kN/m³), Schutt 18,9 kN/m³ (FEMA), Nutzlasten DIN EN 1991-1-1/NA.</li>
-        <li>Wind: DIN EN 1991-1-4/NA, vereinfachte Böengeschwindigkeitsdrücke Binnenland bis 25 m; c<sub>p,net</sub> 1,6 für eine
+        <li>Wind: DIN EN 1991-1-4/NA, vereinfachte Böengeschwindigkeitsdrücke Binnenland bis 2500 cm; c<sub>p,net</sub> 1,6 für eine
           Gebäudewand, 3,4 für eine freistehende Wand.</li>
         <li>Wände werden als starrer Körper betrachtet, der um den Fußpunkt kippt. Kippmoment aus Schiefstellung, Mindesthorizontallast
           (2 %, bei Nachbeben 10 % des Wandgewichts nach FEMA) und Wind; Verteilung auf die Streben im Verhältnis der Anschlusshöhen.</li>
@@ -828,8 +830,8 @@ Riegel 100;40;</pre>
       <ul>
         <li>Nicht berechnet werden: die Tragfähigkeit der geschädigten Bauteile selbst, die Verankerung der Bolzen im Mauerwerk
           oder Beton (nur die Holzseite ist nachgewiesen) und Bodenkennwerte (Eingabe). Windwerte gelten nicht für Küste, Inseln
-          und Höhenlagen über 800 m.</li>
-        <li>EGS: Stückzahlen der Regelausführungen nach dem Ausbildungshandbuch EGS 2019; über 4,92 m Systemhöhe sind sie Richtwerte.
+          und Höhenlagen über 800 m ü. NN.</li>
+        <li>EGS: Stückzahlen der Regelausführungen nach dem Ausbildungshandbuch EGS 2019; über 492 cm Systemhöhe sind sie Richtwerte.
           Die App gibt Zahlenwerte mit Quelle wieder, keine Texte oder Bilder der THW-Unterlagen – maßgeblich bleibt das EGS-Handbuch am Aufbauort.</li>
         <li>Gewichte sind Rechenwerte ohne Kleinteile; Holz kann je nach Feuchte deutlich schwerer sein. Traglast je Einsatzkraft und Bestelllängen
           sind Einstellwerte, keine Normwerte.</li>

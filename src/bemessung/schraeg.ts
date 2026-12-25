@@ -92,7 +92,7 @@ export function berechneSchraeg(e: SchraegEingabe): Ergebnis {
       const Nk = lineK * einzug;
       const wahl = Array.from({ length: n }, (_, i) => { const L = stuetze(sA + i * a).L; return { i, L, w: titanStuetze(L, 'auto', titan.spindel, titan.scheibe) }; });
       const aus = wahl.find((x) => !x.w);
-      if (aus) nw.push({ titel: `Stempel ${aus.i + 1}: Auszugshöhe ${m(aus.L)} außerhalb der Tabellen TITAN HV (1,75–6,10 m)`, ed: 1, rd: 0, einheit: 'N', art: 'Geometrie', quelle: `${TITAN_QUELLE}, S. 12–13` });
+      if (aus) nw.push({ titel: `Stempel ${aus.i + 1}: Auszugshöhe ${m(aus.L)} außerhalb der Tabellen TITAN HV (175–610 cm)`, ed: 1, rd: 0, einheit: 'N', art: 'Geometrie', quelle: `${TITAN_QUELLE}, S. 12–13` });
       else {
         const mass = wahl.reduce((x, y) => (y.w!.zul < x.w!.zul ? y : x));
         nw.push({ titel: `Stempel ${mass.i + 1}: ${mass.w!.name} – zulässige Last (Gebrauchslast)`, ed: Nk, rd: mass.w!.zul * 1000, einheit: 'N', art: 'HB', quelle: `${TITAN_QUELLE}, S. 12–13 (nächsthöhere Auszugshöhe)`, detail: `Auszugshöhe ${m(mass.L)}; ${mass.w!.detail}${titan.scheibe === 'iflon' ? '; Iflonscheibe: höchstens 40 kN' : ''}` });
@@ -122,7 +122,7 @@ export function berechneSchraeg(e: SchraegEingabe): Ergebnis {
   let n = e.fest && e.fest >= 2 ? Math.round(e.fest) : 2;
   let r = pruefe(n);
   while (!e.fest && n < 40 && r.nw.some((x) => x.ed > x.rd) && !r.nw.some((x) => x.art === 'Geometrie' && x.ed > x.rd)) r = pruefe(++n);
-  if (titan && r.nw.some((x) => x.art === 'Geometrie' && x.ed > x.rd)) hinweise.push({ stufe: 'fehler', text: 'Stempellängen außerhalb der Tabellen TITAN HV (Auszugshöhe 1,75–6,10 m) – Holzstempel verwenden oder Schwelle/Unterbau anpassen.' });
+  if (titan && r.nw.some((x) => x.art === 'Geometrie' && x.ed > x.rd)) hinweise.push({ stufe: 'fehler', text: 'Stempellängen außerhalb der Tabellen TITAN HV (Auszugshöhe 175–610 cm) – Holzstempel verwenden oder Schwelle/Unterbau anpassen.' });
   const nachweise = r.nw;
   if (nachweise.some((x) => x.ed > x.rd)) hinweise.push({ stufe: 'fehler', text: 'Nicht nachweisbar – größere Querschnitte oder engere Reihen wählen.' });
 

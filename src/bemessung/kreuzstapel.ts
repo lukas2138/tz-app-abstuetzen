@@ -277,7 +277,7 @@ function zeichnePaletteOben(): string {
   for (let k = 0; k < 5; k++) holz(s, 0, k * (b - 145) / 4, l, 145, true);
   for (const x of [0, l / 2 - 72, l - 145]) for (const y of [0, b / 2 - 50, b - 100]) s.rect(x, y, 145, 100, 'rgba(208,32,32,.55)', '#7f1d1d');
   beschriftung(s, 72, 50, '9 Abtragepunkte à 30 kN', l + 300, b);
-  s.mass(0, -150, l, -150, -200, '1,20 m');
-  s.mass(l + 150, 0, l + 150, b, -200, '0,80 m');
+  s.mass(0, -150, l, -150, -200, '120 cm');
+  s.mass(l + 150, 0, l + 150, b, -200, '80 cm');
   return s.svg();
 }

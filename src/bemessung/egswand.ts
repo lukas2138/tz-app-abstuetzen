@@ -1,9 +1,9 @@
-// EGS-Wandabstützung 4 × 2 m und 2 × 1 m (Issue #12) nach dem Ausbildungshandbuch EGS der THW-Leitung (09/2019).
+// EGS-Wandabstützung 400 × 200 cm und 200 × 100 cm (Issue #12) nach dem Ausbildungshandbuch EGS der THW-Leitung (09/2019).
 // Nur Zahlenwerte mit Quelle, Texte in eigenen Worten. Alle EGS-Grenzwerte sind Gebrauchslasten.
 //
 // Lastansatz wie bei der Strebstütze: Wand als starrer Körper, Drehung um den Fußpunkt; das charakteristische Kippmoment je m Wand
 // wird proportional zur Anschlusshöhe auf die Lasteinleitungsebenen verteilt (H_i = M · h_i / Σ h_j²).
-// Einzugsbreite je Gerüstscheibe 1,0 m (Feldbreite) – auch für die Randscheiben (sichere Seite).
+// Einzugsbreite je Gerüstscheibe 100 cm (Feldbreite) – auch für die Randscheiben (sichere Seite).
 
 import { CP_NETTO, wandlast, type WandlastEingabe } from './lasten';
 import { kN, last, m, zahl, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
@@ -27,12 +27,12 @@ export interface EgsWandEingabe {
 /** Werte je Variante – Ausbildungshandbuch EGS 2019, Wandabstützung (Statikskizzen und Materiallisten) */
 export const EGS_WAND = {
   egs42: {
-    name: 'EGS-Wandabstützung 4 × 2 m',
+    name: 'EGS-Wandabstützung 400 × 200 cm',
     /** Lasteinleitungsebenen (Wandanschluss mit Fußplattenkonsole) in mm über Fußpunkt */
     ebenen: [2000, 4000],
     /** Bauhöhe */
     hoehe: 4200,
-    /** Tiefe der Konstruktion (Abstand der Stielreihen 2 × 2 m) */
+    /** Tiefe der Konstruktion (Abstand der Stielreihen 200 × 200 cm) */
     tiefe: 4000,
     scheibenBasis: 3,
     pFussplatte: 10, // kN je Gewindefußplatte
@@ -41,7 +41,7 @@ export const EGS_WAND = {
     streichbalken: 5000,
   },
   egs21: {
-    name: 'EGS-Wandabstützung 2 × 1 m',
+    name: 'EGS-Wandabstützung 200 × 100 cm',
     ebenen: [2000],
     hoehe: 2200,
     tiefe: 2000,
@@ -74,7 +74,7 @@ export function kippmomentK(wand: WandlastEingabe): number {
 
 /** Teile für n Gerüstscheiben (eigene Zusammenstellung; für die Grundvariante gleich der Materialliste EGS 2019) */
 export function egsWandTeile(v: EgsWandVariante, n: number): [string, number, string?][] {
-  const f = n - 1; // Felder à 1 m
+  const f = n - 1; // Felder à 100 cm
   const d = Math.ceil(f / 3); // Felder mit wandparallelen Diagonalen (mind. jedes 3. Feld)
   if (v === 'egs42') {
     return [
@@ -126,12 +126,12 @@ export function berechneEgsWand(e: EgsWandEingabe): Ergebnis {
 
   const nachweise: Nachweis[] = [
     { titel: 'Horizontalkraft je Gewindefußplatte (Wandanschluss)', ed: pMax * 1000, rd: v.pFussplatte * 1000, einheit: 'N', art: 'HB', quelle: 'Ausbildungshandbuch EGS 2019, Wandabstützung (P = 10 kN je Gewindefußplatte)', detail: `maßgebend Ebene ${m(v.ebenen[Hs.indexOf(pMax)]!)}` },
-    { titel: 'Horizontalkraft je Gerüstscheibe (Summe der Ebenen)', ed: sumS * 1000, rd: v.pScheibe * 1000, einheit: 'N', art: 'HB', quelle: `Ausbildungshandbuch EGS 2019, ${v.name} (insgesamt ${v.pScheibe} kN je Gerüstscheibe)`, detail: `Einzugsbreite ${zahl(einzug, 1)} m je Scheibe` },
+    { titel: 'Horizontalkraft je Gerüstscheibe (Summe der Ebenen)', ed: sumS * 1000, rd: v.pScheibe * 1000, einheit: 'N', art: 'HB', quelle: `Ausbildungshandbuch EGS 2019, ${v.name} (insgesamt ${v.pScheibe} kN je Gerüstscheibe)`, detail: `Einzugsbreite ${Math.round(einzug * 100)} cm je Scheibe` },
     { titel: 'Wand reicht bis zur obersten Anschlussebene', ed: v.ebenen[v.ebenen.length - 1]!, rd: e.wand.hoehe, einheit: 'mm', art: 'Geometrie', quelle: `${v.name}: Wandanschluss auf ${v.ebenen.map((h) => m(h)).join(' und ')}` },
     { titel: 'Abstand Gerüst – Vorderkante Streichbalken (Mindestwert)', ed: EGS_WAND_ABSTAND_MIN, rd: e.abstand, einheit: 'mm', art: 'Geometrie', quelle: 'Ausbildungshandbuch EGS 2019, Wandabstützung (mind. 55 cm)' },
   ];
   if (e.wand.hoehe < v.ebenen[v.ebenen.length - 1]!) hinweise.push({ stufe: 'fehler', text: `Die Wand ist niedriger als die oberste Anschlussebene (${m(v.ebenen[v.ebenen.length - 1]!)}) – kleinere Variante oder Holz-Strebstützbock wählen.` });
-  if (sumS > v.pScheibe + 1e-9 || pMax > v.pFussplatte + 1e-9) hinweise.push({ stufe: 'fehler', text: `Die Horizontalkraft je Gerüstscheibe übersteigt die Grenzwerte der ${v.name}. Weitere Scheiben helfen nicht, weil der Scheibenabstand mit 1 m festliegt – ${e.variante === 'egs21' ? 'Variante 4 × 2 m oder ' : ''}Holz-Strebstützbock wählen bzw. Baufachberater hinzuziehen.` });
+  if (sumS > v.pScheibe + 1e-9 || pMax > v.pFussplatte + 1e-9) hinweise.push({ stufe: 'fehler', text: `Die Horizontalkraft je Gerüstscheibe übersteigt die Grenzwerte der ${v.name}. Weitere Scheiben helfen nicht, weil der Scheibenabstand mit 100 cm festliegt – ${e.variante === 'egs21' ? 'Variante 400 × 200 cm oder ' : ''}Holz-Strebstützbock wählen bzw. Baufachberater hinzuziehen.` });
   if (e.wand.hoehe > v.hoehe + 2000) hinweise.push({ stufe: 'warnung', text: `Die Wand ist deutlich höher als die Abstützung (${m(v.hoehe)}). Der Lastansatz setzt eine starre Wand voraus – Bauwerkszustand und Anschlusshöhen mit dem Baufachberater abstimmen.` });
 
   // Verschiebe- und Aufgleitsicherung
@@ -145,10 +145,10 @@ export function berechneEgsWand(e: EgsWandEingabe): Ergebnis {
     hinweise.push({ stufe: 'warnung', text: 'Gegen Aufgleiten wandnah schubfest mit der Wand verbinden (z. B. systemfreies Gerüstrohr in Kernbohrung 50 mm, mit Kupplungen angeschlossen) oder nach unten verankern; Ausführung mit dem Baufachberater festlegen.' });
   }
   hinweise.push({ stufe: 'warnung', text: 'Nur mit Material von Plettac bauen (Vorgabe EGS 2019 für die Wandabstützung).' });
-  hinweise.push({ stufe: 'info', text: `Lastansatz je m Wand (charakteristisch): Kippmoment ${last(M, 'kNm/m')} aus Schiefstellung ${last(wl.mSchief, 'kNm/m')}, Mindesthorizontallast ${e.wand.mindestProzent} % (FEMA) = ${last(wl.hMin, 'kN/m')} in halber Höhe und Wind ${last(wl.w, 'kN/m²')} (c_p,net ${zahl(CP_NETTO[e.wand.cp].wert, 1)}). Verteilung auf die Ebenen ${v.ebenen.map((h) => m(h)).join(' / ')} proportional zur Höhe, Einzugsbreite 1 m je Gerüstscheibe.` });
+  hinweise.push({ stufe: 'info', text: `Lastansatz je m Wand (charakteristisch): Kippmoment ${last(M, 'kNm/m')} aus Schiefstellung ${last(wl.mSchief, 'kNm/m')}, Mindesthorizontallast ${e.wand.mindestProzent} % (FEMA) = ${last(wl.hMin, 'kN/m')} in halber Höhe und Wind ${last(wl.w, 'kN/m²')} (c_p,net ${zahl(CP_NETTO[e.wand.cp].wert, 1)}). Verteilung auf die Ebenen ${v.ebenen.map((h) => m(h)).join(' / ')} proportional zur Höhe, Einzugsbreite 100 cm je Gerüstscheibe.` });
   hinweise.push({ stufe: 'info', text: `Grenzwert je wandseitigem Stiel ${zahl(v.bStiel, 0)} kN (EGS 2019) – gilt bei eingehaltenen Grenzwerten der Lasteinleitung.` });
   hinweise.push({ stufe: 'info', text: 'Streichbalken senkrecht in Flucht der Stiele an die Wand stellen, Querschnitt vom Baufachberater vorgeben lassen; Hohlstellen mit Holz und Keilen kraftschlüssig unterfüttern. Fußplatten nur handfest anspindeln und nicht weit ausspindeln – lieber mit Holz auffüttern.' });
-  if (n > v.scheibenBasis) hinweise.push({ stufe: 'info', text: `Seitlich auf ${n} Gerüstscheiben (${n - 1} Felder à 1 m) erweitert; wandparallele Diagonalen mindestens in jedem dritten Feld. Stückzahlen der Erweiterung sind aus der Grundvariante abgeleitet (Richtwerte).` });
+  if (n > v.scheibenBasis) hinweise.push({ stufe: 'info', text: `Seitlich auf ${n} Gerüstscheiben (${n - 1} Felder à 100 cm) erweitert; wandparallele Diagonalen mindestens in jedem dritten Feld. Stückzahlen der Erweiterung sind aus der Grundvariante abgeleitet (Richtwerte).` });
 
   const mat: Position[] = [
     { pos: 'W', bezeichnung: `${v.name} – ${n} Gerüstscheiben`, querschnitt: 'Regelausführung', laenge: v.hoehe, anzahl: 1, bemerkung: `Breite ${m((n - 1) * 1000, 0)}, Tiefe ${m(v.tiefe, 0)}; nur Plettac` },
@@ -165,7 +165,7 @@ export function berechneEgsWand(e: EgsWandEingabe): Ergebnis {
     'Wandabstand festlegen: Lage der Streichbalken bestimmen, Abstand Gerüstrohr – Vorderkante Streichbalken mindestens 55 cm.',
     'Grundrahmen der Gerüstscheiben ohne Kontakt zur Wand in Endlage aufbauen, auf Unterbauholz stellen und ausrichten; bei Bedarf Lage sichern.',
     `Vertikalstiele aufstecken, Riegel auf ${m(2000)} einbauen und die Diagonalen zur Wand hin aufsteigend paarweise einbauen; wandparallele Diagonalen mindestens in jedem dritten Feld.`,
-    ...(e.variante === 'egs42' ? ['Wandseitige Stiele auf 4 m verlängern (nur mit Absturzsicherung, Stiele gegen Ausziehen verschrauben), oben mit Riegeln verbinden und die obere Ebene aussteifen.'] : []),
+    ...(e.variante === 'egs42' ? ['Wandseitige Stiele auf 400 cm verlängern (nur mit Absturzsicherung, Stiele gegen Ausziehen verschrauben), oben mit Riegeln verbinden und die obere Ebene aussteifen.'] : []),
     'Wandanschluss: unten Gewindefußplatte im Fußplattenadapter, in den oberen Ebenen in Fußplattenkonsolen am wandseitigen Knoten montieren; Holz unter den Fußplatten befestigen.',
     'Streichbalken an die Wand stellen und die Fußplatten handfest anspindeln – die Konstruktion nicht von der Wand wegdrücken.',
     'Sicherung gegen Verschieben und gegen Aufgleiten herstellen (siehe Hinweise).',
@@ -175,7 +175,7 @@ export function berechneEgsWand(e: EgsWandEingabe): Ergebnis {
   return {
     titel: `${v.name} (${n} Gerüstscheiben)`,
     kennwerte: [
-      { name: 'Gerüstscheiben', wert: `${n} im Abstand 1,00 m (Breite ${m((n - 1) * 1000, 0)})` },
+      { name: 'Gerüstscheiben', wert: `${n} im Abstand 100 cm (Breite ${m((n - 1) * 1000, 0)})` },
       { name: 'Kippmoment je m Wand (Gebrauchslast)', wert: last(M, 'kNm/m') },
       ...v.ebenen.map((h, i) => ({ name: `Horizontalkraft je Scheibe auf ${m(h)}`, wert: kN(Hs[i]! * 1000) })),
       { name: 'Summe je Gerüstscheibe', wert: `${kN(sumS * 1000)} (zulässig ${zahl(v.pScheibe, 0)} kN)` },
@@ -229,7 +229,7 @@ function zeichneScheibe(e: EgsWandEingabe, pos: PosVon): string {
     z.gfp(x, zUB, zA - 80);
     z.anfangsstueck(x, zA);
   }
-  // Stiele: wandseitig bis zur obersten Ebene, Mitte (4 × 2 m) bis 2 m
+  // Stiele: wandseitig bis zur obersten Ebene, Mitte (400 × 200 cm) bis 200 cm
   const sk = zA - 80 + EGS_MASS.anfangsstueck;
   z.stiel(reihen[0]!, sk, oben + 250, zA).rohrverbinder(reihen[0]!, oben + 250);
   if (e.variante === 'egs42') z.stiel(reihen[1]!, sk, zA + 2250, zA).rohrverbinder(reihen[1]!, zA + 2250);
@@ -297,7 +297,7 @@ function zeichneVorne(e: EgsWandEingabe, n: number, pos: PosVon): string {
   z.marke(1000 + 500, zA, pos('Riegel 100'), 1000 + 650, zA + 500);
   if (n > 1) z.marke(500, zA + 1000, pos('Vertikaldiagonale 100'), 850, zA + 1250);
   z.marke(xs[n - 1]!, ebenen[1]!, pos('Fußplattenkonsole'), xs[n - 1]! + 450, ebenen[1]! + 400);
-  s.mass(0, 0, B, 0, -450, `${n} Gerüstscheiben, Abstand 1,00 m – Breite ${m(B, 0)}`);
+  s.mass(0, 0, B, 0, -450, `${n} Gerüstscheiben, Abstand 100 cm – Breite ${m(B, 0)}`);
   s.text(B / 2, hW + 150, 'Wand mit Streichbalken (hinter dem Gerüst)', { groesse: 0.8 });
   s.text(B + 700, -800, EGS_VERMERK, { anker: 'end', groesse: 0.7 });
   return s.svg(0.06);

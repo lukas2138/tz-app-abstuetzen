@@ -20,7 +20,7 @@ const z = (w: Record<string, Wert>, k: string): number => {
   return Number.isFinite(v) ? v : 0;
 };
 const s = (w: Record<string, Wert>, k: string): string => String(w[k]);
-const mm = (w: Record<string, Wert>, k: string): number => z(w, k) * 1000; // m → mm
+const mm = (w: Record<string, Wert>, k: string): number => z(w, k) * 10; // Längen und Höhen in cm (Issue #21) → mm
 const cmmm = (w: Record<string, Wert>, k: string): number => z(w, k) * 10; // cm → mm
 
 function holzAngaben(w: Record<string, Wert>): { holz: HolzId; nkl: Nkl; kled: Kled } {
@@ -98,7 +98,7 @@ export function rechne(art: ArtId, w: Record<string, Wert>): Rechnung {
       const last = lastAus(w);
       return { ergebnis: ein(last), last };
     }
-    const flaeche = z(w, 'laenge') * z(w, 'breite');
+    const flaeche = (z(w, 'laenge') / 100) * (z(w, 'breite') / 100); // m²
     return grenze((q) => ein(nurQ(q)), 1, (q) => ({
       text: `q ≤ ${lastT(q, 'kN/m²', 2, true)}`,
       kennwerte: [
@@ -146,7 +146,7 @@ export function rechne(art: ArtId, w: Record<string, Wert>): Rechnung {
     auslenkung: cmmm(w, 'auslenkung'),
     mindestProzent: nachbeben ? 10 : 2,
     windzone: Number(w.windzone) as 1 | 2 | 3 | 4,
-    gebaeudehoeheM: z(w, 'gebaeudehoehe'),
+    gebaeudehoeheM: z(w, 'gebaeudehoehe') / 100,
     cp: s(w, 'cp') as CpId,
   };
 

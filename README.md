@@ -12,7 +12,7 @@ Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“**
 |---|---|
 | Decke lotrecht | Einzelstütze (lotrechte Stütze) oder Holzstützen/Schwelljoch, Schalungsstützen (EN 1065), EGS-Stütztürme (Regelausführungen nach Ausbildungshandbuch EGS 2019, 20 kN je Stiel), Spindelstützen ISCHEBECK TITAN HV (Einzelstütze, zusammengesetzt, 4-stieliger Turm nach Herstellertabelle Z-8.312-938) |
 | Kreuzholzstapel | Cribbing 2×2 … 10×10, Schlankheit, solid plate; Sonderform, Überblattung; Stapel aus Europaletten (270 kN je Stapel) |
-| Wand – Strebstütze | einfache Strebstütze mit Erdwiderlager, Strebstützbock 1- bis 3-fach, Klauenschnitt, Knaggen, Zangen, Verbolzung; EGS-Wandabstützung 4 × 2 m und 2 × 1 m (Plettac) mit Ballast und Verschiebesicherung |
+| Wand – Strebstütze | einfache Strebstütze mit Erdwiderlager, Strebstützbock 1- bis 3-fach, Klauenschnitt, Knaggen, Zangen, Verbolzung; EGS-Wandabstützung 400 × 200 cm und 200 × 100 cm (Plettac) mit Ballast und Verschiebesicherung |
 | Spreize / Sprengwerk | Spreize, verstärkte Spreize, Sprengwerk (auch klassisch mit gestoßenem, gelaschtem Spreizbalken) |
 | Schräge Decke | lotrechte und Rechtwinkelmethode; bei der lotrechten Methode Stempel wahlweise aus TITAN HV |
 | PKW (EGS) | Schnellabstützung PKW nach Ausbildungshandbuch EGS 2019 (10 kN je Abstützung) |
@@ -52,6 +52,7 @@ EGS-Skizzen zeigen die Systemteile (Stiele mit Lochscheiben, Riegel, Diagonalen,
   auf einem anderen PC (WebRTC über PeerJS, Internet nötig). „→ An ETB übergeben“ geht dann in dessen Posteingang.
   Ohne Internet, im selben WLAN: „Ohne Internet koppeln“ per QR-Code, Datei oder Handscanner in beide Richtungen.
 
+Alle Maße (Eingaben, Ausgaben, Skizzen, Materialliste, PDF, CSV) stehen in cm; Lasten behalten ihren Bezug auf m bzw. m².
 Berechnete Lasten stehen in kN-Einheiten mit dem Wert in t in Klammern (1 t ≙ 9,80665 kN, g_n nach DIN 1305; `inT`/`last` in
 `src/bemessung/typen.ts`, aufnehmbare Lasten abgerundet).
 
@@ -68,7 +69,7 @@ Die Tests (`npm test`) prüfen u. a. Handrechnungen, die Kraftzerlegung nach Han
 
 ## Grenzen
 
-Hilfsmittel für die Einsatzplanung – ersetzt nicht Baufachberater oder Statiker. Nicht erfasst: Tragfähigkeit der geschädigten Bauteile selbst, Verankerung im Mauerwerk/Beton (nur Holzseite der Bolzen nachgewiesen), Bodenkennwerte (Eingabe), Küsten-/Höhenlagen beim Wind, Gebäude > 25 m.
+Hilfsmittel für die Einsatzplanung – ersetzt nicht Baufachberater oder Statiker. Nicht erfasst: Tragfähigkeit der geschädigten Bauteile selbst, Verankerung im Mauerwerk/Beton (nur Holzseite der Bolzen nachgewiesen), Bodenkennwerte (Eingabe), Küsten-/Höhenlagen beim Wind, Gebäude > 2500 cm.
 
 ## Entwicklung
 

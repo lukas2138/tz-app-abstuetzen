@@ -1,6 +1,6 @@
 import './style.css';
 import './thema';
-import { ARTEN, FORMULARE, QUERSCHNITTE, WEITERE, qsOptionen, standardwerte, type ArtId, type Feld, type QsAuswahl, type Wert } from './formular';
+import { ARTEN, FORMULARE, FRUEHER_M, QUERSCHNITTE, WEITERE, qsOptionen, standardwerte, type ArtId, type Feld, type QsAuswahl, type Wert } from './formular';
 import { SCHRITTE } from './assistent';
 import { rechne, type Rechnung } from './rechnen';
 import type { HolzId, Nkl } from './bemessung/material';
@@ -8,7 +8,7 @@ import { STATUS_TEXT, feldText, aenderungen, kennzahlen, leereAusfuehrung, type 
 import { STANDARD_EINSTELLUNGEN, type Lagereinstellungen, type Lagerholz } from './schnitt';
 import { BEISPIEL_EGSLAGER, BEISPIEL_HOLZLAGER, EGS_TEILE, egsLagerAusCsv, egsLagerZuCsv, holzlagerAusCsv, holzlagerZuCsv, type CsvErgebnis, type EgsLagerteil } from './csvlager';
 import { ausfuehrungDaten, standText, zusatzBerechnen, type AusfuehrungDaten, type Tabelle, type Zusatz } from './zusatz';
-import { ausnutzung, gesamtOk, zahl, type Ergebnis, type Position } from './bemessung/typen';
+import { ausnutzung, gesamtOk, m as laenge, zahl, type Ergebnis, type Position } from './bemessung/typen';
 import { HAFTUNG, NACHWEIS_ERKLAERUNG, VERSCHNITT, fmtWert, holzbedarf, lastZeilen } from './darstellung';
 import { ETB_ADRESSE, ETB_FENSTER, EtbBruecke, anEtbUebergeben } from './etb';
 import { etbGeraet } from './geraete';
@@ -47,8 +47,15 @@ function laden(): Zustand {
       const g = JSON.parse(roh) as Partial<Zustand>;
       if (g.art && ARTEN.some((a) => a.id === g.art)) z.art = g.art;
       if (typeof g.einsatz === 'string') z.einsatz = g.einsatz;
-      for (const a of ARTEN) Object.assign(z.werte[a.id], g.werte?.[a.id] ?? {});
-      if (Array.isArray(g.varianten)) z.varianten = g.varianten.filter((v) => v && ARTEN_IDS.includes(v.art) && typeof v.werte === 'object');
+      // bis Issue #21 waren Längen und Höhen in m gespeichert – einmalig auf cm umrechnen
+      const alt = (g as { masse?: string }).masse !== 'cm';
+      const inCm = (w: Record<string, Wert> | undefined): Record<string, Wert> => {
+        const r = { ...(w ?? {}) };
+        if (alt) for (const k of FRUEHER_M) if (typeof r[k] === 'number') r[k] = Math.round((r[k] as number) * 1000) / 10;
+        return r;
+      };
+      for (const a of ARTEN) Object.assign(z.werte[a.id], inCm(g.werte?.[a.id]));
+      if (Array.isArray(g.varianten)) z.varianten = g.varianten.filter((v) => v && ARTEN_IDS.includes(v.art) && typeof v.werte === 'object').map((v) => ({ ...v, werte: inCm(v.werte) }));
       if (Array.isArray(g.gruppen)) z.gruppen = g.gruppen.filter((x) => x && typeof x.id === 'string').map((x) => ({ id: x.id, name: String(x.name ?? ''), staerke: String(x.staerke ?? '') }));
       for (const a of ARTEN_IDS) {
         const af = g.ausfuehrung?.[a];
@@ -63,7 +70,7 @@ function laden(): Zustand {
 const zustand = laden();
 function sichern(): void {
   try {
-    localStorage.setItem(SPEICHER, JSON.stringify(zustand));
+    localStorage.setItem(SPEICHER, JSON.stringify({ ...zustand, masse: 'cm' }));
   } catch {
     /* ignorieren */
   }
@@ -331,8 +338,8 @@ function materialSumme(mat: Position[]): string {
   const holz = holzbedarf(mat);
   if (!holz.length) return '';
   const gesamt = holz.reduce((s, h) => s + h.vol, 0);
-  const zeilen = holz.map((h) => `<tr><td>${esc(h.querschnitt)}</td><td class="r">${zahl(h.lfm, 1)} m</td><td class="r">${zahl(h.vol, 3)} m³</td></tr>`);
-  return `<h4>Holzbedarf je Querschnitt (ohne Verschnitt)</h4><table class="tab"><thead><tr><th>Querschnitt</th><th class="r">laufende Meter</th><th class="r">Volumen</th></tr></thead><tbody>${zeilen.join('')}<tr class="summe"><td>Summe</td><td></td><td class="r">${zahl(gesamt, 3)} m³</td></tr></tbody></table><p class="hinweis">${VERSCHNITT}</p>`;
+  const zeilen = holz.map((h) => `<tr><td>${esc(h.querschnitt)}</td><td class="r">${laenge(h.lfm * 1000)}</td><td class="r">${zahl(h.vol, 3)} m³</td></tr>`);
+  return `<h4>Holzbedarf je Querschnitt (ohne Verschnitt)</h4><table class="tab"><thead><tr><th>Querschnitt</th><th class="r">Gesamtlänge</th><th class="r">Volumen</th></tr></thead><tbody>${zeilen.join('')}<tr class="summe"><td>Summe</td><td></td><td class="r">${zahl(gesamt, 3)} m³</td></tr></tbody></table><p class="hinweis">${VERSCHNITT}</p>`;
 }
 
 function lastHtml(l: Flaechenlast): string {
@@ -369,7 +376,7 @@ function ergebnisHtml(r: Rechnung, zus: Zusatz): string {
   ${e.zeichnungen.map((z) => `<figure class="karte skizze"><figcaption>${esc(z.titel)}</figcaption>${z.svg}</figure>`).join('')}
   ${e.zuschnitt.length ? `<section class="karte"><h3>Zuschnitt, Maße und Winkel</h3><ul class="liste-text">${e.zuschnitt.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></section>` : ''}
   ${e.bohrungen.length ? `<section class="karte"><h3>Bohrungen</h3><div class="tab-rahmen"><table class="tab"><thead><tr><th>Bauteil</th><th>Lage</th><th class="r">Ø mm</th><th>Tiefe</th><th class="r">Anzahl</th><th>Verbindungsmittel</th></tr></thead><tbody>${e.bohrungen.map((b) => `<tr><td>${esc(b.bauteil)}</td><td>${esc(b.lage)}</td><td class="r">${b.durchmesser}</td><td>${esc(b.tiefe)}</td><td class="r">${b.anzahl}</td><td>${esc(b.verbindungsmittel)}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
-  ${e.material.length ? `<section class="karte"><h3>Materialliste</h3><div class="tab-rahmen"><table class="tab"><thead><tr><th>Pos.</th><th>Bauteil</th><th>Querschnitt</th><th class="r">Länge</th><th class="r">Stück</th><th class="r">Gewicht je Stück</th><th class="r">Gewicht gesamt</th><th>Bemerkung</th></tr></thead><tbody>${e.material.map((p, i) => `<tr><td>${esc(p.pos)}</td><td>${esc(p.bezeichnung)}</td><td>${esc(p.querschnitt)}</td><td class="r">${p.laenge > 0 ? zahl(p.laenge / 1000, 3) + ' m' : '–'}</td><td class="r">${p.anzahl > 0 ? p.anzahl : 'n. B.'}</td><td class="r">${zus.gewichtSpalten[i]?.[0] ?? '–'}</td><td class="r">${zus.gewichtSpalten[i]?.[1] ?? '–'}</td><td>${esc(p.bemerkung ?? '')}</td></tr>`).join('')}</tbody></table></div>${materialSumme(e.material)}
+  ${e.material.length ? `<section class="karte"><h3>Materialliste</h3><div class="tab-rahmen"><table class="tab"><thead><tr><th>Pos.</th><th>Bauteil</th><th>Querschnitt</th><th class="r">Länge</th><th class="r">Stück</th><th class="r">Gewicht je Stück</th><th class="r">Gewicht gesamt</th><th>Bemerkung</th></tr></thead><tbody>${e.material.map((p, i) => `<tr><td>${esc(p.pos)}</td><td>${esc(p.bezeichnung)}</td><td>${esc(p.querschnitt)}</td><td class="r">${p.laenge > 0 ? laenge(p.laenge, 3) : '–'}</td><td class="r">${p.anzahl > 0 ? p.anzahl : 'n. B.'}</td><td class="r">${zus.gewichtSpalten[i]?.[0] ?? '–'}</td><td class="r">${zus.gewichtSpalten[i]?.[1] ?? '–'}</td><td>${esc(p.bemerkung ?? '')}</td></tr>`).join('')}</tbody></table></div>${materialSumme(e.material)}
     <p class="gewicht-summe">Gewicht gesamt: Holz ${zahl(zus.gewichte.holz, 0)} kg, Stahlteile ${zahl(zus.gewichte.stahl, 0)} kg, zusammen <strong>${zahl(zus.gewichte.summe, 0)} kg</strong></p></section>` : ''}
   ${zus.vormontage ? `<section class="karte">${tabelleHtml(zus.vormontage).replace('<h4>', '<h3>').replace('</h4>', '</h3>')}</section>` : ''}
   ${zus.egs ? `<section class="karte">${tabelleHtml(zus.egs).replace('<h4>', '<h3>').replace('</h4>', '</h3>')}<button class="knopf" type="button" data-aktion="egslager">▦ EGS-Lager bearbeiten</button></section>` : ''}
@@ -675,12 +682,12 @@ function assistentInit(): void {
 // ---------- Holzlager-Dialog (Issue #5) ----------
 function lagerZeichnen(): void {
   $('#lager-liste').innerHTML = lager.hoelzer.length
-    ? `<div class="tab-rahmen"><table class="tab lager-tab"><thead><tr><th>Breite cm</th><th>Höhe cm</th><th>Länge m</th><th>Anzahl</th><th>Bemerkung</th><th></th></tr></thead><tbody>${lager.hoelzer
-        .map((h) => `<tr><td><input type="number" inputmode="decimal" min="1" step="1" data-lg="b" data-id="${esc(h.id)}" value="${h.b}" aria-label="Breite"></td><td><input type="number" inputmode="decimal" min="1" step="1" data-lg="h" data-id="${esc(h.id)}" value="${h.h}" aria-label="Höhe"></td><td><input type="number" inputmode="decimal" min="0.1" step="0.05" data-lg="laenge" data-id="${esc(h.id)}" value="${h.laenge}" aria-label="Länge"></td><td><input type="number" inputmode="numeric" min="0" step="1" data-lg="anzahl" data-id="${esc(h.id)}" value="${h.anzahl}" aria-label="Anzahl"></td><td><input type="text" data-lg="bemerkung" data-id="${esc(h.id)}" value="${esc(h.bemerkung)}" maxlength="60" aria-label="Bemerkung"></td><td><button class="knopf-flach" type="button" data-lg-loeschen="${esc(h.id)}" aria-label="Löschen" title="Löschen">✕</button></td></tr>`)
+    ? `<div class="tab-rahmen"><table class="tab lager-tab"><thead><tr><th>Breite cm</th><th>Höhe cm</th><th>Länge cm</th><th>Anzahl</th><th>Bemerkung</th><th></th></tr></thead><tbody>${lager.hoelzer
+        .map((h) => `<tr><td><input type="number" inputmode="decimal" min="1" step="1" data-lg="b" data-id="${esc(h.id)}" value="${h.b}" aria-label="Breite"></td><td><input type="number" inputmode="decimal" min="1" step="1" data-lg="h" data-id="${esc(h.id)}" value="${h.h}" aria-label="Höhe"></td><td><input type="number" inputmode="decimal" min="10" step="5" data-lg="laenge" data-id="${esc(h.id)}" value="${Math.round(h.laenge * 1000) / 10}" aria-label="Länge"></td><td><input type="number" inputmode="numeric" min="0" step="1" data-lg="anzahl" data-id="${esc(h.id)}" value="${h.anzahl}" aria-label="Anzahl"></td><td><input type="text" data-lg="bemerkung" data-id="${esc(h.id)}" value="${esc(h.bemerkung)}" maxlength="60" aria-label="Bemerkung"></td><td><button class="knopf-flach" type="button" data-lg-loeschen="${esc(h.id)}" aria-label="Löschen" title="Löschen">✕</button></td></tr>`)
         .join('')}</tbody></table></div>`
     : '<p class="hinweis">Noch keine Hölzer im Lager.</p>';
   ($('#lg-fuge') as HTMLInputElement).value = String(lager.ein.fuge);
-  ($('#lg-bestell') as HTMLInputElement).value = lager.ein.bestelllaengen.map((x) => x.toLocaleString('de-DE')).join('; ');
+  ($('#lg-bestell') as HTMLInputElement).value = lager.ein.bestelllaengen.map((x) => (Math.round(x * 1000) / 10).toLocaleString('de-DE')).join('; ');
   ($('#lg-trag') as HTMLInputElement).value = String(lager.ein.tragelast);
 }
 
@@ -704,12 +711,13 @@ function lagerInit(): void {
     const el = ev.target as HTMLInputElement;
     if (el.id === 'lg-fuge') lager.ein.fuge = Math.max(0, Number(el.value) || 0);
     else if (el.id === 'lg-trag') lager.ein.tragelast = Math.max(1, Number(el.value) || 25);
-    else if (el.id === 'lg-bestell') lager.ein.bestelllaengen = el.value.split(/[;\s]+/).map((x) => Number(x.replace(',', '.'))).filter((x) => x > 0);
+    else if (el.id === 'lg-bestell') lager.ein.bestelllaengen = el.value.split(/[;\s]+/).map((x) => Number(x.replace(',', '.')) / 100).filter((x) => x > 0); // Eingabe cm, intern m
     else {
       const h = lager.hoelzer.find((x) => x.id === el.dataset.id);
       const k = el.dataset.lg as keyof Lagerholz | undefined;
       if (!h || !k) return;
       if (k === 'bemerkung') h.bemerkung = el.value;
+      else if (k === 'laenge') h.laenge = Math.max(0, Number(el.value) || 0) / 100; // Eingabe cm, intern m
       else if (k !== 'id') h[k] = Math.max(0, Number(el.value) || 0);
     }
     lagerSichern();

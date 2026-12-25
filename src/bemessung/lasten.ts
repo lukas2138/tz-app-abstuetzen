@@ -58,7 +58,7 @@ export function deckenlast(e: DeckenlastEingabe): Flaechenlast {
 
 // ---------------- Wind ----------------
 // Vereinfachte Böengeschwindigkeitsdrücke DIN EN 1991-1-4/NA Tab. NA.B.3 (Binnenland), kN/m²
-// Zeilen: h ≤ 10 m, 10 < h ≤ 18 m, 18 < h ≤ 25 m.
+// Zeilen: h ≤ 1000 cm, 1000 < h ≤ 1800 cm, 1800 < h ≤ 2500 cm.
 export const QP_BINNENLAND: Record<1 | 2 | 3 | 4, [number, number, number]> = {
   1: [0.5, 0.65, 0.75],
   2: [0.65, 0.8, 0.9],

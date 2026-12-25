@@ -68,3 +68,7 @@ Ausnahme: rein interne Änderungen ohne sichtbare Auswirkung (Refactoring, Tests
 - Lesbare Skizzentexte (Issue #20): `Skizze` in `src/bemessung/zeichnung.ts` setzt Texte erst in `svg()` – Maßzahlen neben der Maßlinie, Ausweichen vor
   Bauteilen, Linien und anderen Texten, weißer Rand. Beschriftungen mit Hinweislinie über `Skizze.hinweis` bzw. `beschriftung` (details.ts), nicht als
   Linie plus Text. Texte, die genau an ihrer Stelle bleiben müssen, mit `fest: true`. `test/zeichnung.test.ts`.
+- Maße nur in cm (Issue #21): Eingabefelder, Ausgaben, Skizzen, Materialliste, Zuschnittkarten, PDF, Bestelllängen und CSV (`Laenge_cm`, `Laenge_m` wird
+  noch erkannt). Ausgabe über `m()` in `src/bemessung/typen.ts` (liefert cm; `st` = frühere Nachkommastellen in m). Intern rechnen die Bemessungen in mm,
+  Holzlager und Bestelllängen intern in m. Lasten behalten ihren Bezug auf m/m² (kN/m, kN/m², kNm/m). Früher in m gespeicherte Eingaben rechnet `laden()`
+  in `src/main.ts` mit `FRUEHER_M` um – neue Längenfelder gleich in cm anlegen.

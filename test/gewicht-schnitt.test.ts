@@ -8,10 +8,10 @@ import type { Position } from '../src/bemessung/typen';
 const pos = (p: Partial<Position>): Position => ({ pos: 'X', bezeichnung: 'Holz', querschnitt: '10/10 cm', laenge: 1000, anzahl: 1, ...p });
 
 describe('Gewichte (Issue #5)', () => {
-  it('Kantholz 10/10, 1 m, C24 trocken: 0,01 m³ × 420 kg/m³ = 4,2 kg', () => {
+  it('Kantholz 10/10, 100 cm, C24 trocken: 0,01 m³ × 420 kg/m³ = 4,2 kg', () => {
     expect(einzelgewicht(pos({}), 420)).toBeCloseTo(4.2, 6);
   });
-  it('Gewindestange M20, 0,5 m, 2 Scheiben 60×60×6: Stahl 7850 kg/m³', () => {
+  it('Gewindestange M20, 50 cm, 2 Scheiben 60×60×6: Stahl 7850 kg/m³', () => {
     const p = pos({ querschnitt: 'M20', laenge: 500, bezeichnung: 'Gewindestange M20, 2 Scheiben ≥ 60×60×6 mm, 2 Muttern' });
     const erwartet = (Math.PI * 0.02 ** 2 / 4 * 0.5 + 2 * 0.06 * 0.06 * 0.006) * 7850;
     expect(einzelgewicht(p, 420)).toBeCloseTo(erwartet, 6);
@@ -45,7 +45,7 @@ describe('Schnittplan (Issue #5)', () => {
   it('Querschnitt unabhängig von der Reihenfolge', () => {
     expect(qsSchluessel(12, 10)).toBe(qsSchluessel(10, 12));
   });
-  it('3 × 1,3 m aus 4-m-Hölzern: alle in ein Holz (3 × (1300 + 4) ≤ 4000)', () => {
+  it('3 × 130 cm aus 400-cm-Hölzern: alle in ein Holz (3 × (1300 + 4) ≤ 4000)', () => {
     const p = schnittplaene([pos({ querschnitt: '10/12 cm', laenge: 1300, anzahl: 3 })], lager, { fuge: 4, bestelllaengen: [], tragelast: 25 })[0]!;
     expect(p.stangen).toHaveLength(1);
     expect(p.stangen[0]!.rest).toBe(4000 - 3 * 1304);
@@ -76,7 +76,7 @@ describe('Zuschnittkarten (Issue #9)', () => {
     const k = zuschnittkarten(e, []);
     const s1 = k.find((x) => x.pos === 'S1')!;
     expect(s1.umriss?.length).toBe(6);
-    expect(s1.angaben.some((a) => a.wert === '5,543 m')).toBe(true);
+    expect(s1.angaben.some((a) => a.wert === '554,3 cm')).toBe(true);
     const sb = k.find((x) => x.pos === 'SB')!;
     const anzahl = e.bohrungen.filter((b) => b.bauteil === 'Streichbalken' || b.bauteil.includes('Kopfknagge')).reduce((s, b) => s + b.anzahl, 0);
     expect(sb.bohrungen!.length * sb.anzahl).toBe(anzahl);

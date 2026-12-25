@@ -18,12 +18,12 @@ export interface CsvErgebnis<T> {
   meldungen: string[];
 }
 
-export const BEISPIEL_HOLZLAGER = `Breite_cm;Hoehe_cm;Laenge_m;Anzahl;Bemerkung
-10;10;4;12;Stempel
-12;12;5;8;
-14;16;4,5;4;Unterzug
-20;24;6;2;Streichbalken
-4,5;24;4;10;Bohlen für Verschwertung
+export const BEISPIEL_HOLZLAGER = `Breite_cm;Hoehe_cm;Laenge_cm;Anzahl;Bemerkung
+10;10;400;12;Stempel
+12;12;500;8;
+14;16;450;4;Unterzug
+20;24;600;2;Streichbalken
+4,5;24;400;10;Bohlen für Verschwertung
 `;
 
 export const BEISPIEL_EGSLAGER = `Teil;Anzahl;Bemerkung
@@ -94,27 +94,33 @@ function spalten(kopfzeile: string[], namen: Record<string, string[]>): Record<s
   return r;
 }
 
+const zahlText = (x: number): string => String(Math.round(x * 10) / 10).replace('.', ',');
+
 let zaehler = 0;
 const id = (): string => `csv${Date.now().toString(36)}${(zaehler++).toString(36)}`;
 
-/** Holzlager: Spalten Breite_cm; Hoehe_cm; Laenge_m; Anzahl; Bemerkung (Bemerkung freiwillig) */
+/** Holzlager: Spalten Breite_cm; Hoehe_cm; Laenge_cm; Anzahl; Bemerkung (Bemerkung freiwillig). Alte Dateien mit Laenge_m werden erkannt. */
 export function holzlagerAusCsv(text: string): CsvErgebnis<Lagerholz> {
   const z = csvZeilen(text);
   const meldungen: string[] = [];
   if (!z.length) return { eintraege: [], meldungen: ['Die Datei ist leer.'] };
   const sp = spalten(z[0]!, { b: ['breite'], h: ['hohe', 'hoehe', 'dicke'], l: ['lange', 'laenge'], n: ['anzahl', 'stuck', 'stueck'], bem: ['bemerkung'] });
   if (sp.b! < 0 || sp.h! < 0 || sp.l! < 0 || sp.n! < 0) {
-    return { eintraege: [], meldungen: ['Erste Zeile muss die Spaltenköpfe Breite_cm; Hoehe_cm; Laenge_m; Anzahl (und optional Bemerkung) enthalten.'] };
+    return { eintraege: [], meldungen: ['Erste Zeile muss die Spaltenköpfe Breite_cm; Hoehe_cm; Laenge_cm; Anzahl (und optional Bemerkung) enthalten.'] };
   }
+  // Länge in cm (Issue #21); nur ein Spaltenkopf wie „Laenge_m“ oder „Länge [m]“ bedeutet Meter
+  const inMeter = /m$/.test(kopf(z[0]![sp.l!]!)) && !/cm$/.test(kopf(z[0]![sp.l!]!));
   const eintraege: Lagerholz[] = [];
   z.slice(1).forEach((r, i) => {
-    const b = zahl(r[sp.b!]), h = zahl(r[sp.h!]), l = zahl(r[sp.l!]), n = zahl(r[sp.n!]);
+    const b = zahl(r[sp.b!]), h = zahl(r[sp.h!]), n = zahl(r[sp.n!]);
+    const l = zahl(r[sp.l!]) / (inMeter ? 1 : 100); // intern in m
     if (!(b > 0 && h > 0 && l > 0 && n >= 0 && Number.isInteger(n))) {
       meldungen.push(`Zeile ${i + 2} übersprungen: Breite, Höhe und Länge müssen Zahlen größer 0 sein, Anzahl eine ganze Zahl.`);
       return;
     }
     if (b > 100 || h > 100) meldungen.push(`Zeile ${i + 2}: Querschnitt ${b}/${h} – Breite und Höhe in cm angeben.`);
-    if (l > 30) meldungen.push(`Zeile ${i + 2}: Länge ${l} – Länge in m angeben.`);
+    if (!inMeter && l < 0.3) meldungen.push(`Zeile ${i + 2}: Länge ${zahlText(l * 100)} cm – Länge in cm angeben.`);
+    if (inMeter && l > 30) meldungen.push(`Zeile ${i + 2}: Länge ${zahlText(l)} m – Spalte Laenge_m enthält Meter.`);
     eintraege.push({ id: id(), b, h, laenge: l, anzahl: n, bemerkung: sp.bem! >= 0 ? (r[sp.bem!] ?? '').slice(0, 60) : '' });
   });
   return { eintraege, meldungen };
@@ -122,7 +128,7 @@ export function holzlagerAusCsv(text: string): CsvErgebnis<Lagerholz> {
 
 export function holzlagerZuCsv(h: Lagerholz[]): string {
   const f = (x: number): string => String(x).replace('.', ',');
-  return ['Breite_cm;Hoehe_cm;Laenge_m;Anzahl;Bemerkung', ...h.map((x) => [f(x.b), f(x.h), f(x.laenge), String(x.anzahl), feldCsv(x.bemerkung)].join(';'))].join('\n') + '\n';
+  return ['Breite_cm;Hoehe_cm;Laenge_cm;Anzahl;Bemerkung', ...h.map((x) => [f(x.b), f(x.h), f(Math.round(x.laenge * 1000) / 10), String(x.anzahl), feldCsv(x.bemerkung)].join(';'))].join('\n') + '\n';
 }
 
 /** EGS-Lager: Spalten Teil; Anzahl; Bemerkung (Bemerkung freiwillig). Gleiche Teile werden zusammengezählt. */

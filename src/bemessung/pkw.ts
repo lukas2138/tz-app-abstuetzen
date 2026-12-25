@@ -75,7 +75,7 @@ export function berechnePkw(e: PkwEingabe): Ergebnis {
   };
 }
 
-// Schematische Geometrie: Fahrzeug auf der Seite liegend, Abstützung unter 55° (nicht vorgegeben), Fahrzeuglänge 4,5 m
+// Schematische Geometrie: Fahrzeug auf der Seite liegend, Abstützung unter 55° (nicht vorgegeben), Fahrzeuglänge 450 cm
 const PKW_LAENGE = 4500;
 const PKW_FUSS = 1400; // Abstand Fußplatte von der Bezugslinie
 const PKW_WINKEL = (55 * Math.PI) / 180;

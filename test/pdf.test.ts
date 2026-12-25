@@ -25,7 +25,7 @@ describe('Montageplan als PDF', () => {
   });
 
   it('kennzeichnet eine nicht nachgewiesene Abstützung', () => {
-    const d = JSON.parse(eckdaten(plan('kreuz', { hoehe: 9 }))) as { ok: boolean; fehler: string[] };
+    const d = JSON.parse(eckdaten(plan('kreuz', { hoehe: 900 }))) as { ok: boolean; fehler: string[] };
     expect(d.ok).toBe(false);
     expect(d.fehler.length).toBeGreaterThan(0);
   });

@@ -38,7 +38,7 @@ describe('Tragfähigkeit bei unbekannter Last (Issue #4)', () => {
   });
 
   it('unmöglicher Aufbau → nicht nachweisbar', () => {
-    const w = { ...standardwerte('kreuz'), modus: 'tragfaehigkeit', hoehe: 8 }; // 8 m hoch, Holz 1,2 m → zu schlank
+    const w = { ...standardwerte('kreuz'), modus: 'tragfaehigkeit', hoehe: 800 }; // 800 cm hoch, Holz 120 cm → zu schlank
     expect(rechne('kreuz', w).tragfaehigkeit?.ok).toBe(false);
   });
 });

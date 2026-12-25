@@ -1,11 +1,11 @@
 // Aufbereitung der Ergebnisse für Bildschirm und PDF – beide zeigen dieselben Werte.
-import { last, zahl, type Nachweis, type Position } from './bemessung/typen';
+import { last, m as laenge, zahl, type Nachweis, type Position } from './bemessung/typen';
 import type { Flaechenlast } from './bemessung/lasten';
 
 export function fmtWert(n: Nachweis, x: number): string {
   if (n.einheit === 'N') return last(x / 1000, 'kN', 1);
   if (n.einheit === 'kN/m²') return last(x, 'kN/m²');
-  if (n.einheit === 'mm') return `${zahl(x / 1000, 2)} m`;
+  if (n.einheit === 'mm') return laenge(x);
   if (n.einheit === '–') return zahl(x, 2);
   return `${zahl(x, 2)} ${n.einheit}`;
 }

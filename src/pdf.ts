@@ -3,7 +3,7 @@
 // Ist die Abstützung nicht nachgewiesen, steht das auf jeder Seite.
 
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
-import { ausnutzung, gesamtOk, zahl, type Ergebnis } from './bemessung/typen';
+import { ausnutzung, gesamtOk, m as laenge, zahl, type Ergebnis } from './bemessung/typen';
 import type { Flaechenlast } from './bemessung/lasten';
 import { HAFTUNG, NACHWEIS_ERKLAERUNG, VERSCHNITT, fmtWert, holzbedarf, lastZeilen } from './darstellung';
 import { PDF_DATEN_ABSTUETZUNG, datenEinbetten } from './pdfdaten';
@@ -251,15 +251,15 @@ export async function pdfErzeugen(p: Plan): Promise<Uint8Array> {
       gw
         ? [{ titel: 'Pos.', b: 0.06 }, { titel: 'Bauteil', b: 0.25 }, { titel: 'Querschnitt', b: 0.12 }, { titel: 'Länge', b: 0.1, rechts: true }, { titel: 'Stück', b: 0.07, rechts: true }, { titel: 'je Stück', b: 0.09, rechts: true }, { titel: 'gesamt', b: 0.09, rechts: true }, { titel: 'Bemerkung', b: 0.22 }]
         : [{ titel: 'Pos.', b: 0.07 }, { titel: 'Bauteil', b: 0.27 }, { titel: 'Querschnitt', b: 0.16 }, { titel: 'Länge', b: 0.12, rechts: true }, { titel: 'Stück', b: 0.09, rechts: true }, { titel: 'Bemerkung', b: 0.29 }],
-      e.material.map((m, i) => [m.pos, m.bezeichnung, m.querschnitt, m.laenge > 0 ? `${zahl(m.laenge / 1000, 3)} m` : '–', m.anzahl > 0 ? String(m.anzahl) : 'n. B.', ...(gw ? gw[i] ?? ['–', '–'] : []), m.bemerkung ?? ''])
+      e.material.map((m, i) => [m.pos, m.bezeichnung, m.querschnitt, m.laenge > 0 ? laenge(m.laenge, 3) : '–', m.anzahl > 0 ? String(m.anzahl) : 'n. B.', ...(gw ? gw[i] ?? ['–', '–'] : []), m.bemerkung ?? ''])
     );
     if (p.zusatz) z.text(`Gewicht gesamt: Holz ${zahl(p.zusatz.gewichte.holz, 0)} kg, Stahlteile ${zahl(p.zusatz.gewichte.stahl, 0)} kg, zusammen ${zahl(p.zusatz.gewichte.summe, 0)} kg.`, { g: 9, fett: true });
     const holz = holzbedarf(e.material);
     if (holz.length) {
       z.titel('Holzbedarf je Querschnitt (ohne Verschnitt)');
       z.tabelle(
-        [{ titel: 'Querschnitt', b: 0.4 }, { titel: 'laufende Meter', b: 0.3, rechts: true }, { titel: 'Volumen', b: 0.3, rechts: true }],
-        [...holz.map((h) => [h.querschnitt, `${zahl(h.lfm, 1)} m`, `${zahl(h.vol, 3)} m³`]), ['Summe', '', `${zahl(holz.reduce((s, h) => s + h.vol, 0), 3)} m³`]]
+        [{ titel: 'Querschnitt', b: 0.4 }, { titel: 'Gesamtlänge', b: 0.3, rechts: true }, { titel: 'Volumen', b: 0.3, rechts: true }],
+        [...holz.map((h) => [h.querschnitt, laenge(h.lfm * 1000), `${zahl(h.vol, 3)} m³`]), ['Summe', '', `${zahl(holz.reduce((s, h) => s + h.vol, 0), 3)} m³`]]
       );
       z.text(VERSCHNITT, { g: 8, farbe: GRAU });
     }

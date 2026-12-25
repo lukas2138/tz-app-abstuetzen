@@ -144,10 +144,10 @@ function berechneSpreizeIntern(e: SpreizeEingabe): Ergebnis {
   // Handbuchtabelle
   const zeile = SPRENGWERK.find((z) => L / 1000 <= z.abstandM + 1e-9);
   if (!zeile) {
-    hinweise.push({ stufe: 'warnung', text: 'Wandabstand > 8 m: außerhalb der Handbuchtabelle (Holzsprengwerke bis ca. 15 m möglich, dann Fachplanung).' });
+    hinweise.push({ stufe: 'warnung', text: 'Wandabstand > 800 cm: außerhalb der Handbuchtabelle (Holzsprengwerke bis ca. 1500 cm möglich, dann Fachplanung).' });
   } else {
     const ok = (ist: { b: number; h: number }, soll: readonly number[]): boolean => Math.min(ist.b, ist.h) / 10 >= Math.min(soll[0]!, soll[1]!) && Math.max(ist.b, ist.h) / 10 >= Math.max(soll[0]!, soll[1]!);
-    if (!ok(e.spreiz, zeile.spreiz)) hinweise.push({ stufe: 'fehler', text: `Handbuchtabelle (Abstand ≤ ${zahl(zeile.abstandM, 1)} m): Spreizbalken mind. ${zeile.spreiz.join('/')} cm.` });
+    if (!ok(e.spreiz, zeile.spreiz)) hinweise.push({ stufe: 'fehler', text: `Handbuchtabelle (Abstand ≤ ${Math.round(zeile.abstandM * 100)} cm): Spreizbalken mind. ${zeile.spreiz.join('/')} cm.` });
     if (spr && !ok(e.strebe, zeile.strebe)) hinweise.push({ stufe: 'fehler', text: `Handbuchtabelle: Streben/Spannhölzer mind. ${zeile.strebe.join('/')} cm.` });
     if (!ok({ b: e.streich.b, h: e.streich.t }, zeile.streich)) hinweise.push({ stufe: 'fehler', text: `Handbuchtabelle: Streichbalken mind. ${zeile.streich.join('/')} cm.` });
   }
@@ -160,7 +160,7 @@ function berechneSpreizeIntern(e: SpreizeEingabe): Ergebnis {
   const qs = (x: { b: number; h: number }): string => `${zahl(x.b / 10, 0)}/${zahl(x.h / 10, 0)} cm`;
   const knL = Math.max(500, ab.a3t + (nKn - 1) * ab.a1 + ab.a4 + 20);
   const mat: Position[] = [
-    { pos: 'SP', bezeichnung: 'Spreizbalken (ab ca. 6 m zweiteilig, mittig gestoßen und beidseitig gelascht)', querschnitt: qs(e.spreiz), laenge: Math.round(lSpreiz), anzahl: anz },
+    { pos: 'SP', bezeichnung: 'Spreizbalken (ab ca. 600 cm zweiteilig, mittig gestoßen und beidseitig gelascht)', querschnitt: qs(e.spreiz), laenge: Math.round(lSpreiz), anzahl: anz },
     { pos: 'SB', bezeichnung: 'Streichbalken (je Wand)', querschnitt: `${zahl(e.streich.b / 10, 0)}/${zahl(e.streich.t / 10, 0)} cm`, laenge: Math.round(streichL), anzahl: 2 * anz },
     { pos: 'MK', bezeichnung: 'Mittelknagge unter dem Spreizbalken (je Wand)', querschnitt: qs(e.spreiz), laenge: knL, anzahl: 2 * anz },
     { pos: 'Ke', bezeichnung: 'Keilpaare (Spreizbalken und Streben)', querschnitt: '–', laenge: 0, anzahl: (voll ? 6 : ein ? 3 : 2) * anz },
@@ -200,7 +200,7 @@ function berechneSpreizeIntern(e: SpreizeEingabe): Ergebnis {
         { name: 'Enden', wert: 'rechtwinklig' },
         ...(spr ? [{ name: 'Knaggen für die Streben (oben und unten)', wert: `${m(xk + ts, 3)} von der Wandfläche ≙ ${m(xk - 15, 3)} ab Balkenende, beidseitig` }] : []),
       ],
-      hinweis: 'Ab ca. 6 m zweiteilig, mittig gestoßen und beidseitig gelascht.',
+      hinweis: 'Ab ca. 600 cm zweiteilig, mittig gestoßen und beidseitig gelascht.',
     },
     {
       pos: 'SB', laenge: streichL, hoehe: e.streich.b, links: 'unten', rechts: 'oben',

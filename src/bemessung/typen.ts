@@ -138,7 +138,14 @@ export const last = (wertKN: number, einheit: LastEinheit, st = 2, ab = false): 
   `${wertKN.toLocaleString('de-DE', { minimumFractionDigits: st, maximumFractionDigits: st })} ${einheit}${inT(wertKN, einheit, ab)}`;
 /** Kraft in N als „x kN (y t)“ */
 export const kN = (n: number, st = 1, ab = false): string => last(n / 1000, 'kN', st, ab);
-export const m = (mm: number, st = 2): string => `${(mm / 1000).toLocaleString('de-DE', { minimumFractionDigits: st, maximumFractionDigits: st })} m`;
+/**
+ * Länge für die Ausgabe – alle Maße in cm (Issue #21). `st` sind die früheren Nachkommastellen in m:
+ * 2 → ganze cm, 3 → cm mit einer Nachkommastelle (mm-genau).
+ */
+export const m = (mm: number, st = 2): string => {
+  const n = Math.max(0, st - 2);
+  return `${(mm / 10).toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n })} cm`;
+};
 export const cm = (mm: number, st = 1): string => `${(mm / 10).toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: st })} cm`;
 export const zahl = (x: number, st = 2): string => x.toLocaleString('de-DE', { minimumFractionDigits: st, maximumFractionDigits: st });
 export const grad = (x: number, st = 1): string => `${x.toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: st })}°`;

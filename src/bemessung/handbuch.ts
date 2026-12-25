@@ -65,7 +65,7 @@ export function zulStuetze(art: 'rechteck' | 'rund', bCm: number, hCm: number, h
   const [k1, k2] = [Math.min(bCm, hCm), Math.max(bCm, hCm)];
   const reihe = RECHTECK[`${k1}/${k2}`];
   if (!reihe) return null;
-  // Rechteck-Tabelle beginnt bei 2,5 m; kleinere Höhen auf 2,5 m runden (sichere Seite).
+  // Rechteck-Tabelle beginnt bei 250 cm; kleinere Höhen auf 250 cm runden (sichere Seite).
   return nachHoehe(reihe, HOEHEN_RECHTECK_M, Math.max(hoeheM, HOEHEN_RECHTECK_M[0]!));
 }
 
@@ -102,12 +102,12 @@ export const STREBBOCK = {
 export const PRODUKT = {
   /** Schalungsstützen nach EN 1065 – „unabhängig von der Auszughöhe 20 kN je Stütze“ (S. 83) */
   schalungsstuetzeKn: 20,
-  /** EGS – „ca. 25,0 kN je Vertikalstiel“ (S. 62), Standard-Stützhöhe bis 9 m */
+  /** EGS – „ca. 25,0 kN je Vertikalstiel“ (S. 62), Standard-Stützhöhe bis 900 cm */
   egsStielKn: 25,
   egsMaxHoeheM: 9,
   /** Kreuzholzstapel / EGS-Türme: Höhe ≤ 3 × kürzeste Grundseite (S. 51) */
   schlankheitMax: 3,
-  /** Zangenabstand Strebstützen höchstens 2,0 m (S. 77, 81) */
+  /** Zangenabstand Strebstützen höchstens 200 cm (S. 77, 81) */
   zangenAbstandMaxM: 2.0,
   /** Keilmaß lotrechte Stütze: 15–20 mm (S. 40) */
   keilmassMm: 20,

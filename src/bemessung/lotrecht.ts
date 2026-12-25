@@ -74,7 +74,7 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
   const ti = e.titan ?? { ausf: 'auto', spindel: 'unbekannt', scheibe: 'stahl', achsmass: 1250, holz: 0 };
   const tw = e.system === 'titan' ? titanStuetze(stempelLaenge, ti.ausf, ti.spindel, ti.scheibe) : null;
   if (e.system === 'titan' && !tw) {
-    return fehlerErgebnis('Lotrechte Abstützung – Spindelstützen TITAN HV', `Auszugshöhe ${m(stempelLaenge)} (lichte Höhe − Unterzug − Schwelle) liegt außerhalb der Tabellen für die gewählte Ausführung (Einzelstütze 1,75–4,25 m, zusammengesetzt 3,50–6,10 m). Hölzer anpassen oder andere Ausführung wählen.`);
+    return fehlerErgebnis('Lotrechte Abstützung – Spindelstützen TITAN HV', `Auszugshöhe ${m(stempelLaenge)} (lichte Höhe − Unterzug − Schwelle) liegt außerhalb der Tabellen für die gewählte Ausführung (Einzelstütze 175–425 cm, zusammengesetzt 350–610 cm). Hölzer anpassen oder andere Ausführung wählen.`);
   }
   const bp = e.stempel.b; // Stützenmaß in Jochrichtung
   const bq = e.stempel.art === 'rund' ? e.stempel.b : e.stempel.h; // quer dazu
@@ -192,7 +192,7 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
   }
   hinweise.push({ stufe: 'info', text: `Aussteifung: Horizontalkraft je Joch nach FEMA US&R ${hProzent} % der Vertikallast (Mindestwert ${e.nachbeben ? 'bei Nachbeben' : 'ohne Nachbeben'}) = ${kN(hLat)}. Verschwertung mit zwei gekreuzten Bohlen über alle Stempel, je Anschluss mind. 3 Schrauben/Nägel, Länge ≥ 3 × Bohlendicke (Handbuch S. 41).` });
   if (tw) {
-    hinweise.push({ stufe: 'info', text: `${tw.name}: zulässige Last ${zahl(tw.zul, 1)} kN bei ${zahl(tw.tabH, 2)} m Auszugshöhe (Herstellertabelle, Gebrauchslast)${ti.scheibe === 'iflon' ? ', mit Iflonscheibe auf 40 kN begrenzt' : ''}. Querdruck in Unterzug und Schwelle mit dem eingegebenen Maß „Stempel / Stützenkopfplatte“ – auf die Plattengröße der Stütze setzen (in der Herstellerbroschüre nicht angegeben).` });
+    hinweise.push({ stufe: 'info', text: `${tw.name}: zulässige Last ${zahl(tw.zul, 1)} kN bei ${Math.round(tw.tabH * 100)} cm Auszugshöhe (Herstellertabelle, Gebrauchslast)${ti.scheibe === 'iflon' ? ', mit Iflonscheibe auf 40 kN begrenzt' : ''}. Querdruck in Unterzug und Schwelle mit dem eingegebenen Maß „Stempel / Stützenkopfplatte“ – auf die Plattengröße der Stütze setzen (in der Herstellerbroschüre nicht angegeben).` });
     if (ti.spindel === 'unbekannt' && tw.teile.length === 1) hinweise.push({ stufe: 'info', text: 'Lage der Spindel unbekannt: angesetzt ist der kleinere Tabellenwert von „Spindel oben“ und „Spindel unten“.' });
   }
   hinweise.push({ stufe: 'info', text: 'Abgehängte Decken öffnen und die Stütze an die tragende Decke setzen; bei Holzbalkendecken Unterzug quer zu den Balken legen, Füllungen nicht belasten (Handbuch S. 23/24).' });
@@ -340,24 +340,24 @@ function berechneEgs(e: LotrechtEingabe): Ergebnis {
   // über den Regelausführungen: Grundriss nach Praxishandbuch S. 51 (Höhe ≤ 3 × kürzeste Grundseite)
   const basis = regel ? 1000 : [1000, 2000, 3000].find((b) => H <= PRODUKT.schlankheitMax * b) ?? null;
   const nachweise: Nachweis[] = [
-    { titel: `EGS-Turm (4 Stiele à ${zahl(stielKn, 0)} kN) – Gebrauchslast`, ed: jeTurm, rd: turmKn * 1000, einheit: 'N', art: 'HB', quelle: 'Ausbildungshandbuch EGS 2019, Deckenabstützung 2 m / 3 m / 4 m (20 kN je Vertikalstiel; Praxishandbuch S. 62: ca. 25 kN – der kleinere Wert gilt)' },
+    { titel: `EGS-Turm (4 Stiele à ${zahl(stielKn, 0)} kN) – Gebrauchslast`, ed: jeTurm, rd: turmKn * 1000, einheit: 'N', art: 'HB', quelle: 'Ausbildungshandbuch EGS 2019, Deckenabstützung 200 cm / 300 cm / 400 cm (20 kN je Vertikalstiel; Praxishandbuch S. 62: ca. 25 kN – der kleinere Wert gilt)' },
     regel
-      ? { titel: `Systemhöhe – ${regel.name}`, ed: H, rd: regel.max, einheit: 'mm', art: 'Geometrie', quelle: `Ausbildungshandbuch EGS 2019, Höhentabelle (${zahl(regel.min / 1000, 2)}–${zahl(regel.max / 1000, 2)} m mit Gewindefußplatten ${regel.spindeln})` }
-      : { titel: 'Systemhöhe – modulare Erweiterung', ed: H, rd: PRODUKT.egsMaxHoeheM * 1000, einheit: 'mm', art: 'Geometrie', quelle: 'Praxishandbuch S. 62 (bis 9 m); Regelausführungen EGS 2019 nur bis 4,92 m' },
+      ? { titel: `Systemhöhe – ${regel.name}`, ed: H, rd: regel.max, einheit: 'mm', art: 'Geometrie', quelle: `Ausbildungshandbuch EGS 2019, Höhentabelle (${Math.round(regel.min / 10)}–${Math.round(regel.max / 10)} cm mit Gewindefußplatten ${regel.spindeln})` }
+      : { titel: 'Systemhöhe – modulare Erweiterung', ed: H, rd: PRODUKT.egsMaxHoeheM * 1000, einheit: 'mm', art: 'Geometrie', quelle: 'Praxishandbuch S. 62 (bis 900 cm); Regelausführungen EGS 2019 nur bis 492 cm' },
   ];
   if (H < EGS_REGEL_MIN_MM) hinweise.push({ stufe: 'fehler', text: `Systemhöhe ${m(H)} (lichte Höhe ${m(e.lichteHoehe)} − Hölzer ${cm(holz)}) liegt unter der kleinsten Regelausführung (${m(EGS_REGEL_MIN_MM)}) – Holzstützen oder Schalungsstützen verwenden.` });
-  if (modular) hinweise.push({ stufe: 'warnung', text: `Systemhöhe ${m(H)} über ${m(EGS_REGEL_MAX_MM)}: keine Regelausführung im EGS-Handbuch 2019 – modulare Erweiterung im 2-m-Raster wie die Deckenabstützung 4 m, Aufbau mit der befähigten Person EGS bzw. dem Baufachberater abstimmen. Stückzahlen sind Richtwerte.` });
+  if (modular) hinweise.push({ stufe: 'warnung', text: `Systemhöhe ${m(H)} über ${m(EGS_REGEL_MAX_MM)}: keine Regelausführung im EGS-Handbuch 2019 – modulare Erweiterung im 200-cm-Raster wie die Deckenabstützung 400 cm, Aufbau mit der befähigten Person EGS bzw. dem Baufachberater abstimmen. Stückzahlen sind Richtwerte.` });
   if (!regel && H >= EGS_REGEL_MIN_MM && !modular) hinweise.push({ stufe: 'fehler', text: 'Systemhöhe liegt in keinem Höhenbereich der Regelausführungen.' });
-  if (!basis) hinweise.push({ stufe: 'fehler', text: 'Höhe/Breite > 3 auch bei 3 m Turmbreite – Türme miteinander verbinden (Raumfachwerk) und Fachplanung hinzuziehen.' });
-  if (regel?.ausleger) hinweise.push({ stufe: 'warnung', text: 'Deckenabstützung 3 m / 4 m mit vier Auslegern (Riegel 200) am Grundrahmen aufbauen. Die Ausleger dürfen erst nach Fertigstellung entfernt werden und sind vor dem Abbau wieder anzubauen (EGS 2019).' });
-  if (regel) hinweise.push({ stufe: 'info', text: `Regelausführung ${regel.name}: Systemhöhe ${zahl(regel.min / 1000, 2)}–${zahl(regel.max / 1000, 2)} m mit Gewindefußplatten ${regel.spindeln} cm (unten/oben), benötigt Bausatz ${regel.bausatz}. Fußplatten möglichst wenig ausspindeln, größere Höhenunterschiede mit Holz ausgleichen (EGS 2019).` });
+  if (!basis) hinweise.push({ stufe: 'fehler', text: 'Höhe/Breite > 3 auch bei 300 cm Turmbreite – Türme miteinander verbinden (Raumfachwerk) und Fachplanung hinzuziehen.' });
+  if (regel?.ausleger) hinweise.push({ stufe: 'warnung', text: 'Deckenabstützung 300 cm / 400 cm mit vier Auslegern (Riegel 200) am Grundrahmen aufbauen. Die Ausleger dürfen erst nach Fertigstellung entfernt werden und sind vor dem Abbau wieder anzubauen (EGS 2019).' });
+  if (regel) hinweise.push({ stufe: 'info', text: `Regelausführung ${regel.name}: Systemhöhe ${Math.round(regel.min / 10)}–${Math.round(regel.max / 10)} cm mit Gewindefußplatten ${regel.spindeln} cm (unten/oben), benötigt Bausatz ${regel.bausatz}. Fußplatten möglichst wenig ausspindeln, größere Höhenunterschiede mit Holz ausgleichen (EGS 2019).` });
   hinweise.push({ stufe: 'info', text: `Unter jede Fußplatte eine Holzbohle von mindestens ${cm(EGS_BOHLE_MIN_MM)} Dicke, zwischen Gerüst und Decke eine Bohle oder ein Kantholz (EGS 2019). Die Lastabtragung in den Untergrund ist gesondert zu beurteilen, z. B. durch den Baufachberater.` });
   if (e.untergrund === 'beton') hinweise.push({ stufe: 'warnung', text: 'Stützkräfte bis ins Fundament ableiten (Stützenstellung in den darunterliegenden Geschossen wiederholen, Handbuch S. 25).' });
   const turmB = basis ?? 3000;
   const stiele = Math.ceil(H / 2000);
   const mat: Position[] = regel
     ? [
-        { pos: 'T', bezeichnung: `EGS-Stützturm 1 × 1 m – ${regel.name}`, querschnitt: 'Regelausführung', laenge: Math.round(H), anzahl: nT, bemerkung: `Systemhöhe; Bausatz ${regel.bausatz}` },
+        { pos: 'T', bezeichnung: `EGS-Stützturm 100 × 100 cm – ${regel.name}`, querschnitt: 'Regelausführung', laenge: Math.round(H), anzahl: nT, bemerkung: `Systemhöhe; Bausatz ${regel.bausatz}` },
         ...regel.teile.map(([b, n], i): Position => ({ pos: `E${i + 1}`, bezeichnung: b, querschnitt: 'EGS', laenge: 0, anzahl: n * nT, bemerkung: `${n} je Turm` })),
         { pos: 'KP', bezeichnung: 'Kopfplatte (statt oberer Gewindefußplatte, bei Bedarf)', querschnitt: 'EGS', laenge: 0, anzahl: 0 },
         { pos: 'U', bezeichnung: 'Kantholz/Bohle zwischen Gerüst und Decke', querschnitt: '12/12 cm', laenge: 1500, anzahl: nT * 2 },
@@ -365,10 +365,10 @@ function berechneEgs(e: LotrechtEingabe): Ergebnis {
       ]
     : [
         { pos: 'T', bezeichnung: `EGS-Stützturm ${m(turmB, 0)} × ${m(turmB, 0)} (modulare Erweiterung)`, querschnitt: '4 Stiele', laenge: Math.round(H), anzahl: nT, bemerkung: 'Systemhöhe; keine Regelausführung' },
-        { pos: 'St', bezeichnung: 'Vertikalstiel 2,0 m (Richtwert)', querschnitt: '–', laenge: 2000, anzahl: nT * 4 * stiele },
+        { pos: 'St', bezeichnung: 'Vertikalstiel 200 cm (Richtwert)', querschnitt: '–', laenge: 2000, anzahl: nT * 4 * stiele },
         { pos: 'G', bezeichnung: 'Gewindefußplatte (unten und oben)', querschnitt: '–', laenge: 0, anzahl: nT * 8 },
-        { pos: 'R', bezeichnung: 'Riegel (je Ebene alle 2 m und an Fuß/Kopf)', querschnitt: '–', laenge: turmB, anzahl: nT * 4 * (stiele + 1) },
-        { pos: 'D', bezeichnung: 'Vertikaldiagonale (je Turmseite und 2-m-Feld)', querschnitt: '–', laenge: 0, anzahl: nT * 4 * stiele },
+        { pos: 'R', bezeichnung: 'Riegel (je Ebene alle 200 cm und an Fuß/Kopf)', querschnitt: '–', laenge: turmB, anzahl: nT * 4 * (stiele + 1) },
+        { pos: 'D', bezeichnung: 'Vertikaldiagonale (je Turmseite und 200-cm-Feld)', querschnitt: '–', laenge: 0, anzahl: nT * 4 * stiele },
         { pos: 'U', bezeichnung: 'Kantholz/Bohle zwischen Gerüst und Decke', querschnitt: '12/12 cm', laenge: turmB + 500, anzahl: nT * 2 },
       ];
   const posVon = (name: string): string | undefined => mat.find((p) => p.bezeichnung.startsWith(name))?.pos;
@@ -391,7 +391,7 @@ function berechneEgs(e: LotrechtEingabe): Ergebnis {
       'Grundrahmen aus Anfangsstücken, Gewindefußplatten und Riegeln auf Holzbohlen stellen und mit der Wasserwaage ausrichten.',
       ...(regel?.ausleger ? ['Ausleger (Riegel 200 mit Anfangsstück und kurzer Gewindefußplatte) an den Grundrahmen anbauen und ebenfalls unterlegen.'] : []),
       'Vertikalstiele aufstecken, Riegel je Ebene einbauen und mit Vertikaldiagonalen aussteifen – mindestens eine Diagonale gegenläufig, Riegel und Diagonalen an denselben Lochscheiben (Knotenpunkte).',
-      ...(regel?.ausleger ? ['Arbeiten über 2 m nur mit Absturzsicherung (Anschlagpunkt am Stiel, Bodenbeläge auf Ebene 2 m).'] : []),
+      ...(regel?.ausleger ? ['Arbeiten über 200 cm nur mit Absturzsicherung (Anschlagpunkt am Stiel, Bodenbeläge auf Ebene 200 cm).'] : []),
       'Rohrverbinder der oberen Stiele entfernen, Gewindefußplatten (oder Kopfplatten) von oben einstecken.',
       'Kantholz/Bohle zwischen Gewindefußplatten und Decke einlegen, gegen Herabfallen sichern und auf Spannung unter die Decke spindeln.',
       ...(regel?.ausleger ? ['Ausleger erst nach Fertigstellung entfernen; vor dem Abbau wieder anbauen.'] : []),
@@ -499,7 +499,7 @@ function berechneTitanTurm(e: LotrechtEingabe): Ergebnis {
   const hinweise: Hinweis[] = [];
   const H = e.lichteHoehe - ti.holz; // Auszugshöhe der Stiele
   const tw = titanTurm(H, ti.scheibe, ti.achsmass);
-  if (!tw) return fehlerErgebnis('Lotrechte Abstützung – Türme TITAN HV', `Auszugshöhe ${m(H)} (lichte Höhe − Hölzer) liegt außerhalb der Turmtabelle (3,50–6,10 m). Darunter Einzelstützen verwenden.`);
+  if (!tw) return fehlerErgebnis('Lotrechte Abstützung – Türme TITAN HV', `Auszugshöhe ${m(H)} (lichte Höhe − Hölzer) liegt außerhalb der Turmtabelle (350–610 cm). Darunter Einzelstützen verwenden.`);
   const turmKn = 4 * tw.zul;
   const flaeche = (e.laenge / 1000) * (e.breite / 1000);
   const lastK = e.last.ek * flaeche; // kN

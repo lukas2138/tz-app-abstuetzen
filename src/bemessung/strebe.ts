@@ -75,7 +75,7 @@ export function berechneStrebe(e: StrebeEingabe): Ergebnis {
   const mW = (wl.w * Hw * Hw) / 2; // kNm/m
   const mD = e.momentD ?? GAMMA_G * mG + GAMMA_Q * mW;
   const sumH2 = hs.reduce((s, h) => s + (h / 1000) ** 2, 0); // m²
-  if (wl.qp === null) hinweise.push({ stufe: 'fehler', text: 'Gebäudehöhe > 25 m: vereinfachter Böengeschwindigkeitsdruck nicht anwendbar – Windlast vom Fachplaner ermitteln lassen.' });
+  if (wl.qp === null) hinweise.push({ stufe: 'fehler', text: 'Gebäudehöhe > 2500 cm: vereinfachter Böengeschwindigkeitsdruck nicht anwendbar – Windlast vom Fachplaner ermitteln lassen.' });
 
   // ---------- Handbuchtabelle Bockabstand ----------
   const t = e.wand.dicke;
@@ -91,7 +91,7 @@ export function berechneStrebe(e: StrebeEingabe): Ergebnis {
       sTab = r49.s * 1000;
     }
   } else {
-    hinweise.push({ stufe: 'warnung', text: `Wanddicke ${cm(t)} liegt unter dem Bereich der Handbuchtabelle (36,5/49 cm) – Bockabstand vorsichtig mit 1,0 m angesetzt; Tragfähigkeit der Wand zwischen den Böcken vom Baufachberater beurteilen lassen.` });
+    hinweise.push({ stufe: 'warnung', text: `Wanddicke ${cm(t)} liegt unter dem Bereich der Handbuchtabelle (36,5/49 cm) – Bockabstand vorsichtig mit 100 cm angesetzt; Tragfähigkeit der Wand zwischen den Böcken vom Baufachberater beurteilen lassen.` });
     sTab = PRODUKT.zangenAbstandMaxM * 1000;
   }
   const aMaxEingabe = e.bockAbstandMax > 0 ? Math.min(e.bockAbstandMax, aTab) : aTab;
@@ -184,7 +184,7 @@ export function berechneStrebe(e: StrebeEingabe): Ergebnis {
   const { nw: nachweise, lv, nKnagge, nWand } = res;
   if (nachweise.some((x) => x.art === 'EC5' && x.ed > x.rd)) hinweise.push({ stufe: 'fehler', text: 'Auch bei sehr engem Bockabstand nicht nachweisbar – größere Querschnitte wählen oder Fachplaner hinzuziehen.' });
   if (nachweise.some((x) => x.art === 'Boden' && x.ed > x.rd)) {
-    hinweise.push({ stufe: 'fehler', text: `Bodenpressung zu hoch: unter den Strebenfüßen Lastverteilung aus kreuzweise gestapelten Bohlen/Kanthölzern vorsehen (bindiger Boden mind. 0,6 × 0,6 m, nichtbindiger Boden mind. 1,0 × 1,0 m – Handbuch S. 74) und nachweisen.` });
+    hinweise.push({ stufe: 'fehler', text: `Bodenpressung zu hoch: unter den Strebenfüßen Lastverteilung aus kreuzweise gestapelten Bohlen/Kanthölzern vorsehen (bindiger Boden mind. 60 × 60 cm, nichtbindiger Boden mind. 100 × 100 cm – Handbuch S. 74) und nachweisen.` });
   }
 
   const sumHd = lv.reduce((s, l) => s + l.Hd, 0);

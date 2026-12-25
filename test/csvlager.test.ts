@@ -31,12 +31,13 @@ describe('Holzlager und EGS-Lager aus CSV (Issue #19)', () => {
 
   it('Trennzeichen, Anführungszeichen, BOM, Spaltenreihenfolge und Umlaute im Kopf', () => {
     expect(csvZeilen('\uFEFFa,b\r\n"x,""y""",2\r\n')).toEqual([['a', 'b'], ['x,"y"', '2']]);
-    const r = holzlagerAusCsv('Anzahl\tLänge [m]\tHöhe [cm]\tBreite [cm]\n3\t4.0\t12\t10\n');
+    const r = holzlagerAusCsv('Anzahl\tLänge [m]\tHöhe [cm]\tBreite [cm]\n3\t4.0\t12\t10\n'); // alte Datei mit Länge in m
     expect(r.eintraege[0]).toMatchObject({ b: 10, h: 12, laenge: 4, anzahl: 3, bemerkung: '' });
   });
 
   it('Fehlerhafte Zeilen werden gemeldet und übersprungen', () => {
-    const r = holzlagerAusCsv('Breite_cm;Hoehe_cm;Laenge_m;Anzahl\n10;10;4;2\nx;10;4;2\n10;10;4;1,5\n');
+    const r = holzlagerAusCsv('Breite_cm;Hoehe_cm;Laenge_cm;Anzahl\n10;10;400;2\nx;10;400;2\n10;10;400;1,5\n');
+    expect(r.eintraege[0]!.laenge).toBe(4);
     expect(r.eintraege).toHaveLength(1);
     expect(r.meldungen).toHaveLength(2);
     expect(holzlagerAusCsv('a;b\n1;2').meldungen[0]).toContain('Spaltenköpfe');

@@ -16,7 +16,7 @@ export interface Tabelle {
 }
 
 const kg = (x: number | null | undefined): string => (x == null ? '–' : `${zahl(x, x < 10 ? 1 : 0)} kg`);
-const m = (mm: number): string => `${zahl(mm / 1000, 3)} m`;
+const m = (mm: number): string => `${zahl(mm / 10, 1).replace(/,0$/, '')} cm`;
 
 export interface Zusatz {
   gewichte: Gewichte;
@@ -89,16 +89,16 @@ export function zusatzBerechnen(e: Ergebnis, holz: HolzId, nkl: Nkl, lager: Lage
       const liste = (mp: Map<number, number>): string => [...mp.entries()].sort((a, b) => a[0] - b[0]).map(([l, n]) => `${n} × ${m(l)}`).join(', ');
       const roh = p.stangen.reduce((s, x) => s + x.rohlaenge, 0);
       return [
-        `Bedarf ${zahl(p.bedarf / 1000, 2)} m`,
+        `Bedarf ${zahl(p.bedarf / 10, 0)} cm`,
         z.lager.size ? `aus dem Lager: ${liste(z.lager)}` : '',
         z.bestellung.size ? `zu bestellen: ${liste(z.bestellung)}` : '',
         p.zuLang.length ? `${p.zuLang.length} Zuschnitt(e) ohne passendes Holz` : '',
-        roh > 0 ? `Verschnitt ${zahl(p.verschnitt / 1000, 2)} m (${Math.round((p.verschnitt / roh) * 100)} %)` : '',
+        roh > 0 ? `Verschnitt ${zahl(p.verschnitt / 10, 0)} cm (${Math.round((p.verschnitt / roh) * 100)} %)` : '',
       ].filter(Boolean).join(' · ');
     })(),
   }));
   const schnittText = [
-    `Schnittfuge ${zahl(ein.fuge, 0)} mm je Schnitt. ${lager.length ? 'Zuerst Hölzer aus dem Holzlager, dann ' : 'Holzlager leer – '}${ein.bestelllaengen.length ? `Bestelllängen ${ein.bestelllaengen.map((x) => zahl(x, 2)).join(' / ')} m` : 'keine Bestelllängen eingestellt'}.`,
+    `Schnittfuge ${zahl(ein.fuge, 0)} mm je Schnitt. ${lager.length ? 'Zuerst Hölzer aus dem Holzlager, dann ' : 'Holzlager leer – '}${ein.bestelllaengen.length ? `Bestelllängen ${ein.bestelllaengen.map((x) => zahl(x * 100, 0)).join(' / ')} cm` : 'keine Bestelllängen eingestellt'}.`,
   ];
   const ab = egsAbgleich(e.material, egsLager);
   const egs: Tabelle | null = ab

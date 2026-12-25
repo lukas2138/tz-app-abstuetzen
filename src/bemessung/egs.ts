@@ -1,11 +1,11 @@
 // Einsatzgerüstsystem (EGS) – Werte der Regelausführungen nach dem Ausbildungshandbuch EGS der THW-Leitung (Stand 09/2019).
 // Nur Zahlenwerte mit Quelle, keine Texte im Wortlaut (Issue #11). Systemhöhen ohne Unterleghölzer und Unterzüge.
 
-/** zulässige Last je Vertikalstiel 200 (Gebrauchslast) – EGS 2019, Deckenabstützung 2 m sowie 3 m / 4 m: „V = 20 kN“ */
+/** zulässige Last je Vertikalstiel 200 (Gebrauchslast) – EGS 2019, Deckenabstützung 200 cm sowie 300 cm / 400 cm: „V = 20 kN“ */
 export const EGS_STIEL_KN = 20;
-/** größte Systemhöhe der Regelausführungen Deckenabstützung (EGS 2019, Deckenabstützung 3 m / 4 m) */
+/** größte Systemhöhe der Regelausführungen Deckenabstützung (EGS 2019, Deckenabstützung 300 cm / 400 cm) */
 export const EGS_REGEL_MAX_MM = 4920;
-/** kleinste Systemhöhe (EGS 2019, Deckenabstützung 2 m) */
+/** kleinste Systemhöhe (EGS 2019, Deckenabstützung 200 cm) */
 export const EGS_REGEL_MIN_MM = 2080;
 /** Mindestdicke der Holzbohle unter den Fußplatten (EGS 2019, Abschnitt Auflagerung und Untergrund) */
 export const EGS_BOHLE_MIN_MM = 50;
@@ -21,7 +21,7 @@ export interface EgsRegel {
   spindeln: Spindeln;
   min: number;
   max: number;
-  /** mit Auslegern am Grundrahmen (Deckenabstützung 3 m / 4 m) */
+  /** mit Auslegern am Grundrahmen (Deckenabstützung 300 cm / 400 cm) */
   ausleger: boolean;
   /** benötigter Bausatz laut Materialliste */
   bausatz: number;
@@ -31,16 +31,16 @@ export interface EgsRegel {
 
 /** Höhenbereiche in mm je Stiellänge und Spindelkombination (Tabellen „Minimale und maximale Höhen“, EGS 2019) */
 const HOEHEN: { stiel: number; bereiche: Record<Spindeln, [number, number]> }[] = [
-  // Deckenabstützung 2 m: Vertikalstiel 200
+  // Deckenabstützung 200 cm: Vertikalstiel 200
   { stiel: 2000, bereiche: { '40/40': [2080, 2520], '40/60': [2080, 2720], '60/60': [2080, 2920] } },
-  // Deckenabstützung 3 m / 4 m: Stiellängen 250 … 400 (für 350 mit 60/60 ist 4,22 m angegeben – so übernommen)
+  // Deckenabstützung 300 cm / 400 cm: Stiellängen 250 … 400 (für 350 mit 60/60 ist 422 cm angegeben – so übernommen)
   { stiel: 2500, bereiche: { '40/40': [2580, 3020], '40/60': [2580, 3220], '60/60': [2580, 3420] } },
   { stiel: 3000, bereiche: { '40/40': [3080, 3520], '40/60': [3080, 3720], '60/60': [3080, 3920] } },
   { stiel: 3500, bereiche: { '40/40': [3580, 4020], '40/60': [3580, 4220], '60/60': [3580, 4220] } },
   { stiel: 4000, bereiche: { '40/40': [4080, 4520], '40/60': [4080, 4720], '60/60': [4080, 4920] } },
 ];
 
-/** Vertikalstiele je Variante der Deckenabstützung 3 m / 4 m (Stückzahlen 100/150/200/300) und benötigter Bausatz */
+/** Vertikalstiele je Variante der Deckenabstützung 300 cm / 400 cm (Stückzahlen 100/150/200/300) und benötigter Bausatz */
 const STIELE_4M: Record<number, { teile: [string, number][]; bausatz: number }> = {
   2500: { teile: [['Vertikalstiel 100', 4], ['Vertikalstiel 150', 4]], bausatz: 5 },
   3000: { teile: [['Vertikalstiel 300', 4]], bausatz: 5 },
@@ -65,13 +65,13 @@ export function egsRegel(h: number): EgsRegel | null {
       if (h < min - 1e-6 || h > max + 1e-6) continue;
       if (v.stiel === 2000) {
         return {
-          name: 'Deckenabstützung 2 m', stiel: 2000, spindeln: sp, min, max, ausleger: false, bausatz: 2,
+          name: 'Deckenabstützung 200 cm', stiel: 2000, spindeln: sp, min, max, ausleger: false, bausatz: 2,
           teile: [['Anfangsstück', 4], ...fussplatten(sp, false), ['Vertikalstiel 200', 4], ['Riegel 100', 8], ['Vertikaldiagonale 100 × H', 4]],
         };
       }
       const s = STIELE_4M[v.stiel]!;
       return {
-        name: `Deckenabstützung ${v.stiel >= 3500 ? '4 m' : '3 m'} (Stiellänge ${(v.stiel / 1000).toLocaleString('de-DE')} m)`,
+        name: `Deckenabstützung ${v.stiel >= 3500 ? '400 cm' : '300 cm'} (Stiellänge ${v.stiel / 10} cm)`,
         stiel: v.stiel, spindeln: sp, min, max, ausleger: true, bausatz: s.bausatz,
         teile: [
           ['Anfangsstück', 8], ...fussplatten(sp, true), ...s.teile,

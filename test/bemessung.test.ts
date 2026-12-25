@@ -20,7 +20,7 @@ describe('EC5-Grundlagen', () => {
     expect(kmod(1, 'staendig')).toBe(0.6);
   });
 
-  it('Knickbeiwert 10/10, 2,0 m (Handrechnung λ = 69,3; λrel = 1,175; kc = 0,562)', () => {
+  it('Knickbeiwert 10/10, 200 cm (Handrechnung λ = 69,3; λrel = 1,175; kc = 0,562)', () => {
     const k = knick(C24, 2000, 100 / Math.sqrt(12));
     expect(k.lambda).toBeCloseTo(69.28, 1);
     expect(k.lambdaRel).toBeCloseTo(1.175, 2);
@@ -99,7 +99,7 @@ describe('Lasten', () => {
     expect(qp(2, 26)).toBeNull();
   });
 
-  it('Wandlast: 10 m × 0,365 m × 25 kN/m³; 10 cm Schiefstellung', () => {
+  it('Wandlast: 1000 cm × 36,5 cm × 25 kN/m³; 10 cm Schiefstellung', () => {
     const w = wandlast({ hoehe: 10000, dicke: 365, wichte: 25, auslenkung: 100, mindestProzent: 2, windzone: 2, gebaeudehoeheM: 10, cp: 'gebaeude' });
     expect(w.gewicht).toBeCloseTo(91.25, 6);
     expect(w.mSchief).toBeCloseTo(91.25 * 0.05, 6);
@@ -159,7 +159,7 @@ describe('Strebstütze', () => {
     for (const n of r.nachweise.filter((x) => x.art === 'EC5')) expect(n.ed, n.titel).toBeLessThanOrEqual(n.rd * 1.0000001);
   });
 
-  it('Bockabstand ≤ Handbuchtabelle 1,0 m bei 1-fachem Bock', () => {
+  it('Bockabstand ≤ Handbuchtabelle 100 cm bei 1-fachem Bock', () => {
     const r = berechneStrebe(strebeBasis);
     const g = r.nachweise.find((n) => n.titel.startsWith('Bockabstand'))!;
     expect(g.ed).toBeLessThanOrEqual(1000);
@@ -181,7 +181,7 @@ describe('Lotrechte Abstützung', () => {
 });
 
 describe('Spreize / Sprengwerk und schräge Decke liefern nachweisbare Ergebnisse', () => {
-  it('Sprengwerk 6 m', () => {
+  it('Sprengwerk 600 cm', () => {
     const r = berechneSpreize({ wand: { hoehe: 9000, dicke: 365, wichte: 25, auslenkung: 30, mindestProzent: 2, windzone: 2, gebaeudehoeheM: 9, cp: 'freistehend' }, abstand: 6000, breite: 6000, hoehe: 5000, bauform: 'sprengwerk', versatz: 1000, winkel: 40, achsabstand: 2000, holz: 'C24', nkl: 2, kled: 'mittel', spreiz: { b: 200, h: 200 }, strebe: { b: 120, h: 120 }, streich: { b: 240, t: 80 }, bolzenD: 20, verschwertet: true });
     expect(r.nachweise.length).toBeGreaterThan(4);
     expect(r.zeichnungen[0]!.svg.startsWith('<svg')).toBe(true);
@@ -210,32 +210,32 @@ describe('Skizzen mit Schnittwinkeln (Issue #10)', () => {
 });
 
 describe('EGS-Türme nach Ausbildungshandbuch EGS 2019 (Issue #11)', () => {
-  it('20 kN je Stiel, Regelausführung nach Systemhöhe, über 4,92 m nur modulare Erweiterung', async () => {
+  it('20 kN je Stiel, Regelausführung nach Systemhöhe, über 492 cm nur modulare Erweiterung', async () => {
     const { egsRegel } = await import('../src/bemessung/egs');
-    expect(egsRegel(2500)).toMatchObject({ name: 'Deckenabstützung 2 m', spindeln: '40/40' });
+    expect(egsRegel(2500)).toMatchObject({ name: 'Deckenabstützung 200 cm', spindeln: '40/40' });
     expect(egsRegel(2900)).toMatchObject({ stiel: 2000, spindeln: '60/60' });
     expect(egsRegel(3000)).toMatchObject({ stiel: 2500, spindeln: '40/40', ausleger: true });
     expect(egsRegel(4900)).toMatchObject({ stiel: 4000, spindeln: '60/60' });
     expect(egsRegel(4950)).toBeNull();
     expect(egsRegel(2000)).toBeNull();
-    // Materialliste 4,0 m mit Gewindefußplatten 40/60 wie in der Tabelle: 8 × 40, 4 × 60, 12 Riegel 100
-    // kürzere Stiele werden bevorzugt: 4,10 m mit Stiellänge 3,5 m und Fußplatten 40/60
+    // Materialliste 400 cm mit Gewindefußplatten 40/60 wie in der Tabelle: 8 × 40, 4 × 60, 12 Riegel 100
+    // kürzere Stiele werden bevorzugt: 410 cm mit Stiellänge 350 cm und Fußplatten 40/60
     expect(egsRegel(4100)).toMatchObject({ stiel: 3500, spindeln: '40/60' });
     const r2 = egsRegel(4600)!;
     expect(Object.fromEntries(r2.teile)).toMatchObject({ 'Gewindefußplatte 40 cm': 8, 'Gewindefußplatte 60 cm': 4, 'Riegel 100': 12, 'Vertikalstiel 200': 4 });
 
-    const w = { ...standardwerte('decke'), system: 'egs', lichteHoehe: 3.3 };
+    const w = { ...standardwerte('decke'), system: 'egs', lichteHoehe: 330 };
     const e = rechne('decke', w).ergebnis;
     const turm = e.nachweise[0]!;
     expect(turm.rd).toBe(80000);
     expect(e.hinweise.some((h) => h.text.includes('Ausleger'))).toBe(true);
-    const hoch = rechne('decke', { ...w, lichteHoehe: 6.5 }).ergebnis;
+    const hoch = rechne('decke', { ...w, lichteHoehe: 650 }).ergebnis;
     expect(hoch.hinweise.some((h) => h.stufe === 'warnung' && h.text.includes('keine Regelausführung'))).toBe(true);
   });
 });
 
 describe('EGS-Wandabstützung und Schnellabstützung PKW (Issue #12)', () => {
-  it('Grundvariante 4 × 2 m entspricht der Materialliste des Handbuchs', async () => {
+  it('Grundvariante 400 × 200 cm entspricht der Materialliste des Handbuchs', async () => {
     const { egsWandTeile } = await import('../src/bemessung/egswand');
     const t = egsWandTeile('egs42', 3);
     const n = (name: string) => t.find((x) => x[0].startsWith(name))?.[1];
@@ -249,11 +249,11 @@ describe('EGS-Wandabstützung und Schnellabstützung PKW (Issue #12)', () => {
     expect(n('Vertikalstiel 300')).toBe(1);
   });
   it('Wandabstützung: Grenzwerte, Ballast und Verschiebesicherung', () => {
-    const w = { ...standardwerte('wand'), wandSystem: 'egs42', wandHoehe: 4.5 };
+    const w = { ...standardwerte('wand'), wandSystem: 'egs42', wandHoehe: 450 };
     const r = rechne('wand', w).ergebnis;
     expect(r.hinweise.some((h) => h.stufe === 'fehler')).toBe(false);
     expect(r.kennwerte.some((k) => k.name.startsWith('Ballast'))).toBe(true);
-    const klein = rechne('wand', { ...w, wandSystem: 'egs21', wandHoehe: 6 }).ergebnis;
+    const klein = rechne('wand', { ...w, wandSystem: 'egs21', wandHoehe: 600 }).ergebnis;
     expect(klein.hinweise.some((h) => h.stufe === 'fehler')).toBe(true);
   });
   it('PKW: 10 kN je Abstützung, Gewichte aus der EGS-Tabelle', () => {
@@ -271,7 +271,7 @@ describe('EGS-Skizzen mit Teilen (Issue #13)', () => {
       const r = rechne('wand', { ...standardwerte('wand'), wandSystem: sys }).ergebnis;
       expect(titel(r)).toEqual(['Seitenansicht', 'Vorderansicht', 'Draufsicht']);
     }
-    const t = rechne('decke', { ...standardwerte('decke'), system: 'egs', lichteHoehe: 4.3 }).ergebnis;
+    const t = rechne('decke', { ...standardwerte('decke'), system: 'egs', lichteHoehe: 430 }).ergebnis;
     expect(titel(t)).toEqual(['Grundriss', 'Seitenansicht', 'Vorderansicht', 'Draufsicht']);
     const p = rechne('pkw', standardwerte('pkw')).ergebnis;
     expect(titel(p)).toEqual(['Seitenansicht', 'Vorderansicht', 'Draufsicht']);
@@ -304,31 +304,31 @@ describe('Drei Ansichten für alle Holzabstützungen (Issue #14)', () => {
 describe('Spindelstütze TITAN HV (Issue #15)', () => {
   it('Tabellenwerte: nächsthöhere Auszugshöhe, Spindellage, Iflonscheibe', async () => {
     const { titanEinzel, titanZusammen, titanTurm } = await import('../src/bemessung/titanhv');
-    expect(titanEinzel(2300, 'unten', 'stahl')!.zul).toBe(64.4); // Zeile 2,35 m
+    expect(titanEinzel(2300, 'unten', 'stahl')!.zul).toBe(64.4); // Zeile 235 cm
     expect(titanEinzel(2300, 'unbekannt', 'stahl')!.zul).toBe(42.3);
     expect(titanEinzel(1800, 'unten', 'iflon')!.zul).toBe(40);
     expect(titanEinzel(3000, 'unbekannt', 'stahl')!.name).toContain('Maxi'); // 53,6 > 23,9
     expect(titanEinzel(1700, 'unten', 'stahl')).toBeNull();
-    expect(titanZusammen(4600, 'stahl')!.zul).toBe(20.4); // Zeile 4,70 m
+    expect(titanZusammen(4600, 'stahl')!.zul).toBe(20.4); // Zeile 470 cm
     expect(titanZusammen(4600, 'stahl')!.teile[0]!.name).toContain('Maxi');
     expect(titanTurm(6100, 'stahl', 1250)!.zul).toBe(35);
     expect(titanTurm(3400, 'stahl', 1250)).toBeNull();
   });
   it('Decke: Joche mit TITAN HV, Turm und Fehler außerhalb der Tabellen', () => {
     const w = { ...standardwerte('decke'), system: 'titan' };
-    const r = rechne('decke', { ...w, lichteHoehe: 2.6 }).ergebnis;
+    const r = rechne('decke', { ...w, lichteHoehe: 260 }).ergebnis;
     expect(r.nachweise.some((n) => n.titel.includes('TITAN HV') && n.art === 'HB')).toBe(true);
     expect(r.material.some((m) => m.querschnitt === 'TITAN')).toBe(true);
-    const t = rechne('decke', { ...w, lichteHoehe: 5, titanAusf: 'turm' }).ergebnis;
+    const t = rechne('decke', { ...w, lichteHoehe: 500, titanAusf: 'turm' }).ergebnis;
     expect(t.titel).toContain('Türme');
     expect(t.zeichnungen.map((z) => z.titel.split(' ')[0])).toEqual(['Grundriss', 'Seitenansicht', 'Vorderansicht', 'Draufsicht']);
-    expect(rechne('decke', { ...w, lichteHoehe: 1.6 }).ergebnis.hinweise.some((h) => h.stufe === 'fehler')).toBe(true);
+    expect(rechne('decke', { ...w, lichteHoehe: 160 }).ergebnis.hinweise.some((h) => h.stufe === 'fehler')).toBe(true);
   });
   it('schräge Decke: Stempel aus TITAN HV je Länge', () => {
-    const r = rechne('schraeg', { ...standardwerte('schraeg'), stempelSystem: 'titan', hoeheUnten: 2.3 }).ergebnis;
+    const r = rechne('schraeg', { ...standardwerte('schraeg'), stempelSystem: 'titan', hoeheUnten: 230 }).ergebnis;
     expect(r.hinweise.some((h) => h.stufe === 'fehler')).toBe(false);
     expect(r.material.filter((m) => m.querschnitt === 'TITAN').length).toBeGreaterThan(0);
-    const zu = rechne('schraeg', { ...standardwerte('schraeg'), stempelSystem: 'titan', hoeheUnten: 0.8 }).ergebnis;
+    const zu = rechne('schraeg', { ...standardwerte('schraeg'), stempelSystem: 'titan', hoeheUnten: 80 }).ergebnis;
     expect(zu.hinweise.some((h) => h.stufe === 'fehler')).toBe(true);
   });
 });
@@ -348,12 +348,12 @@ describe('Weitere Bauformen und Details (Issues #10, #16–#18)', () => {
   });
 
   it('Sonderform begrenzt die Höhe auf 1 × kürzeste Seite', () => {
-    const e = r('kreuz', { sonderform: true, hoehe: 2.5 });
+    const e = r('kreuz', { sonderform: true, hoehe: 250 });
     expect(ok(e)).toBe(false);
   });
 
   it('einfache Strebstütze mit Erdwiderlager: eine Strebe, Erdpressung, keine Treiblade', () => {
-    const e = r('wand', { fussArt: 'erde', h2: 3, h3: 0 });
+    const e = r('wand', { fussArt: 'erde', h2: 300, h3: 0 });
     expect(e.titel).toContain('Erdwiderlager');
     expect(e.nachweise.some((n) => n.titel.includes('Erdwiderlager'))).toBe(true);
     expect(e.material.some((m) => m.pos === 'WL')).toBe(true);
@@ -375,11 +375,11 @@ describe('Weitere Bauformen und Details (Issues #10, #16–#18)', () => {
   });
 
   it('Issue #10: kein Stempel der schrägen Decke ragt über den Streichbalken hinaus', () => {
-    const w = { ...standardwerte('schraeg'), laenge: 2.4 } as Record<string, number | string | boolean>;
+    const w = { ...standardwerte('schraeg'), laenge: 240 } as Record<string, number | string | boolean>;
     const b = Number(w.stempelB) * 10, h = Number(w.streichH) * 10, be = (Number(w.neigung) * Math.PI) / 180;
     // lotrecht: Stempel (waagerechte Lage der Achse) ganz unter der Unterkante des Streichbalkens (von h·sinβ bis L·cosβ + h·sinβ)
     const lot = rechne('schraeg', { ...w, methode: 'lotrecht' } as never).ergebnis;
-    const xs = lot.zuschnitt.map((z) => /Lage: ([\d,]+) m/.exec(z)?.[1]).filter(Boolean).map((x) => Number(x!.replace(',', '.')) * 1000);
+    const xs = lot.zuschnitt.map((z) => /Lage: ([\d,]+) cm/.exec(z)?.[1]).filter(Boolean).map((x) => Number(x!.replace(',', '.')) * 10);
     expect(xs.length).toBeGreaterThan(1);
     for (const x of xs) {
       expect(x - b / 2).toBeGreaterThanOrEqual(h * Math.sin(be) - 10);
@@ -387,17 +387,17 @@ describe('Weitere Bauformen und Details (Issues #10, #16–#18)', () => {
     }
     // rechtwinklig: Stempel ganz auf der Länge des Streichbalkens
     const rw = rechne('schraeg', { ...w, methode: 'rechtwinklig' } as never).ergebnis;
-    const ss = rw.material.map((m) => /Plattenmaß ([\d,]+) m/.exec(m.bezeichnung)?.[1]).filter(Boolean).map((x) => Number(x!.replace(',', '.')) * 1000);
+    const ss = rw.material.map((m) => /Plattenmaß ([\d,]+) cm/.exec(m.bezeichnung)?.[1]).filter(Boolean).map((x) => Number(x!.replace(',', '.')) * 10);
     expect(ss.length).toBeGreaterThan(1);
     for (const x of ss) { expect(x - b / 2).toBeGreaterThanOrEqual(-10); expect(x + b / 2).toBeLessThanOrEqual(2410); }
   });
 
   it('Einzelstütze: ganze Last auf einem Stempel, Unterzug als Kragarm', () => {
-    const e = r('decke', { einzel: true, laenge: 1.6, breite: 1.2 });
+    const e = r('decke', { einzel: true, laenge: 160, breite: 120 });
     expect(e.titel).toContain('Einzelstütze');
     expect(e.werte?.stuetzen).toBe(1);
     expect(e.nachweise.some((n) => n.titel.includes('Kragarm'))).toBe(true);
-    expect(r('decke', { einzel: true, nachbeben: true, laenge: 1.6, breite: 1.2 }).hinweise.some((h) => h.stufe === 'fehler')).toBe(true);
+    expect(r('decke', { einzel: true, nachbeben: true, laenge: 160, breite: 120 }).hinweise.some((h) => h.stufe === 'fehler')).toBe(true);
   });
 
   it('Keile und Verbindungen: 50-mm-Keile nebeneinander, Lochband statt Bauklammer', () => {
@@ -407,7 +407,7 @@ describe('Weitere Bauformen und Details (Issues #10, #16–#18)', () => {
   });
 
   it('Fenster- und Türsicherung: Rahmenmaße, kein Lastnachweis, drei Ansichten', () => {
-    const e = r('oeffnung', { oeBreite: 1.0, oeHoehe: 1.2, oeHolzB: 10, oeHolzH: 10, oeKeil: 5 });
+    const e = r('oeffnung', { oeBreite: 100, oeHoehe: 120, oeHolzB: 10, oeHolzH: 10, oeKeil: 5 });
     expect(ok(e)).toBe(true);
     expect(e.nachweise.every((n) => n.art === 'Geometrie')).toBe(true);
     expect(e.material.find((m) => m.pos === 'PF')!.laenge).toBe(1200 - 200 - 50);

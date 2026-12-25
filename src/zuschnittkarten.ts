@@ -2,7 +2,7 @@
 // Inhalt: dieselben Werte wie Zuschnitt und Bohrungen der Bemessung (Ergebnis.teile), dazu Rohlänge aus dem Schnittplan.
 // Holzpositionen ohne eigenen Eintrag erhalten eine einfache Karte (Länge, Querschnitt, Anzahl, Bemerkung).
 
-import { cm, type Ergebnis, type Teilkarte } from './bemessung/typen';
+import { cm, m as laengeCm, type Ergebnis, type Teilkarte } from './bemessung/typen';
 import { FARBE, Skizze } from './bemessung/zeichnung';
 import { holzQuerschnitt } from './gewicht';
 import type { Schnittplan } from './schnitt';
@@ -16,9 +16,9 @@ export interface Karte extends Teilkarte {
   svg: string;
 }
 
-const m = (mm: number, st = 2): string => `${(mm / 1000).toLocaleString('de-DE', { minimumFractionDigits: st, maximumFractionDigits: st })} m`;
+const m = (mm: number, st = 2): string => laengeCm(mm, st);
 
-/** Herkunft der Rohhölzer einer Position, z. B. „4 × aus 6,00 m (Lager)“ */
+/** Herkunft der Rohhölzer einer Position, z. B. „4 × aus 600 cm (Lager)“ */
 export function rohlaenge(pos: string, plaene: Schnittplan[]): string {
   const z = new Map<string, number>();
   let fehlt = 0;

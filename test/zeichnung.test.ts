@@ -17,7 +17,7 @@ describe('Texte und Maße in den Skizzen gut lesbar (Issue #20)', () => {
   it('Maßzahl steht neben der Maßlinie, nicht darauf', () => {
     const s = new Skizze();
     s.rect(0, 0, 2000, 1000);
-    s.mass(0, 0, 2000, 0, -300, '2,00 m');
+    s.mass(0, 0, 2000, 0, -300, '200 cm');
     const [t] = texte(s.svg());
     // Maßlinie bei y = -300 (SVG: +300); Textmitte mindestens eine halbe Schrifthöhe darunter
     expect(t!.y - 300).toBeGreaterThanOrEqual(0.5 * t!.fs);
@@ -26,7 +26,7 @@ describe('Texte und Maße in den Skizzen gut lesbar (Issue #20)', () => {
   it('Beschriftung weicht einer Maßzahl aus', () => {
     const s = new Skizze();
     s.rect(0, 0, 4000, 2600, '#eee');
-    s.mass(-300, 0, -300, 2600, 350, 'lichte Höhe 2,60 m');
+    s.mass(-300, 0, -300, 2600, 350, 'lichte Höhe 260 cm');
     s.hinweis(1000, 1000, 'Verschwertung (Bohle, je Kreuzung 3 Schrauben)', -700, 1300);
     const [masz, hinweis] = texte(s.svg());
     expect(masz!.gedreht).toBe(true);
