@@ -6,8 +6,10 @@
 // Stahl: 7850 kg/m³ (DIN EN 1991-1-1, Tab. A.4: 77–78,5 kN/m³). Bolzen als Vollzylinder mit Nenndurchmesser,
 //       Scheiben als Platten mit den angegebenen Maßen. Muttern, Keile, Lochband, Schrauben und Schalungsstützen sind nicht erfasst;
 //       EGS-Teile mit Richtwerten aus EGS_GEWICHTE.
+//       Teile der Spindelstütze TITAN HV nach Herstellerangabe (TITAN_GEWICHTE, Ischebeck 07/2013).
 // Rundschlingen: DIN EN 1492-2, Kennfarben und Tragfähigkeiten nach DGUV/BG BAU h 905.
 import type { Baugruppe, Ergebnis, Position } from './bemessung/typen';
+import { TITAN_GEWICHTE } from './bemessung/titanhv';
 import { HOELZER, type HolzId, type Nkl } from './bemessung/material';
 
 export const STAHL_KG_M3 = 7850;
@@ -65,6 +67,7 @@ export function egsGewicht(bezeichnung: string): number | null {
 /** Einzelgewicht einer Position in kg; null = nicht erfasst */
 export function einzelgewicht(p: Position, dichteHolz: number): number | null {
   if (p.querschnitt === 'EGS') return egsGewicht(p.bezeichnung);
+  if (p.querschnitt === 'TITAN') return TITAN_GEWICHTE[p.bezeichnung] ?? null;
   if (p.laenge <= 0) return null;
   const hq = holzQuerschnitt(p.querschnitt);
   if (hq) return (hq[0] / 1000) * (hq[1] / 1000) * (p.laenge / 1000) * dichteHolz;

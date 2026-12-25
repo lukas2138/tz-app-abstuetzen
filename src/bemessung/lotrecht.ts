@@ -7,8 +7,9 @@ import { HOELZER, kmod as kmodF, type HolzId, type Kled, type Nkl } from './mate
 import { cm, kN, last, m, zahl, type Teilkarte, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
 import { FARBE, Skizze } from './zeichnung';
 import { EGS_MASS, EGS_VERMERK, EgsZeichner } from './egsteile';
+import { TITAN_QUELLE, TITAN_RAHMEN_HOEHE, titanStuetze, titanTurm, type TitanAusfuehrung, type TitanScheibe, type TitanSpindel } from './titanhv';
 
-export type LotrechtSystem = 'holz' | 'schalung' | 'egs';
+export type LotrechtSystem = 'holz' | 'schalung' | 'egs' | 'titan';
 
 export interface LotrechtEingabe {
   system: LotrechtSystem;
@@ -39,6 +40,8 @@ export interface LotrechtEingabe {
   schalungZul: number;
   /** EGS: Unterlegholz unten + Kantholz/Bohle oben zusammen, mm (Issue #11) */
   egsHolz?: number;
+  /** Spindelstütze TITAN HV (Issue #15) */
+  titan?: { ausf: TitanAusfuehrung; spindel: TitanSpindel; scheibe: TitanScheibe; achsmass: number; holz: number };
   /** feste Aufteilung (Last unbekannt): Stützen je Joch; bei EGS > 0 = Turmraster nur aus dem Abstand */
   fest?: number;
 }
@@ -53,6 +56,7 @@ interface Feld {
 
 export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
   if (e.system === 'egs') return berechneEgs(e);
+  if (e.system === 'titan' && e.titan?.ausf === 'turm') return berechneTitanTurm(e);
   const holz = HOELZER[e.holz];
   const km = kmodF(e.nkl, e.kled);
   const hinweise: Hinweis[] = [];
@@ -62,6 +66,11 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
   const stempelLaenge = e.lichteHoehe - e.unterzug.h - e.schwelle.h - (istHolz ? e.keilmass : 0);
   if (stempelLaenge < 300) {
     return fehlerErgebnis('Lotrechte Abstützung', 'Die lichte Höhe ist zu klein für Unterzug, Schwelle und Stütze.');
+  }
+  const ti = e.titan ?? { ausf: 'auto', spindel: 'unbekannt', scheibe: 'stahl', achsmass: 1250, holz: 0 };
+  const tw = e.system === 'titan' ? titanStuetze(stempelLaenge, ti.ausf, ti.spindel, ti.scheibe) : null;
+  if (e.system === 'titan' && !tw) {
+    return fehlerErgebnis('Lotrechte Abstützung – Spindelstützen TITAN HV', `Auszugshöhe ${m(stempelLaenge)} (lichte Höhe − Unterzug − Schwelle) liegt außerhalb der Tabellen für die gewählte Ausführung (Einzelstütze 1,75–4,25 m, zusammengesetzt 3,50–6,10 m). Hölzer anpassen oder andere Ausführung wählen.`);
   }
   const bp = e.stempel.b; // Stützenmaß in Jochrichtung
   const bq = e.stempel.art === 'rund' ? e.stempel.b : e.stempel.h; // quer dazu
@@ -93,6 +102,8 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
       if (hbZul !== null) {
         nw.push({ titel: `Stütze ${qsText(e.stempel)} – Handbuchtabelle${nass ? ' (×2/3, feuchtes Holz)' : ''}`, ed: NkStuetze, rd: hbZul, einheit: 'N', art: 'HB', quelle: 'Praxishandbuch S. 120/121 (zul. Last bei nächstgrößerer Tabellenhöhe)' });
       }
+    } else if (tw) {
+      nw.push({ titel: `${tw.name} – zulässige Last (Gebrauchslast)`, ed: NkStuetze, rd: tw.zul * 1000, einheit: 'N', art: 'HB', quelle: `${TITAN_QUELLE}, S. 12–13 (nächsthöhere Auszugshöhe)`, detail: `${tw.detail}${ti.scheibe === 'iflon' ? '; Iflonscheibe: höchstens 40 kN' : ''}` });
     } else {
       nw.push({ titel: 'Schalungsstütze – zulässige Last (Gebrauchslast)', ed: NkStuetze, rd: e.schalungZul * 1000, einheit: 'N', art: 'HB', quelle: 'EN 1065 / Praxishandbuch S. 83 bzw. Herstellerangabe' });
     }
@@ -165,6 +176,10 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
     hinweise.push({ stufe: 'fehler', text: `Bodenpressung zu hoch: je Stütze Lastverteilplatte von mindestens ${cm(Math.ceil(s / 50) * 50)} × ${cm(Math.ceil(s / 50) * 50)} (kreuzweise Bohlen/Kanthölzer) unter der Schwelle anordnen.` });
   }
   hinweise.push({ stufe: 'info', text: `Aussteifung: Horizontalkraft je Joch nach FEMA US&R ${hProzent} % der Vertikallast (Mindestwert ${e.nachbeben ? 'bei Nachbeben' : 'ohne Nachbeben'}) = ${kN(hLat)}. Verschwertung mit zwei gekreuzten Bohlen über alle Stempel, je Anschluss mind. 3 Schrauben/Nägel, Länge ≥ 3 × Bohlendicke (Handbuch S. 41).` });
+  if (tw) {
+    hinweise.push({ stufe: 'info', text: `${tw.name}: zulässige Last ${zahl(tw.zul, 1)} kN bei ${zahl(tw.tabH, 2)} m Auszugshöhe (Herstellertabelle, Gebrauchslast)${ti.scheibe === 'iflon' ? ', mit Iflonscheibe auf 40 kN begrenzt' : ''}. Querdruck in Unterzug und Schwelle mit dem eingegebenen Maß „Stempel / Stützenkopfplatte“ – auf die Plattengröße der Stütze setzen (in der Herstellerbroschüre nicht angegeben).` });
+    if (ti.spindel === 'unbekannt' && tw.teile.length === 1) hinweise.push({ stufe: 'info', text: 'Lage der Spindel unbekannt: angesetzt ist der kleinere Tabellenwert von „Spindel oben“ und „Spindel unten“.' });
+  }
   hinweise.push({ stufe: 'info', text: 'Abgehängte Decken öffnen und die Stütze an die tragende Decke setzen; bei Holzbalkendecken Unterzug quer zu den Balken legen, Füllungen nicht belasten (Handbuch S. 23/24).' });
 
   // ---------- Material ----------
@@ -174,6 +189,8 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
   const bohlenLaenge = Math.ceil((Math.hypot(e.laenge, stempelLaenge) + 300) / 100) * 100;
   if (istHolz) {
     mat.push({ pos: 'S', bezeichnung: 'Stempel (Stütze)', querschnitt: qsText(e.stempel), laenge: Math.round(stempelLaenge), anzahl: nGesamt, bemerkung: 'beide Enden rechtwinklig, vollflächig' });
+  } else if (tw) {
+    tw.teile.forEach((t, i) => mat.push({ pos: `S${i + 1}`, bezeichnung: t.name, querschnitt: 'TITAN', laenge: i === 0 ? Math.round(stempelLaenge) : 0, anzahl: t.anzahl * nGesamt, ...(i === 0 ? { bemerkung: `Auszugshöhe ${m(stempelLaenge, 3)} einstellen (Feineinstellung mit der Wirbelmutter)` } : {}) }));
   } else {
     mat.push({ pos: 'S', bezeichnung: `Schalungsstütze EN 1065 (zul. ${zahl(e.schalungZul, 0)} kN)`, querschnitt: '–', laenge: Math.round(stempelLaenge), anzahl: nGesamt, bemerkung: 'Auszugslänge = angegebene Länge, mit Steckbügel und Drehspindel einstellen' });
   }
@@ -189,6 +206,8 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
     mat.push({ pos: 'Sr', bezeichnung: 'Holzbauschraube ≥ 140 mm (Torx/AW)', querschnitt: 'Ø ≥ 6 mm', laenge: 0, anzahl: 2 * nJ * feld.n * 3 });
   } else if (e.system === 'schalung') {
     mat.push({ pos: 'V', bezeichnung: 'Verschwertungsbrett mit Verschwertungsklammern', querschnitt: '3/15 cm', laenge: bohlenLaenge, anzahl: 2 * nJ });
+  } else if (tw && feld.n >= 2) {
+    mat.push({ pos: 'V', bezeichnung: 'Aussteifung: Gerüstrohr Ø 48 mm, gekreuzt, mit Halbkupplungen an den Alu-Außenrohren', querschnitt: 'Ø 48,3', laenge: bohlenLaenge, anzahl: 2 * nJ, bemerkung: `Halbkupplungen: ${2 * nJ * feld.n} Stück` });
   }
   if (nJ >= 2) {
     const quer = Math.ceil((Math.hypot(e.jochabstand, stempelLaenge) + 300) / 100) * 100;
@@ -231,7 +250,15 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
         ...(nJ >= 2 ? ['Joche untereinander quer verschwerten (Raumfachwerk).'] : []),
         'Keile und Verbindungen regelmäßig kontrollieren und nachziehen (Schwinden des Holzes, Handbuch S. 26).',
       ]
-    : [
+    : tw
+      ? [
+          'Gefahrenbereich absperren, Rückzugsweg festlegen.',
+          `Stützen am Boden auf die Auszugshöhe ${m(stempelLaenge, 3)} voreinstellen${tw.teile.length > 1 ? ` und zusammensetzen (${tw.name}; höchstens ein Stoß in der Höhe, Kopfplatten mit zwei Aufstock-Klammern HV bzw. Zusatzspindel mit zwei Spindelhalterungen sichern)` : ''}.`,
+          'Schwelle auslegen, Stützen mit dem Unterzug aufstellen und mit der Wirbelmutter unter das Bauteil spindeln (Feineinstellung auch unter Last möglich).',
+          'Stützen mit Gerüstrohren und Halbkupplungen an der Stützennut gekreuzt aussteifen; Kopf- und Fußplatten über das Lochraster gegen Verrutschen sichern.',
+          'Spannung regelmäßig prüfen und mit der Wirbelmutter nachstellen.',
+        ]
+      : [
         'Gefahrenbereich absperren, Rückzugsweg festlegen.',
         'Schwelle auslegen, Schalungsstützen mit befestigtem Unterzug aufstellen.',
         'Innenrohr bis unter das Bauteil ausfahren, Steckbügel einstecken, mit der Drehspindel spannen.',
@@ -246,7 +273,7 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
   ];
 
   return {
-    titel: istHolz ? 'Lotrechte Abstützung – Holzstützen / Schwelljoch' : 'Lotrechte Abstützung – Schalungsstützen',
+    titel: istHolz ? 'Lotrechte Abstützung – Holzstützen / Schwelljoch' : tw ? 'Lotrechte Abstützung – Spindelstützen TITAN HV' : 'Lotrechte Abstützung – Schalungsstützen',
     kennwerte: [
       { name: 'Flächenlast g_k / q_k', wert: `${last(e.last.gk, 'kN/m²')} / ${last(e.last.qk, 'kN/m²')}` },
       { name: 'Bemessungslast 1,35 g_k + 1,5 q_k', wert: last(e.last.ed, 'kN/m²') },
@@ -254,6 +281,7 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
       { name: 'Stützen je Joch', wert: `${feld.n} (Achsabstand ${m(feld.a)})` },
       { name: 'Stützen gesamt', wert: String(nGesamt) },
       { name: `${istHolz ? 'Stempel' : 'Stützen'}länge`, wert: m(stempelLaenge, 3) },
+      ...(tw ? [{ name: 'Spindelstütze', wert: `${tw.name}, zulässig ${zahl(tw.zul, 1)} kN` }] : []),
       { name: 'Last je Stütze (Bemessung / Gebrauch)', wert: `${kN(feld.NdStuetze)} / ${kN(feld.NkStuetze)}` },
       { name: 'kmod / Holz', wert: `${zahl(km)} / ${holz.id}` },
     ],
@@ -446,6 +474,118 @@ function zeichneEgsTurmOben(B: number, ausleger: boolean, pos: (n: string) => st
   if (ausleger) s.mass(-2000, -400, 0, -400, -200, m(2000, 0));
   s.text(ausleger ? B + 2300 : B + 500, ausleger ? -2900 : -700, EGS_VERMERK, { anker: 'end', groesse: 0.7 });
   return s.svg(0.06);
+}
+
+/** 4-stielige Türme aus Spindelstützen TITAN HV mit Alu-Aussteifungsrahmen (Issue #15) */
+function berechneTitanTurm(e: LotrechtEingabe): Ergebnis {
+  const ti = e.titan!;
+  const hinweise: Hinweis[] = [];
+  const H = e.lichteHoehe - ti.holz; // Auszugshöhe der Stiele
+  const tw = titanTurm(H, ti.scheibe, ti.achsmass);
+  if (!tw) return fehlerErgebnis('Lotrechte Abstützung – Türme TITAN HV', `Auszugshöhe ${m(H)} (lichte Höhe − Hölzer) liegt außerhalb der Turmtabelle (3,50–6,10 m). Darunter Einzelstützen verwenden.`);
+  const turmKn = 4 * tw.zul;
+  const flaeche = (e.laenge / 1000) * (e.breite / 1000);
+  const lastK = e.last.ek * flaeche; // kN
+  // Türme der Breite a, lichter Abstand zwischen den Türmen höchstens der Joch-/Turmabstand
+  const aT = ti.achsmass;
+  const nx = Math.max(1, Math.ceil((e.laenge + e.jochabstand) / (aT + e.jochabstand) - 1e-9));
+  const ny = Math.max(1, Math.ceil((e.breite + e.jochabstand) / (aT + e.jochabstand) - 1e-9));
+  let nT = e.fest ? nx * ny : Math.max(nx * ny, Math.ceil(lastK / turmKn));
+  let gx = nx;
+  let gy = ny;
+  while (gx * gy < nT) {
+    if (e.laenge / gx >= e.breite / gy) gx++;
+    else gy++;
+  }
+  nT = gx * gy;
+  const jeStiel = (lastK / nT / 4) * 1000; // N
+  const a = ti.achsmass;
+  const nachweise: Nachweis[] = [
+    { titel: `Turm TITAN HV – Last je Stiel (Gebrauchslast)`, ed: jeStiel, rd: tw.zul * 1000, einheit: 'N', art: 'HB', quelle: `${TITAN_QUELLE}, S. 13 (4-stieliger Turm, mind. ein Rahmen in der Höhe)`, detail: `${tw.detail}${ti.scheibe === 'iflon' ? '; Iflonscheibe: höchstens 40 kN' : ''}` },
+  ];
+  hinweise.push({ stufe: 'info', text: `Je Turmseite ein Alu-Aussteifungsrahmen (Rahmenhöhe ${cm(TITAN_RAHMEN_HOEHE)}); der Hersteller empfiehlt für bessere Stabilität zwei Rahmen in der Höhe. Stiele höchstens mit einem Stoß zusammensetzen.` });
+  hinweise.push({ stufe: 'info', text: `Unter jede Fußplatte eine Bohle, zwischen Kopfplatten und Decke Kantholz/Bohle (zusammen ${cm(ti.holz)} von der lichten Höhe abgezogen). Lastabtragung in den Untergrund gesondert beurteilen.` });
+  if (e.untergrund === 'beton') hinweise.push({ stufe: 'warnung', text: 'Stützkräfte bis ins Fundament ableiten (Stützenstellung in den darunterliegenden Geschossen wiederholen, Handbuch S. 25).' });
+  const mat: Position[] = [
+    { pos: 'T', bezeichnung: `${tw.name}`, querschnitt: '4 Stiele', laenge: Math.round(H), anzahl: nT, bemerkung: 'Auszugshöhe der Stiele' },
+    ...tw.teile.map((t, i): Position => ({ pos: `S${i + 1}`, bezeichnung: t.name, querschnitt: 'TITAN', laenge: 0, anzahl: t.anzahl * nT, bemerkung: `${t.anzahl} je Turm` })),
+    { pos: 'U', bezeichnung: 'Kantholz/Bohle zwischen Türmen und Decke', querschnitt: '12/12 cm', laenge: a + 500, anzahl: nT * 2 },
+    { pos: 'UB', bezeichnung: 'Bohle unter den Fußplatten', querschnitt: '–', laenge: 0, anzahl: 0, bemerkung: 'nach Bedarf, Fläche nach Untergrund' },
+  ];
+  return {
+    titel: 'Lotrechte Abstützung – Türme aus Spindelstützen TITAN HV',
+    kennwerte: [
+      { name: 'Abstützfläche', wert: `${zahl(flaeche, 1)} m²` },
+      { name: 'Gebrauchslast gesamt', wert: last(lastK, 'kN', 1) },
+      { name: 'Türme', wert: `${nT} (Raster ${gx} × ${gy})` },
+      { name: 'Last je Stiel', wert: `${kN(jeStiel)} (zulässig ${zahl(tw.zul, 1)} kN)` },
+      { name: 'Auszugshöhe (lichte Höhe − Hölzer)', wert: `${m(H)} = ${m(e.lichteHoehe)} − ${cm(ti.holz)}` },
+      { name: 'Turmgrundriss (Achsmaß Rahmen)', wert: `${m(a)} × ${m(a)}` },
+    ],
+    nachweise,
+    hinweise,
+    material: mat,
+    zuschnitt: ['Systemteile, kein Zuschnitt.'],
+    bohrungen: [],
+    montage: [
+      'Gefahrenbereich absperren, Rückzugsweg festlegen.',
+      `Stiele am Boden zusammensetzen (${tw.detail.split(',')[0]}) und auf ${m(H, 3)} voreinstellen.`,
+      'Je Turm vier Stiele mit vier Alu-Aussteifungsrahmen (je Seite einer) verbinden; Rahmen an der Stützennut befestigen.',
+      'Türme auf Bohlen stellen, ausrichten, Kantholz/Bohle auflegen und mit der Wirbelmutter unter die Decke spindeln.',
+      'Spannung regelmäßig prüfen und nachstellen.',
+    ],
+    werte: { tuerme: nT },
+    zeichnungen: [
+      { titel: 'Grundriss – Turmraster', svg: zeichneGrundriss(e.laenge, e.breite, gy, e.breite / gy, gx, gx > 1 ? (e.laenge - a) / (gx - 1) : 0, a) },
+      { titel: 'Seitenansicht Turm TITAN HV', svg: zeichneTitanTurm(e.lichteHoehe, ti.holz, H, a) },
+      { titel: 'Vorderansicht Turm TITAN HV', svg: zeichneTitanTurm(e.lichteHoehe, ti.holz, H, a) },
+      { titel: 'Draufsicht Turm TITAN HV', svg: zeichneTitanTurmOben(a) },
+    ],
+  };
+}
+
+/** Ansicht eines TITAN-HV-Turms (schematisch): zwei Stiele, Spindeln, Aussteifungsrahmen auf halber Höhe */
+function zeichneTitanTurm(lichte: number, holz: number, H: number, a: number): string {
+  const s = new Skizze(1.0);
+  const unten = Math.min(holz, 60);
+  const oben = Math.max(holz - unten, 0);
+  s.boden(-800, a + 800, 0);
+  s.rect(-800, lichte, a + 1600, 200, FARBE.wand, FARBE.wandRand);
+  if (oben > 0) s.rect(-200, unten + H, a + 400, oben, FARBE.holz2);
+  for (const x of [0, a]) {
+    s.rect(x - 250, 0, 500, unten, FARBE.holz);
+    s.rect(x - 75, unten, 150, 10, '#7d8792', FARBE.stahl);
+    s.rect(x - 20, unten + 10, 40, 350, '#aab2bb', FARBE.stahl); // Fußspindel (schematisch)
+    s.rect(x - 38, unten + 360, 76, H - 720, '#dfe3e8', FARBE.stahl); // Alu-Außenrohr (schematisch)
+    s.rect(x - 20, unten + H - 360, 40, 350, '#aab2bb', FARBE.stahl);
+    s.rect(x - 75, unten + H - 10, 150, 10, '#7d8792', FARBE.stahl);
+  }
+  const zR = unten + H / 2 - TITAN_RAHMEN_HOEHE / 2;
+  s.rect(40, zR, a - 80, TITAN_RAHMEN_HOEHE, 'none', FARBE.stahl);
+  s.linie(40, zR, a / 2, zR + TITAN_RAHMEN_HOEHE, FARBE.stahl, 1.2);
+  s.linie(a / 2, zR + TITAN_RAHMEN_HOEHE, a - 40, zR, FARBE.stahl, 1.2);
+  s.text(a / 2, zR - 150, 'Alu-Aussteifungsrahmen', { groesse: 0.7 });
+  s.mass(a + 500, 0, a + 500, lichte, -300, `lichte Höhe ${m(lichte)}`);
+  s.mass(-500, unten, -500, unten + H, 300, `Auszugshöhe ${m(H)}`);
+  s.mass(0, -150, a, -150, -300, `Achsmaß ${m(a)}`);
+  s.text(a + 800, -800, 'schematisch – Maße der Rohre nicht aus der Herstellerangabe', { anker: 'end', groesse: 0.7 });
+  return s.svg(0.06);
+}
+
+function zeichneTitanTurmOben(a: number): string {
+  const s = new Skizze(1.0);
+  const ecken: [number, number][] = [[0, 0], [a, 0], [a, a], [0, a]];
+  for (const [x, y] of ecken) s.rect(x - 200, y - 200, 400, 400, FARBE.holz, FARBE.holzRand);
+  for (let i = 0; i < 4; i++) {
+    const [x1, y1] = ecken[i]!;
+    const [x2, y2] = ecken[(i + 1) % 4]!;
+    s.linie(x1, y1, x2, y2, FARBE.stahl, 2.4);
+  }
+  for (const [x, y] of ecken) s.kreis(x, y, 45, '#dfe3e8', FARBE.stahl);
+  s.mass(0, a + 300, a, a + 300, 200, `Achsmaß ${m(a)}`);
+  s.mass(a + 300, 0, a + 300, a, -200, `Achsmaß ${m(a)}`);
+  s.text(a / 2, -500, 'je Seite ein Alu-Aussteifungsrahmen', { groesse: 0.7 });
+  return s.svg(0.08);
 }
 
 function fehlerErgebnis(titel: string, text: string): Ergebnis {

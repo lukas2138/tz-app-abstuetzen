@@ -18,6 +18,7 @@ export const SCHRITTE: Record<ArtId, Schritt[]> = {
   decke: [
     { titel: 'Ziel', frage: 'Was soll berechnet werden, und womit wird abgestützt?', felder: ['modus', 'fest', 'system'] },
     { titel: 'Raum', frage: 'Wie groß ist der Bereich unter der Decke?', felder: ['lichteHoehe', 'laenge', 'breite', 'jochabstand', 'schalungZul'] },
+    { titel: 'TITAN HV', frage: 'Wie werden die Spindelstützen TITAN HV eingesetzt?', felder: ['titanAusf', 'titanSpindel', 'titanScheibe', 'titanRahmen', 'titanHolz'] },
     { titel: 'Last', frage: 'Was liegt auf der Decke?', felder: LAST },
     { titel: 'Holz', frage: 'Welches Holz steht zur Verfügung, und worauf wird gestellt?', felder: ['stempelForm', 'qs:stempel', 'stempelB', 'stempelH', 'qs:unterzug', 'unterzugB', 'unterzugH', 'qs:schwelle', 'schwelleB', 'schwelleH', 'egsHolz', 'keilmass', 'untergrund', 'sigma', ...HOLZ] },
   ],
@@ -46,6 +47,7 @@ export const SCHRITTE: Record<ArtId, Schritt[]> = {
   ],
   schraeg: [
     { titel: 'Platte', frage: 'Wie liegt die schräge Platte, und kann sie noch rutschen?', felder: ['modus', 'fest', 'methode', 'neigung', 'hoeheUnten', 'laenge', 'breite', 'reihenabstand'] },
+    { titel: 'Stempel', frage: 'Woraus werden die Stempel gestellt?', felder: ['stempelSystem', 'titanSpindel', 'titanScheibe'] },
     { titel: 'Last', frage: 'Was liegt auf der Platte?', felder: LAST },
     { titel: 'Holz', frage: 'Welches Holz steht zur Verfügung?', felder: ['qs:stempel', 'stempelB', 'stempelH', 'qs:streich', 'streichB', 'streichH', 'qs:schwelle', 'schwelleB', 'schwelleH', 'keilmass', 'bolzen', ...HOLZ] },
   ],

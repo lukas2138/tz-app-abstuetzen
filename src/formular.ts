@@ -1,3 +1,4 @@
+import { TITAN_RAHMEN } from './bemessung/titanhv';
 // Formular-Beschreibung aller Abstützarten (Felder, Standardwerte, Hilfetexte).
 
 export type Wert = number | string | boolean;
@@ -41,7 +42,7 @@ const ZIEL_HINWEIS = 'Bei unbekannter Last wird der Aufbau festgelegt und die gr
 export type ArtId = 'decke' | 'kreuz' | 'wand' | 'spreize' | 'schraeg' | 'pkw';
 
 export const ARTEN: { id: ArtId; titel: string; kurz: string; text: string }[] = [
-  { id: 'decke', titel: 'Decke lotrecht abstützen', kurz: 'Decke', text: 'Holzstützen/Schwelljoch, Schalungsstützen oder EGS-Türme unter einer Decke' },
+  { id: 'decke', titel: 'Decke lotrecht abstützen', kurz: 'Decke', text: 'Holzstützen/Schwelljoch, Schalungs- oder Spindelstützen (TITAN HV) oder EGS-Türme unter einer Decke' },
   { id: 'kreuz', titel: 'Kreuzholzstapel', kurz: 'Kreuzstapel', text: 'hohe Vertikallasten auf kleiner Fläche, Säulenersatz' },
   { id: 'wand', titel: 'Wand – Strebstütze', kurz: 'Strebstütze', text: 'Strebstützbock 1- bis 3-fach gegen Umkippen einer Wand' },
   { id: 'spreize', titel: 'Spreize / Sprengwerk', kurz: 'Sprengwerk', text: 'waagerechte Abstützung zwischen zwei Wänden' },
@@ -51,6 +52,12 @@ export const ARTEN: { id: ArtId; titel: string; kurz: string; text: string }[] =
 
 const nachbeben = (w: Record<string, Wert>): boolean => w.nachbeben === true;
 /** Wand mit EGS-Wandabstützung statt Holz-Strebstützbock (Issue #12) */
+/** Deckenabstützung mit Türmen aus TITAN HV */
+export const titanTurm = (w: Record<string, Wert>): boolean => w.system === 'titan' && w.titanAusf === 'turm';
+/** ohne eigene Hölzer unter dem System (EGS-Türme, TITAN-Türme) */
+function ohneEgs(w: Record<string, Wert>): boolean {
+  return w.system !== 'egs' && !titanTurm(w);
+}
 export const egsWand = (w: Record<string, Wert>): boolean => w.wandSystem === 'egs42' || w.wandSystem === 'egs21';
 void nachbeben;
 
@@ -93,11 +100,11 @@ const UNTERGRUND: Feld[] = [
 
 export const FORMULARE: Record<ArtId, Gruppe[]> = {
   decke: [
-    ziel({ id: 'fest', label: 'Stützen je Joch (fest)', typ: 'zahl', standard: 3, min: 2, max: 60, schritt: 1, hilfe: 'Bei EGS-Türmen ergibt sich das Turmraster aus dem Abstand.', wenn: (w) => w.system !== 'egs' }, ZIEL_HINWEIS),
+    ziel({ id: 'fest', label: 'Stützen je Joch (fest)', typ: 'zahl', standard: 3, min: 2, max: 60, schritt: 1, hilfe: 'Bei Türmen (EGS, TITAN HV) ergibt sich das Turmraster aus dem Abstand.', wenn: (w) => w.system !== 'egs' && !titanTurm(w) }, ZIEL_HINWEIS),
     {
       titel: 'Raum und Abstützbereich',
       felder: [
-        { id: 'system', label: 'System', typ: 'auswahl', standard: 'holz', optionen: [['holz', 'Holzstützen / Schwelljoch'], ['schalung', 'Schalungsstützen (EN 1065)'], ['egs', 'EGS-Stütztürme']] },
+        { id: 'system', label: 'System', typ: 'auswahl', standard: 'holz', optionen: [['holz', 'Holzstützen / Schwelljoch'], ['schalung', 'Schalungsstützen (EN 1065)'], ['egs', 'EGS-Stütztürme'], ['titan', 'Spindelstützen ISCHEBECK TITAN HV']] },
         { id: 'lichteHoehe', label: 'lichte Höhe (Boden bis UK Decke)', typ: 'zahl', einheit: 'm', standard: 2.6, min: 0.5, max: 12, schritt: 0.01 },
         { id: 'laenge', label: 'Länge Abstützbereich (Jochrichtung)', typ: 'zahl', einheit: 'm', standard: 4, min: 0.3, max: 40, schritt: 0.05 },
         { id: 'breite', label: 'Breite Abstützbereich', typ: 'zahl', einheit: 'm', standard: 3, min: 0.3, max: 40, schritt: 0.05 },
@@ -106,12 +113,23 @@ export const FORMULARE: Record<ArtId, Gruppe[]> = {
       ],
     },
     {
+      titel: 'Spindelstütze TITAN HV',
+      wenn: (w) => w.system === 'titan',
+      felder: [
+        { id: 'titanAusf', label: 'Ausführung TITAN HV', typ: 'auswahl', standard: 'auto', optionen: [['auto', 'automatisch (Einzelstütze, sonst zusammengesetzt)'], ['einzel', 'Einzelstütze HV / HV Maxi'], ['zusammen', 'zusammengesetzte Stütze (Aufstockung, Zusatzspindel, 2 Stützen)'], ['turm', '4-stieliger Turm mit Aussteifungsrahmen']], hilfe: 'Einzelstütze 1,75–4,25 m, zusammengesetzt und Turm 3,50–6,10 m (Herstellertabellen).' },
+        { id: 'titanSpindel', label: 'Lage der Spindel', typ: 'auswahl', standard: 'unbekannt', optionen: [['unbekannt', 'unbekannt (kleinerer Tabellenwert)'], ['unten', 'Spindel unten'], ['oben', 'Spindel oben']], wenn: (w) => w.titanAusf === 'auto' || w.titanAusf === 'einzel' },
+        { id: 'titanScheibe', label: 'Scheibe unter der Wirbelmutter', typ: 'auswahl', standard: 'stahl', optionen: [['stahl', 'Stahlscheibe'], ['iflon', 'Iflonscheibe (höchstens 40 kN)']] },
+        { id: 'titanRahmen', label: 'Achsmaß der Aussteifungsrahmen (Turm)', typ: 'auswahl', standard: '1250', optionen: Object.keys(TITAN_RAHMEN).map((a) => [a, `${(Number(a) / 1000).toFixed(2).replace('.', ',')} m`] as [string, string]), wenn: (w) => w.titanAusf === 'turm' },
+        { id: 'titanHolz', label: 'Hölzer unter und über dem Turm (TITAN HV)', typ: 'zahl', einheit: 'cm', standard: 17, min: 0, max: 60, schritt: 1, hilfe: 'Bohle unter den Fußplatten plus Kantholz/Bohle unter der Decke – wird von der lichten Höhe abgezogen (Auszugshöhe).', wenn: (w) => w.titanAusf === 'turm' },
+      ],
+    },
+    {
       titel: 'Querschnitte',
       felder: [
         { id: 'stempelForm', label: 'Stempel', typ: 'auswahl', standard: 'kant', optionen: [['kant', 'Kantholz'], ['rund', 'Rundholz']], wenn: (w) => w.system === 'holz' },
-        ...HOLZQS('stempel', 'Stempel / Stützenkopfplatte', 14, 14).map((f) => ({ ...f, wenn: (w: Record<string, Wert>) => w.system !== 'egs' && (f.id === 'stempelB' || w.stempelForm !== 'rund' || w.system !== 'holz') })),
-        ...HOLZQS('unterzug', 'Unterzug (hochkant)', 14, 16).map((f) => ({ ...f, wenn: (w: Record<string, Wert>) => w.system !== 'egs' })),
-        ...HOLZQS('schwelle', 'Schwelle (liegend)', 16, 14).map((f) => ({ ...f, wenn: (w: Record<string, Wert>) => w.system !== 'egs' })),
+        ...HOLZQS('stempel', 'Stempel / Stützenkopfplatte', 14, 14).map((f) => ({ ...f, wenn: (w: Record<string, Wert>) => ohneEgs(w) && (f.id === 'stempelB' || w.stempelForm !== 'rund' || w.system !== 'holz') })),
+        ...HOLZQS('unterzug', 'Unterzug (hochkant)', 14, 16).map((f) => ({ ...f, wenn: ohneEgs })),
+        ...HOLZQS('schwelle', 'Schwelle (liegend)', 16, 14).map((f) => ({ ...f, wenn: ohneEgs })),
         { id: 'egsHolz', label: 'Hölzer unter und über dem Turm (EGS)', typ: 'zahl', einheit: 'cm', standard: 17, min: 5, max: 60, schritt: 1, hilfe: 'Holzbohle unter den Fußplatten (mind. 5 cm) plus Kantholz/Bohle zwischen Gerüst und Decke – wird von der lichten Höhe abgezogen (Systemhöhe).', wenn: (w) => w.system === 'egs' },
         { id: 'keilmass', label: 'Keilmaß (Abzug für Keilpaar)', typ: 'zahl', einheit: 'mm', standard: 20, min: 0, max: 100, schritt: 1, hilfe: 'Handbuch: 15–20 mm; an die tatsächliche Keilpaar-Dicke anpassen.', wenn: (w) => w.system === 'holz' },
         ...UNTERGRUND,
@@ -236,12 +254,21 @@ export const FORMULARE: Record<ArtId, Gruppe[]> = {
       ],
     },
     {
+      titel: 'Stempel',
+      wenn: (w) => w.methode === 'lotrecht',
+      felder: [
+        { id: 'stempelSystem', label: 'Stempel aus', typ: 'auswahl', standard: 'holz', optionen: [['holz', 'Holz (Kantholz)'], ['titan', 'Spindelstützen ISCHEBECK TITAN HV']], hilfe: 'TITAN HV nur bei der lotrechten Methode; Auszugshöhe je Stempel 1,75–6,10 m.' },
+        { id: 'titanSpindel', label: 'Lage der Spindel', typ: 'auswahl', standard: 'unbekannt', optionen: [['unbekannt', 'unbekannt (kleinerer Tabellenwert)'], ['unten', 'Spindel unten'], ['oben', 'Spindel oben']], wenn: (w) => w.stempelSystem === 'titan' },
+        { id: 'titanScheibe', label: 'Scheibe unter der Wirbelmutter', typ: 'auswahl', standard: 'stahl', optionen: [['stahl', 'Stahlscheibe'], ['iflon', 'Iflonscheibe (höchstens 40 kN)']], wenn: (w) => w.stempelSystem === 'titan' },
+      ],
+    },
+    {
       titel: 'Querschnitte',
       felder: [
         ...HOLZQS('stempel', 'Stempel', 16, 16, 'Handbuch: ab 15/15 cm'),
         ...HOLZQS('streich', 'Streichbalken', 16, 20),
         ...HOLZQS('schwelle', 'Schwelle / Treiblade', 24, 10),
-        { id: 'keilmass', label: 'Keilmaß', typ: 'zahl', einheit: 'mm', standard: 20, min: 0, max: 100, schritt: 1 },
+        { id: 'keilmass', label: 'Keilmaß', typ: 'zahl', einheit: 'mm', standard: 20, min: 0, max: 100, schritt: 1, wenn: (w) => !(w.methode === 'lotrecht' && w.stempelSystem === 'titan') },
         { id: 'bolzen', label: 'Bolzen', typ: 'auswahl', standard: '20', optionen: [['16', 'M16'], ['20', 'M20'], ['24', 'M24']] },
       ],
     },
@@ -298,7 +325,6 @@ export interface QsAuswahl {
   wenn?: (w: Record<string, Wert>) => boolean;
 }
 
-const ohneEgs = (w: Record<string, Wert>): boolean => w.system !== 'egs';
 export const QUERSCHNITTE: Record<ArtId, QsAuswahl[]> = {
   decke: [
     { key: 'stempel', label: 'Stempel / Stützenkopfplatte – Querschnitt', b: 'stempelB', h: 'stempelH', wenn: (w) => ohneEgs(w) && !(w.system === 'holz' && w.stempelForm === 'rund') },

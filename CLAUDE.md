@@ -54,3 +54,6 @@ Ausnahme: rein interne Änderungen ohne sichtbare Auswirkung (Refactoring, Tests
   (Plettac-Broschüre 08/2022), alles andere schematisch mit `EGS_VERMERK`; keine Grafiken von Plettac oder THW übernehmen.
 - Drei Ansichten (Issue #14): jede Abstützart liefert Seitenansicht, Vorderansicht und Draufsicht (Titel beginnen so), nur aus den Variablen der
   Bemessung. `test/bemessung.test.ts` prüft das.
+- Spindelstütze TITAN HV (Issue #15): Tabellen in `src/bemessung/titanhv.ts` (Ischebeck-Broschüre 07/2013, Z-8.312-938; zulässige Lasten,
+  nächsthöhere Auszugshöhe, Iflonscheibe ≤ 40 kN). System `titan` der Decke (`berechneTitanTurm` für Türme) und `titan` der schrägen Decke (lotrechte Methode).
+  Plattengröße ist nicht belegt – Querdruck mit dem Maß „Stempel“ rechnen und darauf hinweisen.

@@ -300,3 +300,35 @@ describe('Drei Ansichten für alle Holzabstützungen (Issue #14)', () => {
     }
   });
 });
+
+describe('Spindelstütze TITAN HV (Issue #15)', () => {
+  it('Tabellenwerte: nächsthöhere Auszugshöhe, Spindellage, Iflonscheibe', async () => {
+    const { titanEinzel, titanZusammen, titanTurm } = await import('../src/bemessung/titanhv');
+    expect(titanEinzel(2300, 'unten', 'stahl')!.zul).toBe(64.4); // Zeile 2,35 m
+    expect(titanEinzel(2300, 'unbekannt', 'stahl')!.zul).toBe(42.3);
+    expect(titanEinzel(1800, 'unten', 'iflon')!.zul).toBe(40);
+    expect(titanEinzel(3000, 'unbekannt', 'stahl')!.name).toContain('Maxi'); // 53,6 > 23,9
+    expect(titanEinzel(1700, 'unten', 'stahl')).toBeNull();
+    expect(titanZusammen(4600, 'stahl')!.zul).toBe(20.4); // Zeile 4,70 m
+    expect(titanZusammen(4600, 'stahl')!.teile[0]!.name).toContain('Maxi');
+    expect(titanTurm(6100, 'stahl', 1250)!.zul).toBe(35);
+    expect(titanTurm(3400, 'stahl', 1250)).toBeNull();
+  });
+  it('Decke: Joche mit TITAN HV, Turm und Fehler außerhalb der Tabellen', () => {
+    const w = { ...standardwerte('decke'), system: 'titan' };
+    const r = rechne('decke', { ...w, lichteHoehe: 2.6 }).ergebnis;
+    expect(r.nachweise.some((n) => n.titel.includes('TITAN HV') && n.art === 'HB')).toBe(true);
+    expect(r.material.some((m) => m.querschnitt === 'TITAN')).toBe(true);
+    const t = rechne('decke', { ...w, lichteHoehe: 5, titanAusf: 'turm' }).ergebnis;
+    expect(t.titel).toContain('Türme');
+    expect(t.zeichnungen.map((z) => z.titel.split(' ')[0])).toEqual(['Grundriss', 'Seitenansicht', 'Vorderansicht', 'Draufsicht']);
+    expect(rechne('decke', { ...w, lichteHoehe: 1.6 }).ergebnis.hinweise.some((h) => h.stufe === 'fehler')).toBe(true);
+  });
+  it('schräge Decke: Stempel aus TITAN HV je Länge', () => {
+    const r = rechne('schraeg', { ...standardwerte('schraeg'), stempelSystem: 'titan', hoeheUnten: 2.3 }).ergebnis;
+    expect(r.hinweise.some((h) => h.stufe === 'fehler')).toBe(false);
+    expect(r.material.filter((m) => m.querschnitt === 'TITAN').length).toBeGreaterThan(0);
+    const zu = rechne('schraeg', { ...standardwerte('schraeg'), stempelSystem: 'titan', hoeheUnten: 0.8 }).ergebnis;
+    expect(zu.hinweise.some((h) => h.stufe === 'fehler')).toBe(true);
+  });
+});

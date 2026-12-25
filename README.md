@@ -10,11 +10,11 @@ Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“**
 
 | Art | Inhalt |
 |---|---|
-| Decke lotrecht | Holzstützen/Schwelljoch, Schalungsstützen (EN 1065), EGS-Stütztürme (Regelausführungen nach Ausbildungshandbuch EGS 2019, 20 kN je Stiel) |
+| Decke lotrecht | Holzstützen/Schwelljoch, Schalungsstützen (EN 1065), EGS-Stütztürme (Regelausführungen nach Ausbildungshandbuch EGS 2019, 20 kN je Stiel), Spindelstützen ISCHEBECK TITAN HV (Einzelstütze, zusammengesetzt, 4-stieliger Turm nach Herstellertabelle Z-8.312-938) |
 | Kreuzholzstapel | Cribbing 2×2 … 10×10, Schlankheit, solid plate |
 | Wand – Strebstütze | Strebstützbock 1- bis 3-fach, Klauenschnitt, Knaggen, Zangen, Verbolzung; EGS-Wandabstützung 4 × 2 m und 2 × 1 m (Plettac) mit Ballast und Verschiebesicherung |
 | Spreize / Sprengwerk | waagerechte Abstützung zwischen zwei Wänden |
-| Schräge Decke | lotrechte und Rechtwinkelmethode |
+| Schräge Decke | lotrechte und Rechtwinkelmethode; bei der lotrechten Methode Stempel wahlweise aus TITAN HV |
 | PKW (EGS) | Schnellabstützung PKW nach Ausbildungshandbuch EGS 2019 (10 kN je Abstützung) |
 
 Jede Abstützung hat drei Skizzen – Seitenansicht, Vorderansicht und Draufsicht – mit den Maßen der Bemessung.

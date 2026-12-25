@@ -5,6 +5,7 @@ import { deckenlast, type CpId, type Flaechenlast } from './bemessung/lasten';
 import { berechneLotrecht, type LotrechtSystem } from './bemessung/lotrecht';
 import { GAMMA_G, GAMMA_Q, type HolzId, type Kled, type Nkl, type NutzlastId } from './bemessung/material';
 import { berechneSchraeg } from './bemessung/schraeg';
+import type { TitanAusfuehrung, TitanScheibe, TitanSpindel } from './bemessung/titanhv';
 import { berechneSpreize } from './bemessung/spreize';
 import { berechneStrebe } from './bemessung/strebe';
 import { berechneEgsWand, type EgsWandVariante } from './bemessung/egswand';
@@ -87,7 +88,8 @@ export function rechne(art: ArtId, w: Record<string, Wert>): Rechnung {
         nachbeben,
         schalungZul: z(w, 'schalungZul'),
         egsHolz: cmmm(w, 'egsHolz'),
-        fest: tf ? (w.system === 'egs' ? 1 : Math.max(2, fest)) : undefined,
+        titan: { ausf: s(w, 'titanAusf') as TitanAusfuehrung, spindel: s(w, 'titanSpindel') as TitanSpindel, scheibe: s(w, 'titanScheibe') as TitanScheibe, achsmass: Number(w.titanRahmen) || 1250, holz: cmmm(w, 'titanHolz') },
+        fest: tf ? (w.system === 'egs' || (w.system === 'titan' && w.titanAusf === 'turm') ? 1 : Math.max(2, fest)) : undefined,
       });
     };
     if (!tf) {
@@ -250,6 +252,7 @@ export function rechne(art: ArtId, w: Record<string, Wert>): Rechnung {
       keilmass: z(w, 'keilmass'),
       bolzenD: Number(w.bolzen),
       nachbeben,
+      ...(w.methode === 'lotrecht' && w.stempelSystem === 'titan' ? { titan: { spindel: s(w, 'titanSpindel') as TitanSpindel, scheibe: s(w, 'titanScheibe') as TitanScheibe } } : {}),
       fest: tf ? Math.max(2, fest) : undefined,
     });
   if (!tf) {

@@ -1,6 +1,7 @@
 // Abstützung schräger Decken/Rutschflächen – Praxishandbuch S. 57–60 (nach FEMA).
 import { biegungSchub, bolzenAbstaende, bolzenHolzHolz, bolzenHolzStarr, druckQuer, druckstab, nef, qsText, rechteck } from './ec5';
 import type { Flaechenlast } from './lasten';
+import { TITAN_QUELLE, titanStuetze, type TitanScheibe, type TitanSpindel } from './titanhv';
 import { HOELZER, kmod as kmodF, type HolzId, type Kled, type Nkl } from './material';
 import { cm, grad, kN, m, RAD, zahl, type Bohrung, type Teilkarte, type Ergebnis, type Hinweis, type Nachweis, type Position } from './typen';
 import { FARBE, Skizze } from './zeichnung';
@@ -29,6 +30,8 @@ export interface SchraegEingabe {
   keilmass: number;
   bolzenD: number;
   nachbeben: boolean;
+  /** Stempel aus Spindelstützen TITAN HV statt Holz (nur lotrechte Methode, Issue #15) */
+  titan?: { spindel: TitanSpindel; scheibe: TitanScheibe };
   /** feste Anzahl Stempel je Reihe (Last unbekannt) */
   fest?: number;
 }
@@ -41,12 +44,15 @@ export function berechneSchraeg(e: SchraegEingabe): Ergebnis {
   const sinB = Math.sin(be);
   const cosB = Math.cos(be);
   const lot = e.methode === 'lotrecht';
+  const titan = lot && e.titan ? e.titan : null;
+  const keil = titan ? 0 : e.keilmass;
   if (e.neigung <= 0 || e.neigung >= 60) hinweise.push({ stufe: 'fehler', text: 'Neigung außerhalb 0°–60° – Abstützung nur nach Fachplanung.' });
   const qsSt = rechteck(e.stempel.b, e.stempel.h);
   const qsSB = rechteck(e.streich.b, e.streich.h);
   const nR = Math.max(1, Math.ceil(e.breite / e.reihenabstand));
   const eR = e.breite / nR;
   const lineD = e.last.ed * (eR / 1000); // N/mm entlang der Platte
+  const lineK = e.last.ek * (eR / 1000);
   const d = e.bolzenD;
   const ab = bolzenAbstaende(d);
 
@@ -57,7 +63,7 @@ export function berechneSchraeg(e: SchraegEingabe): Ergebnis {
     if (lot) {
       // lotrechte Stütze unter geneigtem Streichbalken (lotrechte Dicke h/cosβ), auf Schwelle + Keil
       const yKopf = yS - e.streich.h / cosB;
-      const L = yKopf - e.schwelle.h - e.keilmass;
+      const L = yKopf - e.schwelle.h - keil;
       return { x: xS, yKopf, L, xFuss: xS };
     }
     // rechtwinklig: Achse senkrecht zur Platte, Fuß auf Treiblade (Oberkante = Schwellenhöhe)
@@ -74,8 +80,20 @@ export function berechneSchraeg(e: SchraegEingabe): Ergebnis {
     const Nd = lot ? Rlast : Rlast * cosB;
     const Lmax = Math.max(stuetze(e.stempel.b / 2).L, stuetze(e.laenge - e.stempel.b / 2).L);
     const nw: Nachweis[] = [];
-    const st = druckstab(holz, qsSt, Lmax, Lmax, km);
-    nw.push({ titel: `Stempel ${qsText(qsSt)} – Knicken (längster ${m(Lmax)})`, ed: Nd, rd: st.Rd, einheit: 'N', art: 'EC5', quelle: 'DIN EN 1995-1-1, 6.3.2', detail: `kc = ${zahl(st.kc, 3)}` });
+    if (titan) {
+      // Gebrauchslast je Stempel; jede Stempellänge mit ihrer Ausführung (HV, HV Maxi oder zusammengesetzt)
+      const Nk = fR * lineK * a + (n <= 2 ? lineK * e.stempel.b / 2 : 0);
+      const wahl = Array.from({ length: n }, (_, i) => { const L = stuetze(e.stempel.b / 2 + i * a).L; return { i, L, w: titanStuetze(L, 'auto', titan.spindel, titan.scheibe) }; });
+      const aus = wahl.find((x) => !x.w);
+      if (aus) nw.push({ titel: `Stempel ${aus.i + 1}: Auszugshöhe ${m(aus.L)} außerhalb der Tabellen TITAN HV (1,75–6,10 m)`, ed: 1, rd: 0, einheit: 'N', art: 'Geometrie', quelle: `${TITAN_QUELLE}, S. 12–13` });
+      else {
+        const mass = wahl.reduce((x, y) => (y.w!.zul < x.w!.zul ? y : x));
+        nw.push({ titel: `Stempel ${mass.i + 1}: ${mass.w!.name} – zulässige Last (Gebrauchslast)`, ed: Nk, rd: mass.w!.zul * 1000, einheit: 'N', art: 'HB', quelle: `${TITAN_QUELLE}, S. 12–13 (nächsthöhere Auszugshöhe)`, detail: `Auszugshöhe ${m(mass.L)}; ${mass.w!.detail}${titan.scheibe === 'iflon' ? '; Iflonscheibe: höchstens 40 kN' : ''}` });
+      }
+    } else {
+      const st = druckstab(holz, qsSt, Lmax, Lmax, km);
+      nw.push({ titel: `Stempel ${qsText(qsSt)} – Knicken (längster ${m(Lmax)})`, ed: Nd, rd: st.Rd, einheit: 'N', art: 'EC5', quelle: 'DIN EN 1995-1-1, 6.3.2', detail: `kc = ${zahl(st.kc, 3)}` });
+    }
     // Streichbalken quer zur Achse belastet
     const qn = lineD * cosB;
     const bs = biegungSchub(holz, qsSB, 0.125 * qn * a * a, 0.625 * qn * a, km);
@@ -96,7 +114,8 @@ export function berechneSchraeg(e: SchraegEingabe): Ergebnis {
 
   let n = e.fest && e.fest >= 2 ? Math.round(e.fest) : 2;
   let r = pruefe(n);
-  while (!e.fest && n < 40 && r.nw.some((x) => x.ed > x.rd)) r = pruefe(++n);
+  while (!e.fest && n < 40 && r.nw.some((x) => x.ed > x.rd) && !r.nw.some((x) => x.art === 'Geometrie' && x.ed > x.rd)) r = pruefe(++n);
+  if (titan && r.nw.some((x) => x.art === 'Geometrie' && x.ed > x.rd)) hinweise.push({ stufe: 'fehler', text: 'Stempellängen außerhalb der Tabellen TITAN HV (Auszugshöhe 1,75–6,10 m) – Holzstempel verwenden oder Schwelle/Unterbau anpassen.' });
   const nachweise = r.nw;
   if (nachweise.some((x) => x.ed > x.rd)) hinweise.push({ stufe: 'fehler', text: 'Nicht nachweisbar – größere Querschnitte oder engere Reihen wählen.' });
 
@@ -118,31 +137,40 @@ export function berechneSchraeg(e: SchraegEingabe): Ergebnis {
   }
   hinweise.push({ stufe: 'info', text: `Aussteifung: Kreuzverband für mind. ${e.nachbeben ? 10 : 2} % der Vertikallast (FEMA) – ${kN(((e.nachbeben ? 10 : 2) / 100) * Wd)} je Reihe. Holzquerschnitte ab 15/15 cm empfohlen (Handbuch S. 59).` });
 
+  if (titan) hinweise.push({ stufe: 'info', text: `Stempel aus Spindelstützen TITAN HV: Auszugshöhe je Stempel nach Zuschnitt, Ausführung je Länge (HV, HV Maxi oder zusammengesetzt). Zwischen Kopfplatte und geneigtem Streichbalken ein Ausgleichsholz mit ${grad(e.neigung)} Neigung setzen. Querdruck und Knaggen mit dem Maß „Stempel“ gerechnet – auf die Plattengröße setzen (in der Herstellerbroschüre nicht angegeben).${titan.spindel === 'unbekannt' ? ' Lage der Spindel unbekannt: kleinerer Tabellenwert.' : ''}` });
   const posis: number[] = [];
   for (let i = 0; i < n; i++) posis.push(e.stempel.b / 2 + i * r.a);
   const st = posis.map((s) => stuetze(s));
   const mat: Position[] = [];
   const qs = (x: { b: number; h: number }): string => `${zahl(x.b / 10, 0)}/${zahl(x.h / 10, 0)} cm`;
-  st.forEach((p, i) => mat.push({ pos: `S${i + 1}`, bezeichnung: `Stempel ${i + 1} (Plattenmaß ${m(posis[i]!)} vom unteren Ende)`, querschnitt: qs(e.stempel), laenge: Math.round(p.L + (e.stempel.b / 2) * Math.tan(be)), anzahl: nR, bemerkung: lot ? `Kopf schräg ${grad(e.neigung)}` : `Fuß schräg ${grad(e.neigung)}` }));
+  if (titan) {
+    st.forEach((p, i) => {
+      const w = titanStuetze(p.L, 'auto', titan.spindel, titan.scheibe);
+      (w?.teile ?? []).forEach((t, k) => mat.push({ pos: `S${i + 1}${k ? String.fromCharCode(96 + k) : ''}`, bezeichnung: t.name, querschnitt: 'TITAN', laenge: k ? 0 : Math.round(p.L), anzahl: t.anzahl * nR, bemerkung: k ? `zu Stempel ${i + 1}` : `Stempel ${i + 1}: Auszugshöhe ${m(p.L, 3)}, Lage ${m(posis[i]!)} vom unteren Plattenende` }));
+    });
+    mat.push({ pos: 'AK', bezeichnung: `Ausgleichsholz mit Neigung ${grad(e.neigung)} zwischen Kopfplatte und Streichbalken, mit der Kopfplatte verschraubt`, querschnitt: '–', laenge: 0, anzahl: n * nR, bemerkung: 'Maße nach Kopfplatte' });
+  } else st.forEach((p, i) => mat.push({ pos: `S${i + 1}`, bezeichnung: `Stempel ${i + 1} (Plattenmaß ${m(posis[i]!)} vom unteren Ende)`, querschnitt: qs(e.stempel), laenge: Math.round(p.L + (e.stempel.b / 2) * Math.tan(be)), anzahl: nR, bemerkung: lot ? `Kopf schräg ${grad(e.neigung)}` : `Fuß schräg ${grad(e.neigung)}` }));
   mat.push({ pos: 'SB', bezeichnung: 'Streichbalken (an der Plattenunterseite)', querschnitt: qs(e.streich), laenge: Math.round(e.laenge), anzahl: nR });
   const lSchw = lot ? Math.round(e.laenge * cosB + e.stempel.b) : Math.round(st[st.length - 1]!.xFuss - st[0]!.xFuss + e.stempel.b + 2 * 500);
   mat.push({ pos: lot ? 'SW' : 'TL', bezeichnung: lot ? 'Schwelle' : 'Treiblade', querschnitt: qs(e.schwelle), laenge: lSchw, anzahl: nR });
   mat.push({ pos: 'KN', bezeichnung: lot ? 'Kopfknagge am Streichbalken (talseitig je Stempel)' : 'Fußknagge auf Treiblade (je Stempel)', querschnitt: qs(e.stempel), laenge: Math.max(400, ab.a3t + (r.nKn - 1) * ab.a1 + ab.a4 + 20), anzahl: n * nR });
   mat.push({ pos: 'B', bezeichnung: `Bolzen M${d} für Knaggen mit Scheiben`, querschnitt: `M${d}`, laenge: Math.ceil((e.stempel.h + (lot ? e.streich.h : e.schwelle.h) + 2 * 0.3 * d + 2 * 0.8 * d + 20) / 10) * 10, anzahl: r.nKn * n * nR });
   if (lot) mat.push({ pos: 'SiB', bezeichnung: `Sicherungsbolzen/Anker M${d} Streichbalken–Platte`, querschnitt: `M${d}`, laenge: 0, anzahl: nPlatte * nR });
-  mat.push({ pos: 'Ke', bezeichnung: 'Keilpaare', querschnitt: '–', laenge: 0, anzahl: n * nR });
+  if (!titan) mat.push({ pos: 'Ke', bezeichnung: 'Keilpaare', querschnitt: '–', laenge: 0, anzahl: n * nR });
   mat.push({ pos: 'KV', bezeichnung: 'Kreuzverband (Bretter/Bohlen oder Windrispenband)', querschnitt: '4,5/24 cm', laenge: 0, anzahl: 2 * Math.max(1, n - 1) * nR + 2 * (nR - 1) });
 
-  const zus = st.map((p, i) => lot
+  const zus = st.map((p, i) => titan
+    ? `Stempel ${i + 1}: Spindelstütze TITAN HV auf Auszugshöhe ${m(p.L, 3)} (Schwelle bis Unterkante Streichbalken in der Stempelachse, ohne Ausgleichsholz) einstellen. Lage: ${m(p.x)} waagerecht vom unteren Plattenende.`
+    : lot
     ? `Stempel ${i + 1}: Länge an der langen Kante ${m(p.L + (e.stempel.b / 2) * Math.tan(be), 3)}, Mittellinie ${m(p.L, 3)}; Fuß rechtwinklig, Kopf mit ${grad(e.neigung)} Gehrung (passend zur Neigung des Streichbalkens). Lage: ${m(p.x)} waagerecht vom unteren Plattenende.`
     : `Stempel ${i + 1}: Mittellinie ${m(p.L, 3)}, lange Kante ${m(p.L + (e.stempel.b / 2) * Math.tan(be), 3)}; Kopf rechtwinklig (an den Streichbalken), Fuß mit ${grad(e.neigung)} Gehrung (waagerechte Auflage auf der Treiblade). Fußpunkt ${m(p.xFuss)} waagerecht vom unteren Plattenende.`);
-  zus.push(`Sägeeinstellung Gehrung ${grad(e.neigung)}; Winkel zwischen Schnittfläche und Kante ${grad(90 - e.neigung)}.`);
+  zus.push(titan ? `Ausgleichsholz: Neigung ${grad(e.neigung)}, damit die Kopfplatte vollflächig am Streichbalken anliegt; seine Dicke von der Auszugshöhe abziehen.` : `Sägeeinstellung Gehrung ${grad(e.neigung)}; Winkel zwischen Schnittfläche und Kante ${grad(90 - e.neigung)}.`);
 
   // ---------- Zuschnittkarten (Issue #9) ----------
   const hb = e.stempel.b / 2;
   const knLs = Math.max(400, ab.a3t + (r.nKn - 1) * ab.a1 + ab.a4 + 20);
   const knXs = Array.from({ length: r.nKn }, (_, k) => ab.a3t + k * ab.a1);
-  const teile: Teilkarte[] = st.map((p, i) => {
+  const teile: Teilkarte[] = (titan ? [] : st).map((p, i) => {
     const lang = p.L + hb * Math.tan(be);
     const kurz = p.L - hb * Math.tan(be);
     return {
@@ -236,8 +264,8 @@ function zeichne(e: SchraegEingabe, st: { x: number; yKopf: number; L: number; x
   for (const p of st) {
     if (lot) {
       // lotrechter Stempel: Fuß rechtwinklig auf dem Keilpaar, Kopf mit Gehrung β unter dem geneigten Streichbalken
-      const yF = e.schwelle.h + e.keilmass;
-      s.poly([[p.x - hb, yF], [p.x + hb, yF], [p.x + hb, p.yKopf + hb * tB], [p.x - hb, p.yKopf - hb * tB]], FARBE.holz);
+      const yF = e.schwelle.h + (e.titan ? 0 : e.keilmass);
+      s.poly([[p.x - hb, yF], [p.x + hb, yF], [p.x + hb, p.yKopf + hb * tB], [p.x - hb, p.yKopf - hb * tB]], e.titan ? '#dfe3e8' : FARBE.holz, e.titan ? FARBE.stahl : FARBE.holzRand);
     } else {
       // Stempel rechtwinklig zur Platte: Kopf rechtwinklig am Streichbalken, Fuß mit Gehrung β waagerecht auf der Treiblade
       const seite = (v: number): [[number, number], [number, number]] => {

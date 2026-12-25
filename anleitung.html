@@ -123,8 +123,8 @@
       <p><strong>„🧭 Geführte Eingabe“</strong> öffnet einen Assistenten, der die Eingaben der gewählten Abstützart in Schritten abfragt –
         mit einer Frage je Schritt, z. B. „Wie groß ist die Wand, und wie schief steht sie?“.</p>
       <ul>
-        <li>Oben stehen die Schritte (Decke: Ziel, Raum, Last, Holz; Kreuzstapel: Ziel, Last, Stapel, Holz; Strebstütze: Wand, Wind, Bock, Holz;
-          Sprengwerk: Wände, Wind, Bauform, Holz; schräge Decke: Platte, Last, Holz; PKW: Ziel, Last, Abstützung). Ein Tipp auf einen Schritt springt dorthin.</li>
+        <li>Oben stehen die Schritte (Decke: Ziel, Raum, TITAN HV, Last, Holz; Kreuzstapel: Ziel, Last, Stapel, Holz; Strebstütze: Wand, Wind, Bock, Holz;
+          Sprengwerk: Wände, Wind, Bauform, Holz; schräge Decke: Platte, Stempel, Last, Holz; PKW: Ziel, Last, Abstützung). Ein Tipp auf einen Schritt springt dorthin.</li>
         <li>Auswahlen mit wenigen Möglichkeiten und Ja/Nein-Fragen erscheinen als Knöpfe, Zahlen als Eingabefelder, Querschnitte als Auswahl
           wie in der Kurzmaske.</li>
         <li><strong>„Weiter →“</strong> und <strong>„← Zurück“</strong> blättern, <strong>„Ergebnis anzeigen“</strong> schließt den Assistenten und
@@ -142,7 +142,7 @@
           (Anzahl Stützen, Stapelgröße, Böcke, Spreizen, Stempel) so, dass alle Nachweise erfüllt sind.</li>
         <li><strong>Last unbekannt – Tragfähigkeit ermitteln</strong>: Der Aufbau wird festgelegt, die App ermittelt die
           <strong>größte Last</strong>, die er aufnehmen kann. Festgelegt wird mit <strong>Stützen je Joch (fest)</strong> (Decke; bei
-          EGS-Türmen ergibt sich das Turmraster aus dem Abstand), der <strong>Stapelgröße</strong> (Kreuzstapel; „automatisch“ ist dann der
+          Türmen aus EGS oder TITAN HV ergibt sich das Turmraster aus dem Abstand), der <strong>Stapelgröße</strong> (Kreuzstapel; „automatisch“ ist dann der
           größte Stapel, den die Holzlänge zulässt, höchstens 10 × 10), <strong>Anzahl Böcke (fest)</strong> (Strebstütze aus Holz; bei der
           EGS-Wandabstützung ergibt sich die Zahl der Gerüstscheiben aus der Wandbreite), <strong>Anzahl Schnellabstützungen (fest)</strong> (PKW),
           <strong>Anzahl Spreizen (fest)</strong> (Sprengwerk) bzw. <strong>Stempel je Reihe (fest)</strong> (schräge Decke).
@@ -206,7 +206,7 @@
       <h2>7. Decke lotrecht abstützen</h2>
       <h3>Raum und Abstützbereich</h3>
       <ul>
-        <li><strong>System:</strong> Holzstützen / Schwelljoch, Schalungsstützen (EN 1065) oder EGS-Stütztürme.</li>
+        <li><strong>System:</strong> Holzstützen / Schwelljoch, Schalungsstützen (EN 1065), EGS-Stütztürme oder Spindelstützen ISCHEBECK TITAN HV.</li>
         <li><strong>lichte Höhe (Boden bis UK Decke)</strong>, <strong>Länge Abstützbereich (Jochrichtung)</strong> und
           <strong>Breite Abstützbereich</strong>.</li>
         <li><strong>max. Abstand der Joche / Türme:</strong> wie weit die geschädigte Decke zwischen den Abstützungen höchstens
@@ -214,10 +214,34 @@
         <li><strong>zul. Last je Schalungsstütze</strong> (nur Schalungsstützen): Handbuch 20 kN; höhere Werte nur nach
           Herstellerangabe für die konkrete Auszugslänge.</li>
       </ul>
+      <h3 id="titanhv">Spindelstütze TITAN HV</h3>
+      <p>Nur beim System „Spindelstützen ISCHEBECK TITAN HV“. Die zulässigen Lasten stammen aus den Herstellertabellen (Broschüre Einzelstützen
+        TITAN 07/2013, allgemeine bauaufsichtliche Zulassung Z-8.312-938) und sind Gebrauchslasten. Zwischen zwei Tabellenzeilen gilt die
+        nächsthöhere Auszugshöhe (kleinerer Wert).</p>
+      <ul>
+        <li><strong>Ausführung TITAN HV:</strong> <em>automatisch</em> (Einzelstütze, wenn die Höhe passt, sonst zusammengesetzte Stütze),
+          <em>Einzelstütze HV / HV Maxi</em> (1,75–3,05 m bzw. 2,95–4,25 m, bis 96,1 kN; die App nimmt die Größe mit der höheren zulässigen
+          Last), <em>zusammengesetzte Stütze</em> (3,50–6,10 m, 32 bis 7 kN; Stütze mit 1 m Aufstockung, mit Zusatzspindel oder zwei
+          Stützen – die App wählt die leichteste Zusammensetzung, die die Höhe erreicht; höchstens ein Stoß in der Höhe) oder
+          <em>4-stieliger Turm mit Aussteifungsrahmen</em> (3,50–6,10 m, 40 bis 35 kN je Stiel).</li>
+        <li><strong>Lage der Spindel</strong> (nur Einzelstütze): unten, oben oder unbekannt – bei unbekannt gilt der kleinere Tabellenwert.</li>
+        <li><strong>Scheibe unter der Wirbelmutter:</strong> Stahlscheibe (volle Tabellenwerte) oder Iflonscheibe – dann höchstens 40 kN je Stütze bzw. Stiel.</li>
+        <li><strong>Achsmaß der Aussteifungsrahmen (Turm)</strong>: 0,60 bis 3,00 m (Rahmenhöhe 84 cm); das Achsmaß ist zugleich die Turmbreite.</li>
+        <li><strong>Hölzer unter und über dem Turm (TITAN HV)</strong>: Bohle unter den Fußplatten plus Kantholz/Bohle unter der Decke, wird
+          von der lichten Höhe abgezogen (Auszugshöhe der Stiele).</li>
+        <li>Einzel- und zusammengesetzte Stützen stehen wie Schalungsstützen auf der Schwelle unter dem Unterzug; Auszugshöhe = lichte Höhe −
+          Unterzug − Schwelle. Der Querdruck in Unterzug und Schwelle wird mit „Stempel / Stützenkopfplatte“ gerechnet – die Plattengröße
+          steht nicht in der Herstellerbroschüre, deshalb das tatsächliche Maß eingeben.</li>
+        <li>Beim Turm: Zahl und Raster der Türme so, dass der lichte Abstand zwischen den Türmen höchstens der max. Abstand der Joche / Türme
+          ist und jeder Stiel höchstens die zulässige Last trägt. Je Turmseite ein Aussteifungsrahmen; der Hersteller empfiehlt zwei Rahmen in
+          der Höhe. Skizzen: Grundriss mit Turmraster, Seiten-, Vorderansicht (schematisch) und Draufsicht.</li>
+        <li>Materialliste mit Stützen, Aufstockungen, Aufstock-Klammern HV, Zusatzspindeln, Spindelhalterungen und Rahmen, Aussteifung der Stützen
+          mit Gerüstrohren Ø 48 mm und Halbkupplungen.</li>
+      </ul>
       <h3>Querschnitte</h3>
       <ul>
         <li><strong>Stempel</strong> als Kantholz oder Rundholz (bei Rundholz gilt die Breite als Durchmesser). Bei
-          Schalungsstützen bedeutet „Stempel / Stützenkopfplatte“ die Größe der Kopf- und Fußplatte.</li>
+          Spindelstützen TITAN HV und bei Schalungsstützen bedeutet „Stempel / Stützenkopfplatte“ die Größe der Kopf- und Fußplatte.</li>
         <li><strong>Unterzug (hochkant)</strong> und <strong>Schwelle (liegend)</strong> mit Breite und Höhe.</li>
         <li><strong>Hölzer unter und über dem Turm (EGS)</strong> (nur EGS): Holzbohle unter den Fußplatten (mindestens 5 cm) plus
           Kantholz bzw. Bohle zwischen Gerüst und Decke, vorbelegt 17 cm (5 cm Bohle + 12 cm Kantholz). Dieses Maß wird von der lichten
@@ -362,6 +386,13 @@
         <li><strong>Neigung der Platte</strong>, <strong>Höhe UK Platte am unteren Ende</strong>, <strong>Länge Abstützbereich
           entlang der Platte</strong>, <strong>Breite quer zur Falllinie</strong>, <strong>max. Abstand der Stützreihen</strong>.</li>
         <li>Querschnitte: Stempel (Breite = Maß in der Falllinie), Streichbalken, Schwelle / Treiblade, Keilmaß, Bolzen.</li>
+        <li>Gruppe <strong>Stempel</strong> (nur lotrechte Methode): <strong>Stempel aus</strong> Holz oder Spindelstützen ISCHEBECK TITAN HV.
+          Bei TITAN HV außerdem <strong>Lage der Spindel</strong> und <strong>Scheibe unter der Wirbelmutter</strong> wie bei der Decke
+          (<a href="#titanhv">Spindelstütze TITAN HV</a>). Jeder Stempel bekommt nach seiner Auszugshöhe (Schwelle bis Streichbalken, ohne Keilpaar)
+          die passende Ausführung – HV, HV Maxi oder zusammengesetzt; nachgewiesen wird der Stempel mit der kleinsten zulässigen Last.
+          Liegt ein Stempel außerhalb 1,75–6,10 m, meldet die App einen Fehler. Zwischen Kopfplatte und geneigtem Streichbalken gehört ein
+          Ausgleichsholz mit der Plattenneigung; seine Dicke von der Auszugshöhe abziehen. Kopfknaggen, Querdruck und Kreuzverband werden wie beim
+          Holzstempel gerechnet (Maß „Stempel“ = Plattengröße).</li>
         <li>Die Last wird je m² Plattenfläche eingegeben (Abschnitt 6).</li>
         <li>Die App bestimmt die Stempel je Reihe, jede Stempellänge (lange Kante und Mittellinie) und die Gehrung am Kopf
           (lotrecht) bzw. am Fuß (rechtwinklig).</li>
@@ -465,6 +496,9 @@
           bewusst hoch, damit Träger und Hebemittel nicht zu knapp geplant werden.</li>
         <li>Stahl: 7850 kg/m³; Bolzen als Vollstab mit Nenndurchmesser, Scheiben mit ihren Maßen. <strong>Nicht enthalten</strong> sind Muttern,
           Keile, Lochband, Schrauben, Windrispenband und Schalungsstützen („–“ in der Gewichtsspalte).</li>
+        <li><strong>Teile der Spindelstütze TITAN HV</strong> nach Herstellerangabe: TITAN HV 16,4 kg, HV Maxi 21 kg, Aufstock-Klammer HV 1,22 kg,
+          Spindel HV 1729 mm 9,1 kg, Spindelhalterung 0,26 kg, Aussteifungsrahmen 5,6–15,4 kg je nach Achsmaß. Für die Aufstockung nennt die Broschüre
+          kein Einzelgewicht („–“).</li>
         <li><strong>EGS-Teile</strong> mit Richtwerten aus dem EGS-Handbuch 2005 (Materialtabelle und Bausatzlisten, jeweils der höhere Wert,
           z. B. Vertikalstiel 200 10,3 kg, Riegel 100 5,8 kg, Vertikaldiagonale 200 × H 9,9 kg). Die Gewichte sind herstellerabhängig;
           Vertikalstiele 250, 350 und 400 haben keinen Wert.</li>
@@ -651,6 +685,8 @@
         <li>Gewichte: mittlere Rohdichte nach DIN EN 338 / EN 14080 (nach EC5-Formelsammlung des BuBiZa), nasses Holz 10 kN/m³ (Handbuch), Stahl 7850 kg/m³
           (DIN EN 1991-1-1); Rundschlingen nach DIN EN 1492-2 (Kennfarben und Faktoren nach BG BAU h 905).</li>
         <li>Umrechnung kN → t mit der Normfallbeschleunigung g<sub>n</sub> = 9,80665 m/s² (DIN 1305): 1 t ≙ 9,80665 kN (Gewichtskraft).</li>
+        <li>Spindelstütze TITAN HV (Ischebeck, Broschüre 07/2013, Z-8.312-938, zulässige Lasten): Tabellen für Einzelstütze HV und HV Maxi
+          (Spindel oben/unten), zusammengesetzte Stützen und 4-stieligen Turm; nächsthöhere Auszugshöhe; mit Iflonscheibe höchstens 40 kN.</li>
         <li>EGS (Ausbildungshandbuch EGS 2019, Gebrauchslasten): 20 kN je Vertikalstiel im Turm; Wandabstützung 10 kN je Gewindefußplatte,
           20 kN bzw. 10 kN je Gerüstscheibe, Verschiebesicherung 1,5-fach, Ballasttabelle; Schnellabstützung PKW 10 kN je Abstützung.</li>
         <li>Tragfähigkeit bei unbekannter Last: größte Last, bei der alle Nachweise erfüllt sind, vollständig als veränderliche Last (γ = 1,5).</li>
