@@ -1,5 +1,6 @@
 // Lotrechte Abstützung von Decken: Holzstützen / Schwelljoch, Schalungsstützen (EN 1065), EGS-Stütztürme.
 import { biegungSchub, druckQuer, druckstab, qsText, rechteck, type Querschnitt } from './ec5';
+import { EGS_BOHLE_MIN_MM, EGS_REGEL_MAX_MM, EGS_REGEL_MIN_MM, EGS_STIEL_KN, egsRegel } from './egs';
 import { DOPPELSCHWELLJOCH, PRODUKT, zulStuetze } from './handbuch';
 import type { Flaechenlast } from './lasten';
 import { HOELZER, kmod as kmodF, type HolzId, type Kled, type Nkl } from './material';
@@ -35,6 +36,8 @@ export interface LotrechtEingabe {
   nachbeben: boolean;
   /** zulässige Last je Schalungsstütze in kN (Herstellerangabe, Handbuch: 20 kN) */
   schalungZul: number;
+  /** EGS: Unterlegholz unten + Kantholz/Bohle oben zusammen, mm (Issue #11) */
+  egsHolz?: number;
   /** feste Aufteilung (Last unbekannt): Stützen je Joch; bei EGS > 0 = Turmraster nur aus dem Abstand */
   fest?: number;
 }
@@ -267,7 +270,9 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
 
 function berechneEgs(e: LotrechtEingabe): Ergebnis {
   const hinweise: Hinweis[] = [];
-  const turmKn = 4 * PRODUKT.egsStielKn;
+  // Last je Stiel: EGS-Handbuch 2019 (20 kN) und Praxishandbuch S. 62 (ca. 25 kN) – maßgebend der kleinere Wert (Issue #11)
+  const stielKn = Math.min(EGS_STIEL_KN, PRODUKT.egsStielKn);
+  const turmKn = 4 * stielKn;
   const flaeche = (e.laenge / 1000) * (e.breite / 1000);
   const lastK = e.last.ek * flaeche; // kN
   const nx = Math.max(1, Math.ceil(e.laenge / e.jochabstand));
@@ -281,26 +286,44 @@ function berechneEgs(e: LotrechtEingabe): Ergebnis {
   }
   nT = gx * gy;
   const jeTurm = (lastK / nT) * 1000; // N
-  const H = e.lichteHoehe;
-  const basis = [1000, 2000, 3000].find((b) => H <= PRODUKT.schlankheitMax * b) ?? null;
+  const holz = e.egsHolz ?? 0;
+  const H = e.lichteHoehe - holz; // Systemhöhe ohne Unterleghölzer und Kantholz oben
+  const regel = egsRegel(H);
+  const modular = !regel && H > EGS_REGEL_MAX_MM;
+  // über den Regelausführungen: Grundriss nach Praxishandbuch S. 51 (Höhe ≤ 3 × kürzeste Grundseite)
+  const basis = regel ? 1000 : [1000, 2000, 3000].find((b) => H <= PRODUKT.schlankheitMax * b) ?? null;
   const nachweise: Nachweis[] = [
-    { titel: 'EGS-Turm (4 Stiele à 25 kN) – Gebrauchslast', ed: jeTurm, rd: turmKn * 1000, einheit: 'N', art: 'HB', quelle: 'Praxishandbuch S. 62/65 (25 kN je Vertikalstiel)' },
-    { titel: 'Stützhöhe Regelausführung', ed: H, rd: PRODUKT.egsMaxHoeheM * 1000, einheit: 'mm', art: 'Geometrie', quelle: 'Praxishandbuch S. 62 (bis 9 m)' },
+    { titel: `EGS-Turm (4 Stiele à ${zahl(stielKn, 0)} kN) – Gebrauchslast`, ed: jeTurm, rd: turmKn * 1000, einheit: 'N', art: 'HB', quelle: 'Ausbildungshandbuch EGS 2019, Deckenabstützung 2 m / 3 m / 4 m (20 kN je Vertikalstiel; Praxishandbuch S. 62: ca. 25 kN – der kleinere Wert gilt)' },
+    regel
+      ? { titel: `Systemhöhe – ${regel.name}`, ed: H, rd: regel.max, einheit: 'mm', art: 'Geometrie', quelle: `Ausbildungshandbuch EGS 2019, Höhentabelle (${zahl(regel.min / 1000, 2)}–${zahl(regel.max / 1000, 2)} m mit Gewindefußplatten ${regel.spindeln})` }
+      : { titel: 'Systemhöhe – modulare Erweiterung', ed: H, rd: PRODUKT.egsMaxHoeheM * 1000, einheit: 'mm', art: 'Geometrie', quelle: 'Praxishandbuch S. 62 (bis 9 m); Regelausführungen EGS 2019 nur bis 4,92 m' },
   ];
+  if (H < EGS_REGEL_MIN_MM) hinweise.push({ stufe: 'fehler', text: `Systemhöhe ${m(H)} (lichte Höhe ${m(e.lichteHoehe)} − Hölzer ${cm(holz)}) liegt unter der kleinsten Regelausführung (${m(EGS_REGEL_MIN_MM)}) – Holzstützen oder Schalungsstützen verwenden.` });
+  if (modular) hinweise.push({ stufe: 'warnung', text: `Systemhöhe ${m(H)} über ${m(EGS_REGEL_MAX_MM)}: keine Regelausführung im EGS-Handbuch 2019 – modulare Erweiterung im 2-m-Raster wie die Deckenabstützung 4 m, Aufbau mit der befähigten Person EGS bzw. dem Baufachberater abstimmen. Stückzahlen sind Richtwerte.` });
+  if (!regel && H >= EGS_REGEL_MIN_MM && !modular) hinweise.push({ stufe: 'fehler', text: 'Systemhöhe liegt in keinem Höhenbereich der Regelausführungen.' });
   if (!basis) hinweise.push({ stufe: 'fehler', text: 'Höhe/Breite > 3 auch bei 3 m Turmbreite – Türme miteinander verbinden (Raumfachwerk) und Fachplanung hinzuziehen.' });
-  hinweise.push({ stufe: 'info', text: 'Aufbau nach THW-Regelausführung EGS (Bausätze 1–4): Montageteam mind. 4 Helfer, Basisrahmen mit Wasserwaage ausrichten, oberste Ebene mit langer Gewindefußplatte (700 mm), Kantholz als Unterzug zwischen Kopfspindel und Bauteil (Handbuch S. 63–65).' });
-  hinweise.push({ stufe: 'info', text: 'Je weniger die Gewindefußplatten ausgespindelt werden, desto höher die Tragkraft. Bei weichem Untergrund Fußplatten mit Bohlen unterlegen.' });
+  if (regel?.ausleger) hinweise.push({ stufe: 'warnung', text: 'Deckenabstützung 3 m / 4 m mit vier Auslegern (Riegel 200) am Grundrahmen aufbauen. Die Ausleger dürfen erst nach Fertigstellung entfernt werden und sind vor dem Abbau wieder anzubauen (EGS 2019).' });
+  if (regel) hinweise.push({ stufe: 'info', text: `Regelausführung ${regel.name}: Systemhöhe ${zahl(regel.min / 1000, 2)}–${zahl(regel.max / 1000, 2)} m mit Gewindefußplatten ${regel.spindeln} cm (unten/oben), benötigt Bausatz ${regel.bausatz}. Fußplatten möglichst wenig ausspindeln, größere Höhenunterschiede mit Holz ausgleichen (EGS 2019).` });
+  hinweise.push({ stufe: 'info', text: `Unter jede Fußplatte eine Holzbohle von mindestens ${cm(EGS_BOHLE_MIN_MM)} Dicke, zwischen Gerüst und Decke eine Bohle oder ein Kantholz (EGS 2019). Die Lastabtragung in den Untergrund ist gesondert zu beurteilen, z. B. durch den Baufachberater.` });
   if (e.untergrund === 'beton') hinweise.push({ stufe: 'warnung', text: 'Stützkräfte bis ins Fundament ableiten (Stützenstellung in den darunterliegenden Geschossen wiederholen, Handbuch S. 25).' });
   const turmB = basis ?? 3000;
   const stiele = Math.ceil(H / 2000);
-  const mat: Position[] = [
-    { pos: 'T', bezeichnung: `EGS-Stützturm ${m(turmB, 0)} × ${m(turmB, 0)}`, querschnitt: '4 Stiele', laenge: Math.round(H), anzahl: nT, bemerkung: 'Stützhöhe gemessen an der Stiellänge, Spindelweg zusätzlich' },
-    { pos: 'St', bezeichnung: 'Vertikalstiel 2,0 m (Richtwert)', querschnitt: '–', laenge: 2000, anzahl: nT * 4 * stiele },
-    { pos: 'G', bezeichnung: 'Gewindefußplatte (unten) / lange Gewindefußplatte 700 mm (oben)', querschnitt: '–', laenge: 0, anzahl: nT * 8 },
-    { pos: 'R', bezeichnung: 'Riegel (je Ebene alle 2 m und an Fuß/Kopf)', querschnitt: '–', laenge: turmB, anzahl: nT * 4 * (stiele + 1) },
-    { pos: 'D', bezeichnung: 'Diagonale (je Turmseite und 2-m-Feld)', querschnitt: '–', laenge: 0, anzahl: nT * 4 * stiele },
-    { pos: 'U', bezeichnung: 'Kantholz als Unterzug auf den Kopfspindeln', querschnitt: '12/12 cm', laenge: turmB + 500, anzahl: nT * 2 },
-  ];
+  const mat: Position[] = regel
+    ? [
+        { pos: 'T', bezeichnung: `EGS-Stützturm 1 × 1 m – ${regel.name}`, querschnitt: 'Regelausführung', laenge: Math.round(H), anzahl: nT, bemerkung: `Systemhöhe; Bausatz ${regel.bausatz}` },
+        ...regel.teile.map(([b, n], i): Position => ({ pos: `E${i + 1}`, bezeichnung: b, querschnitt: '–', laenge: 0, anzahl: n * nT, bemerkung: `${n} je Turm` })),
+        { pos: 'KP', bezeichnung: 'Kopfplatte (statt oberer Gewindefußplatte, bei Bedarf)', querschnitt: '–', laenge: 0, anzahl: 0 },
+        { pos: 'U', bezeichnung: 'Kantholz/Bohle zwischen Gerüst und Decke', querschnitt: '12/12 cm', laenge: 1500, anzahl: nT * 2 },
+        { pos: 'UB', bezeichnung: `Holzbohle unter den Fußplatten (Dicke ≥ ${cm(EGS_BOHLE_MIN_MM)})`, querschnitt: '–', laenge: 0, anzahl: 0, bemerkung: 'nach Bedarf, Fläche nach Untergrund' },
+      ]
+    : [
+        { pos: 'T', bezeichnung: `EGS-Stützturm ${m(turmB, 0)} × ${m(turmB, 0)} (modulare Erweiterung)`, querschnitt: '4 Stiele', laenge: Math.round(H), anzahl: nT, bemerkung: 'Systemhöhe; keine Regelausführung' },
+        { pos: 'St', bezeichnung: 'Vertikalstiel 2,0 m (Richtwert)', querschnitt: '–', laenge: 2000, anzahl: nT * 4 * stiele },
+        { pos: 'G', bezeichnung: 'Gewindefußplatte (unten und oben)', querschnitt: '–', laenge: 0, anzahl: nT * 8 },
+        { pos: 'R', bezeichnung: 'Riegel (je Ebene alle 2 m und an Fuß/Kopf)', querschnitt: '–', laenge: turmB, anzahl: nT * 4 * (stiele + 1) },
+        { pos: 'D', bezeichnung: 'Vertikaldiagonale (je Turmseite und 2-m-Feld)', querschnitt: '–', laenge: 0, anzahl: nT * 4 * stiele },
+        { pos: 'U', bezeichnung: 'Kantholz/Bohle zwischen Gerüst und Decke', querschnitt: '12/12 cm', laenge: turmB + 500, anzahl: nT * 2 },
+      ];
   return {
     titel: 'Lotrechte Abstützung – EGS-Stütztürme',
     kennwerte: [
@@ -308,18 +331,22 @@ function berechneEgs(e: LotrechtEingabe): Ergebnis {
       { name: 'Gebrauchslast gesamt', wert: last(lastK, 'kN', 1) },
       { name: 'Türme', wert: `${nT} (Raster ${gx} × ${gy})` },
       { name: 'Last je Turm', wert: kN(jeTurm) },
-      { name: 'Turmgrundriss (H ≤ 3 × B)', wert: `${m(turmB, 0)} × ${m(turmB, 0)}` },
+      { name: 'Systemhöhe (lichte Höhe − Hölzer)', wert: `${m(H)} = ${m(e.lichteHoehe)} − ${cm(holz)}` },
+      { name: regel ? 'Regelausführung' : 'Turmgrundriss (H ≤ 3 × B)', wert: regel ? `${regel.name}, Gewindefußplatten ${regel.spindeln} cm` : `${m(turmB, 0)} × ${m(turmB, 0)}` },
     ],
     nachweise,
     hinweise,
     material: mat,
-    zuschnitt: ['Systemteile, kein Zuschnitt. Stückzahlen von Stielen, Riegeln und Diagonalen sind Richtwerte – nach Bausatzliste der Regelausführung zusammenstellen.'],
+    zuschnitt: [regel ? 'Systemteile, kein Zuschnitt. Stückzahlen nach der Materialliste der Regelausführung (EGS 2019).' : 'Systemteile, kein Zuschnitt. Stückzahlen von Stielen, Riegeln und Diagonalen sind Richtwerte für die modulare Erweiterung.'],
     bohrungen: [],
     montage: [
-      'Anfangsstücke mit eingeschobener Gewindefußplatte aufstellen, Riegel ansetzen, mit Wasserwaage ausrichten (Basisrahmen).',
-      'Vertikalstiele einstellen, Riegel und Diagonalen je Ebene einbauen (Keile mit 500-g-Hammer eintreiben).',
-      'Vor der letzten Stielebene den Rohrverbinder entfernen und lange Gewindefußplatte (700 mm) einstecken.',
-      'Kantholz als Unterzug zwischen Gewindefußplatte und Bauteil einlegen, aufspindeln bis zum Kraftschluss.',
+      'Grundrahmen aus Anfangsstücken, Gewindefußplatten und Riegeln auf Holzbohlen stellen und mit der Wasserwaage ausrichten.',
+      ...(regel?.ausleger ? ['Ausleger (Riegel 200 mit Anfangsstück und kurzer Gewindefußplatte) an den Grundrahmen anbauen und ebenfalls unterlegen.'] : []),
+      'Vertikalstiele aufstecken, Riegel je Ebene einbauen und mit Vertikaldiagonalen aussteifen – mindestens eine Diagonale gegenläufig, Riegel und Diagonalen an denselben Lochscheiben (Knotenpunkte).',
+      ...(regel?.ausleger ? ['Arbeiten über 2 m nur mit Absturzsicherung (Anschlagpunkt am Stiel, Bodenbeläge auf Ebene 2 m).'] : []),
+      'Rohrverbinder der oberen Stiele entfernen, Gewindefußplatten (oder Kopfplatten) von oben einstecken.',
+      'Kantholz/Bohle zwischen Gewindefußplatten und Decke einlegen, gegen Herabfallen sichern und auf Spannung unter die Decke spindeln.',
+      ...(regel?.ausleger ? ['Ausleger erst nach Fertigstellung entfernen; vor dem Abbau wieder anbauen.'] : []),
       'Kein Material werfen, nichts auf dem Gerüst ablegen.',
     ],
     werte: { tuerme: nT },

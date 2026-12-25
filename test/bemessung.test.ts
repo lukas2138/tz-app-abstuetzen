@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { standardwerte } from '../src/formular';
+import { rechne } from '../src/rechnen';
 import { bolzenHolzStarr, druckstab, fcAlphaD, knick, rechteck, rund } from '../src/bemessung/ec5';
 import { QUADRAT, RUND, HOEHEN_M, zulStuetze } from '../src/bemessung/handbuch';
 import { deckenlast, qp, wandlast } from '../src/bemessung/lasten';
@@ -204,5 +206,30 @@ describe('Skizzen mit Schnittwinkeln (Issue #10)', () => {
       expect(p[0]).toEqual([xw, yw]);
       expect(p[3]).toEqual([xs, ys]);
     }
+  });
+});
+
+describe('EGS-Türme nach Ausbildungshandbuch EGS 2019 (Issue #11)', () => {
+  it('20 kN je Stiel, Regelausführung nach Systemhöhe, über 4,92 m nur modulare Erweiterung', async () => {
+    const { egsRegel } = await import('../src/bemessung/egs');
+    expect(egsRegel(2500)).toMatchObject({ name: 'Deckenabstützung 2 m', spindeln: '40/40' });
+    expect(egsRegel(2900)).toMatchObject({ stiel: 2000, spindeln: '60/60' });
+    expect(egsRegel(3000)).toMatchObject({ stiel: 2500, spindeln: '40/40', ausleger: true });
+    expect(egsRegel(4900)).toMatchObject({ stiel: 4000, spindeln: '60/60' });
+    expect(egsRegel(4950)).toBeNull();
+    expect(egsRegel(2000)).toBeNull();
+    // Materialliste 4,0 m mit Gewindefußplatten 40/60 wie in der Tabelle: 8 × 40, 4 × 60, 12 Riegel 100
+    // kürzere Stiele werden bevorzugt: 4,10 m mit Stiellänge 3,5 m und Fußplatten 40/60
+    expect(egsRegel(4100)).toMatchObject({ stiel: 3500, spindeln: '40/60' });
+    const r2 = egsRegel(4600)!;
+    expect(Object.fromEntries(r2.teile)).toMatchObject({ 'Gewindefußplatte 40 cm': 8, 'Gewindefußplatte 60 cm': 4, 'Riegel 100': 12, 'Vertikalstiel 200': 4 });
+
+    const w = { ...standardwerte('decke'), system: 'egs', lichteHoehe: 3.3 };
+    const e = rechne('decke', w).ergebnis;
+    const turm = e.nachweise[0]!;
+    expect(turm.rd).toBe(80000);
+    expect(e.hinweise.some((h) => h.text.includes('Ausleger'))).toBe(true);
+    const hoch = rechne('decke', { ...w, lichteHoehe: 6.5 }).ergebnis;
+    expect(hoch.hinweise.some((h) => h.stufe === 'warnung' && h.text.includes('keine Regelausführung'))).toBe(true);
   });
 });

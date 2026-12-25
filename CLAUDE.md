@@ -45,3 +45,6 @@ Ausnahme: rein interne Änderungen ohne sichtbare Auswirkung (Refactoring, Tests
 - Zuschnittkarten (Issue #9): Bemessungsfunktionen liefern `teile` (`Teilkarte` in `src/bemessung/typen.ts`) aus denselben Variablen wie
   `zuschnitt` und `bohrungen` – keine eigenen Maße erfinden; Angaben, die die Bemessung nicht macht (z. B. Schnittart), weglassen.
   Karten, Skizze und Rohholz in `src/zuschnittkarten.ts`, gemeinsam für Bildschirm und PDF über `Zusatz.karten`.
+- EGS (Issue #11): Werte der Regelausführungen nach dem Ausbildungshandbuch EGS der THW-Leitung (09/2019) in `src/bemessung/egs.ts`.
+  Nur Zahlenwerte mit Quelle übernehmen, keine Texte oder Bilder im Wortlaut (Veröffentlichung nur mit Genehmigung der THW-Leitung, Referat EA 3).
+  Gewichte der EGS-Teile nur als Richtwerte (EGS-Handbuch 2005, herstellerabhängig).

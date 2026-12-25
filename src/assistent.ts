@@ -19,7 +19,7 @@ export const SCHRITTE: Record<ArtId, Schritt[]> = {
     { titel: 'Ziel', frage: 'Was soll berechnet werden, und womit wird abgestützt?', felder: ['modus', 'fest', 'system'] },
     { titel: 'Raum', frage: 'Wie groß ist der Bereich unter der Decke?', felder: ['lichteHoehe', 'laenge', 'breite', 'jochabstand', 'schalungZul'] },
     { titel: 'Last', frage: 'Was liegt auf der Decke?', felder: LAST },
-    { titel: 'Holz', frage: 'Welches Holz steht zur Verfügung, und worauf wird gestellt?', felder: ['stempelForm', 'qs:stempel', 'stempelB', 'stempelH', 'qs:unterzug', 'unterzugB', 'unterzugH', 'qs:schwelle', 'schwelleB', 'schwelleH', 'keilmass', 'untergrund', 'sigma', ...HOLZ] },
+    { titel: 'Holz', frage: 'Welches Holz steht zur Verfügung, und worauf wird gestellt?', felder: ['stempelForm', 'qs:stempel', 'stempelB', 'stempelH', 'qs:unterzug', 'unterzugB', 'unterzugH', 'qs:schwelle', 'schwelleB', 'schwelleH', 'egsHolz', 'keilmass', 'untergrund', 'sigma', ...HOLZ] },
   ],
   kreuz: [
     { titel: 'Ziel', frage: 'Was soll berechnet werden, und woher kommt die Last?', felder: ['modus', 'lastart', 'einzug', 'gk', 'qk'] },

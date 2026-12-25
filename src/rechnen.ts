@@ -84,6 +84,7 @@ export function rechne(art: ArtId, w: Record<string, Wert>): Rechnung {
         bodenSigmaRd: z(w, 'sigma'),
         nachbeben,
         schalungZul: z(w, 'schalungZul'),
+        egsHolz: cmmm(w, 'egsHolz'),
         fest: tf ? (w.system === 'egs' ? 1 : Math.max(2, fest)) : undefined,
       });
     };

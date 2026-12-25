@@ -109,6 +109,7 @@ export const FORMULARE: Record<ArtId, Gruppe[]> = {
         ...HOLZQS('stempel', 'Stempel / Stützenkopfplatte', 14, 14).map((f) => ({ ...f, wenn: (w: Record<string, Wert>) => w.system !== 'egs' && (f.id === 'stempelB' || w.stempelForm !== 'rund' || w.system !== 'holz') })),
         ...HOLZQS('unterzug', 'Unterzug (hochkant)', 14, 16).map((f) => ({ ...f, wenn: (w: Record<string, Wert>) => w.system !== 'egs' })),
         ...HOLZQS('schwelle', 'Schwelle (liegend)', 16, 14).map((f) => ({ ...f, wenn: (w: Record<string, Wert>) => w.system !== 'egs' })),
+        { id: 'egsHolz', label: 'Hölzer unter und über dem Turm (EGS)', typ: 'zahl', einheit: 'cm', standard: 17, min: 5, max: 60, schritt: 1, hilfe: 'Holzbohle unter den Fußplatten (mind. 5 cm) plus Kantholz/Bohle zwischen Gerüst und Decke – wird von der lichten Höhe abgezogen (Systemhöhe).', wenn: (w) => w.system === 'egs' },
         { id: 'keilmass', label: 'Keilmaß (Abzug für Keilpaar)', typ: 'zahl', einheit: 'mm', standard: 20, min: 0, max: 100, schritt: 1, hilfe: 'Handbuch: 15–20 mm; an die tatsächliche Keilpaar-Dicke anpassen.', wenn: (w) => w.system === 'holz' },
         ...UNTERGRUND,
       ],

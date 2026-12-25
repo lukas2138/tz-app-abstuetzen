@@ -10,7 +10,7 @@ Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“**
 
 | Art | Inhalt |
 |---|---|
-| Decke lotrecht | Holzstützen/Schwelljoch, Schalungsstützen (EN 1065), EGS-Stütztürme |
+| Decke lotrecht | Holzstützen/Schwelljoch, Schalungsstützen (EN 1065), EGS-Stütztürme (Regelausführungen nach Ausbildungshandbuch EGS 2019, 20 kN je Stiel) |
 | Kreuzholzstapel | Cribbing 2×2 … 10×10, Schlankheit, solid plate |
 | Wand – Strebstütze | Strebstützbock 1- bis 3-fach, Klauenschnitt, Knaggen, Zangen, Verbolzung |
 | Spreize / Sprengwerk | waagerechte Abstützung zwischen zwei Wänden |
