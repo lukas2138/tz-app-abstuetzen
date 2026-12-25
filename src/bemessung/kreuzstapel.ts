@@ -115,18 +115,19 @@ export function berechneKreuzstapel(e: KreuzEingabe): Ergebnis {
     montage,
     werte: { stapel: n, lagen },
     zeichnungen: [
-      { titel: 'Ansicht', svg: zeichneAnsicht(e, n, lagen, S, ue, c) },
+      { titel: 'Seitenansicht', svg: zeichneAnsicht(e, n, lagen, S, ue, c, 0) },
+      { titel: 'Vorderansicht (um 90° gedreht)', svg: zeichneAnsicht(e, n, lagen, S, ue, c, 1) },
       { titel: 'Draufsicht', svg: zeichneDraufsicht(e, n, S, ue, c) },
     ],
   };
 }
 
-function zeichneAnsicht(e: KreuzEingabe, n: number, lagen: number, S: number, ue: number, c: number): string {
+function zeichneAnsicht(e: KreuzEingabe, n: number, lagen: number, S: number, ue: number, c: number, versatz: 0 | 1): string {
   const s = new Skizze();
   s.boden(-ue - 200, S + ue + 200, 0);
   for (let l = 0; l < lagen; l++) {
     const y = l * e.h;
-    if (l % 2 === 0) s.rect(-ue, y, S + 2 * ue, e.h, FARBE.holz);
+    if ((l + versatz) % 2 === 0) s.rect(-ue, y, S + 2 * ue, e.h, FARBE.holz);
     else for (let i = 0; i < n; i++) s.rect(i * c, y, e.b, e.h, FARBE.holz2);
   }
   s.rect(-ue - 200, e.hoehe, S + 2 * ue + 400, 200, FARBE.wand, FARBE.wandRand);

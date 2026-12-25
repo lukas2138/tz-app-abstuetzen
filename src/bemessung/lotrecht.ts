@@ -240,8 +240,9 @@ export function berechneLotrecht(e: LotrechtEingabe): Ergebnis {
       ];
 
   const zeichnungen = [
-    { titel: 'Ansicht eines Jochs', svg: zeichneJoch(e, feld.n, feld.a, stempelLaenge) },
-    { titel: 'Grundriss – Lage der Joche', svg: zeichneGrundriss(e.laenge, e.breite, nJ, e.breite / nJ, feld.n, feld.a, bp) },
+    { titel: 'Seitenansicht – quer zu den Jochen', svg: zeichneJochSeite(e, nJ, e.breite / nJ, stempelLaenge) },
+    { titel: 'Vorderansicht – Joch', svg: zeichneJoch(e, feld.n, feld.a, stempelLaenge) },
+    { titel: 'Draufsicht – Lage der Joche', svg: zeichneGrundriss(e.laenge, e.breite, nJ, e.breite / nJ, feld.n, feld.a, bp) },
   ];
 
   return {
@@ -475,6 +476,37 @@ function zeichneJoch(e: LotrechtEingabe, n: number, a: number, ls: number): stri
   s.mass(L, y0, L, y0 + ls, -350, `Stempel ${m(ls, 3)}`);
   if (n >= 2) s.mass(bp / 2, -120, bp / 2 + a, -120, -200, `a = ${m(a)}`);
   s.mass(0, -120, L, -120, -480, `${m(L)}`);
+  return s.svg();
+}
+
+/** Seitenansicht quer zu den Jochen: Schwelle, Keil, Stempel und Unterzug im Querschnitt, Verschwertung zwischen den Jochen */
+function zeichneJochSeite(e: LotrechtEingabe, nJ: number, eAbst: number, ls: number): string {
+  const s = new Skizze();
+  const B = e.breite;
+  const H = e.lichteHoehe;
+  const holz = e.system === 'holz';
+  const bq = e.stempel.h; // Stempelmaß quer zum Joch
+  s.boden(-300, B + 300, 0);
+  s.rect(-300, H, B + 600, 220, FARBE.wand, FARBE.wandRand);
+  s.text(B / 2, H + 110, 'tragende Decke', { groesse: 0.9 });
+  const y0 = e.schwelle.h + (holz ? e.keilmass : 0);
+  const mitten = Array.from({ length: nJ }, (_, j) => eAbst / 2 + j * eAbst);
+  if (nJ >= 2 && holz)
+    for (let j = 0; j + 1 < nJ; j++) {
+      const ya = mitten[j]!, yb = mitten[j + 1]!;
+      s.balken(ya, y0 + 150, yb, H - e.unterzug.h - 150, 45, 'rgba(217,168,102,.75)');
+      s.balken(ya, H - e.unterzug.h - 150, yb, y0 + 150, 45, 'rgba(217,168,102,.75)');
+    }
+  for (const y of mitten) {
+    s.rect(y - e.schwelle.b / 2, 0, e.schwelle.b, e.schwelle.h, FARBE.holz2);
+    if (holz) s.rect(y - bq / 2, e.schwelle.h, bq, e.keilmass, '#b45309');
+    s.rect(y - bq / 2, y0, bq, ls, holz ? FARBE.holz : '#cbd5e1', holz ? FARBE.holzRand : FARBE.stahl);
+    s.rect(y - e.unterzug.b / 2, H - e.unterzug.h, e.unterzug.b, e.unterzug.h, FARBE.holz2);
+  }
+  s.mass(0, 0, 0, H, 350, `lichte Höhe ${m(H)}`);
+  if (nJ >= 2) s.mass(mitten[0]!, -120, mitten[1]!, -120, -200, `e = ${m(eAbst)}`);
+  s.mass(0, -120, B, -120, -480, m(B));
+  if (nJ >= 2 && holz) s.text(B / 2, H + 400, 'Joche quer verschwertet', { groesse: 0.8 });
   return s.svg();
 }
 

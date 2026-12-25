@@ -52,3 +52,5 @@ Ausnahme: rein interne Änderungen ohne sichtbare Auswirkung (Refactoring, Tests
   `src/bemessung/pkw.ts` (eigene Abstützart `pkw`). Teilelisten über mehr Scheiben sind aus der Regelausführung abgeleitet – als Richtwerte kennzeichnen.
 - EGS-Skizzen (Issue #13): Teile in `src/bemessung/egsteile.ts` (`EgsZeichner`), je Abstützung Seiten-, Vorder- und Draufsicht. Nur Maße mit Quelle
   (Plettac-Broschüre 08/2022), alles andere schematisch mit `EGS_VERMERK`; keine Grafiken von Plettac oder THW übernehmen.
+- Drei Ansichten (Issue #14): jede Abstützart liefert Seitenansicht, Vorderansicht und Draufsicht (Titel beginnen so), nur aus den Variablen der
+  Bemessung. `test/bemessung.test.ts` prüft das.

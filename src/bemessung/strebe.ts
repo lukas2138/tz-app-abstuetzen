@@ -321,6 +321,8 @@ export function berechneStrebe(e: StrebeEingabe): Ergebnis {
   // ---------- Zeichnungen ----------
   const zeichnungen = [
     { titel: 'Seitenansicht Strebstützbock', svg: zeichneBock(e, lv, zangen, streichLaenge, treibLaenge, wandBolzenY, nKnagge, knaggeL) },
+    { titel: 'Vorderansicht – Böcke an der Wand', svg: zeichneBoeckeVorne(e, lv, nB, abstand, streichLaenge, wandBolzenY, nKnagge, knaggeL) },
+    { titel: 'Draufsicht – Böcke an der Wand', svg: zeichneBoeckeOben(e, lv, nB, abstand, treibLaenge, nKnagge, knaggeL) },
     ...lv.map((l, i) => ({ titel: `Zuschnitt Strebe ${i + 1}`, svg: zeichneStrebeZuschnitt(e, l) })),
   ];
 
@@ -423,4 +425,66 @@ function zeichneStrebeZuschnitt(e: StrebeEingabe, l: StrebeLevel): string {
   s.text(l.Lax + 200, 0, 'Fuß', { anker: 'start', fett: true });
   s.text(l.Lax / 2, -hh - 520, `Klaue: lotr. ${cm(hh / Math.cos(a))} / waagr. ${cm(hh / Math.sin(a))}`, { groesse: 0.9 });
   return s.svg(0.05);
+}
+
+/** Vorderansicht (von außen auf die Wand): Streichbalken, Streben und Treibladen im Querschnitt, Kopfknaggen, Verschwertung */
+function zeichneBoeckeVorne(
+  e: StrebeEingabe, lv: StrebeLevel[], nB: number, abstand: number, streichLaenge: number, wandBolzenY: number[],
+  nKnagge: number[], knaggeL: (n: number) => number,
+): string {
+  const s = new Skizze(1.1);
+  const yT = e.treib.h;
+  const xs = Array.from({ length: nB }, (_, i) => i * abstand);
+  const B = (nB - 1) * abstand;
+  const rand = Math.max(500, (e.breite - B) / 2);
+  const top = yT + streichLaenge;
+  s.boden(-rand - 300, B + rand + 300, 0);
+  s.rect(-rand, 0, B + 2 * rand, Math.max(e.wand.hoehe, top + 200), FARBE.wand, FARBE.wandRand);
+  for (let i = 0; i + 1 < nB; i++) {
+    s.balken(xs[i]!, yT + 200, xs[i + 1]!, top - 200, 45, 'rgba(217,168,102,.75)');
+    s.balken(xs[i]!, top - 200, xs[i + 1]!, yT + 200, 45, 'rgba(217,168,102,.75)');
+  }
+  for (const x of xs) {
+    s.rect(x - e.streich.b / 2, yT, e.streich.b, streichLaenge, FARBE.holz2);
+    lv.forEach((l, i) => {
+      s.rect(x - e.strebe.b / 2, yT, e.strebe.b, l.h - yT, FARBE.holz);
+      s.rect(x - e.strebe.b / 2, l.h, e.strebe.b, knaggeL(nKnagge[i]!), FARBE.holz2);
+    });
+    s.rect(x - e.treib.b / 2, 0, e.treib.b, yT, FARBE.holz2);
+    for (const y of wandBolzenY) s.kreis(x, y, Math.max(e.bolzenD, 20), FARBE.bolzen);
+  }
+  if (nB >= 2) s.mass(xs[0]!, top, xs[1]!, top, 350, `Abstand ${m(abstand)}`);
+  s.mass(-rand, -150, B + rand, -150, -350, `Wandbreite ${m(e.breite)}`);
+  lv.forEach((l, i) => s.mass(B + rand, 0, B + rand, l.h, -300 - i * 320, m(l.h)));
+  s.text(B / 2, Math.max(e.wand.hoehe, top + 200) + 900, `${nB} Böcke, benachbarte Böcke über Kreuz verschwertet`, { groesse: 0.8 });
+  return s.svg(0.06);
+}
+
+/** Draufsicht: Treibladen, Streichbalken, Streben, Fußknaggen und Verschwertung */
+function zeichneBoeckeOben(
+  e: StrebeEingabe, lv: StrebeLevel[], nB: number, abstand: number, treibLaenge: number, nKnagge: number[], knaggeL: (n: number) => number,
+): string {
+  const s = new Skizze(1.1);
+  const ts = e.streich.t;
+  const tw = e.wand.dicke;
+  const xs = Array.from({ length: nB }, (_, i) => i * abstand);
+  const B = (nB - 1) * abstand;
+  const rand = Math.max(500, (e.breite - B) / 2);
+  const xF = Math.max(...lv.map((l) => l.xFuss));
+  s.rect(-rand, -tw, B + 2 * rand, tw, FARBE.wand, FARBE.wandRand);
+  s.text(B / 2, -tw / 2 - 60, 'Wand', { groesse: 0.9 });
+  for (let i = 0; i + 1 < nB; i++) {
+    s.linie(xs[i]!, ts, xs[i + 1]!, xF, FARBE.holzRand, 1, '12 8');
+    s.linie(xs[i]!, xF, xs[i + 1]!, ts, FARBE.holzRand, 1, '12 8');
+  }
+  for (const x of xs) {
+    s.rect(x - e.treib.b / 2, 0, e.treib.b, treibLaenge, FARBE.holz2);
+    s.rect(x - e.streich.b / 2, 0, e.streich.b, ts, FARBE.holz2);
+    s.rect(x - e.strebe.b / 2, ts, e.strebe.b, xF - ts, FARBE.holz);
+    lv.forEach((l, i) => s.rect(x - e.strebe.b / 2, l.xFuss, e.strebe.b, knaggeL(nKnagge[i]!), FARBE.holz2));
+  }
+  if (nB >= 2) s.mass(xs[0]!, treibLaenge, xs[1]!, treibLaenge, 250, `Abstand ${m(abstand)}`);
+  s.mass(B + rand, 0, B + rand, treibLaenge, -300, `Treiblade ${m(treibLaenge)}`);
+  lv.forEach((l, i) => s.mass(-rand, 0, -rand, l.xFuss, 300 + i * 320, m(l.xFuss)));
+  return s.svg(0.06);
 }

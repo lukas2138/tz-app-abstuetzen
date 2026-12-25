@@ -199,7 +199,11 @@ export function berechneSchraeg(e: SchraegEingabe): Ergebnis {
     montage: lot
       ? ['Schwellen großflächig auf tragfähigem Grund auslegen.', 'Streichbalken mit Knaggen vorbereiten, Stempel (Kopf mit Gehrung) zuschneiden.', 'Stempel aufstellen, Streichbalken auflegen, Stempel mit Keilpaaren am Fuß anspannen.', 'Sicherungsbolzen durch Streichbalken in die Platte setzen.', 'Kreuzverband zwischen Schwelle, Stempel und Streichbalken; Reihen untereinander verschwerten (Raumfachwerk).']
       : ['Bei Erdreich schrägen Aushub (90° zum Stempel) mit kreuzweise geschichtetem Auflager, bei festem Boden Treiblade auslegen und fixieren.', 'Fußknaggen auf die Treiblade bolzen.', 'Stempel rechtwinklig zur Platte einstellen, Streichbalken anlegen und mit Keilpaaren am Fuß anspannen.', 'Kreuzverband anbringen, Reihen verschwerten.'],
-    zeichnungen: [{ titel: 'Schnitt in der Falllinie', svg: zeichne(e, st) }],
+    zeichnungen: [
+      { titel: 'Seitenansicht – Schnitt in der Falllinie', svg: zeichne(e, st) },
+      { titel: 'Vorderansicht – quer zur Falllinie', svg: zeichneVorne(e, st, nR, eR) },
+      { titel: 'Draufsicht', svg: zeichneOben(e, st, nR, eR) },
+    ],
     werte: { stempelJeReihe: n, reihen: nR, Nd: r.Nd },
     baugruppen: [
       lot
@@ -250,5 +254,63 @@ function zeichne(e: SchraegEingabe, st: { x: number; yKopf: number; L: number; x
   s.mass(-400, 0, -400, e.hoeheUnten, 0, '');
   s.text(-500, e.hoeheUnten / 2, m(e.hoeheUnten), { anker: 'end', farbe: FARBE.mass, fett: true });
   st.forEach((p, i) => s.text(lot ? p.x + 120 : (p.x + p.xFuss) / 2 + 150, lot ? (p.yKopf + e.schwelle.h) / 2 : (p.yKopf + e.schwelle.h) / 2, `${i + 1}: ${m(p.L, 2)}`, { anker: 'start', farbe: FARBE.mass, groesse: 0.85, drehung: lot ? 90 : 90 - e.neigung }));
+  return s.svg(0.06);
+}
+
+type Stuetze = { x: number; yKopf: number; L: number; xFuss: number };
+
+/** Vorderansicht quer zur Falllinie (talseitig gesehen): Reihen mit vorderem und hinterem Stempel, Streichbalken, Schwelle, Verschwertung */
+function zeichneVorne(e: SchraegEingabe, st: Stuetze[], nR: number, eR: number): string {
+  const s = new Skizze(1.1);
+  const B = e.breite;
+  const be = e.neigung * RAD;
+  const yOben = e.hoeheUnten + e.laenge * Math.sin(be);
+  s.boden(-300, B + 300, 0);
+  s.rect(-300, e.hoeheUnten, B + 600, yOben - e.hoeheUnten + 200, 'rgba(201,204,211,.55)', FARBE.wandRand);
+  s.text(B / 2, yOben + 320, 'Platte (geneigt, von unten nach hinten ansteigend)', { groesse: 0.8 });
+  const xs = Array.from({ length: nR }, (_, k) => eR / 2 + k * eR);
+  const vorn = st[0]!;
+  const hinten = st[st.length - 1]!;
+  const yF = e.schwelle.h + (e.methode === 'lotrecht' ? e.keilmass : 0);
+  for (let k = 0; k + 1 < nR; k++) {
+    s.balken(xs[k]!, yF + 150, xs[k + 1]!, vorn.yKopf - 150, 45, 'rgba(217,168,102,.75)');
+    s.balken(xs[k]!, vorn.yKopf - 150, xs[k + 1]!, yF + 150, 45, 'rgba(217,168,102,.75)');
+  }
+  for (const x of xs) {
+    s.rect(x - e.schwelle.b / 2, 0, e.schwelle.b, e.schwelle.h, FARBE.holz2);
+    s.rect(x - e.stempel.h / 2, yF, e.stempel.h, hinten.yKopf - yF, 'rgba(233,196,143,.55)');
+    s.rect(x - e.streich.b / 2, hinten.yKopf, e.streich.b, e.streich.h, 'rgba(217,168,102,.55)');
+    s.rect(x - e.stempel.h / 2, yF, e.stempel.h, vorn.yKopf - yF, FARBE.holz);
+    s.rect(x - e.streich.b / 2, vorn.yKopf, e.streich.b, e.streich.h, FARBE.holz2);
+  }
+  if (nR >= 2) s.mass(xs[0]!, -120, xs[1]!, -120, -300, `Reihenabstand ${m(eR)}`);
+  s.mass(0, -120, B, -120, -750, `Breite ${m(B)}`);
+  s.text(B / 2, -1100, `kräftig: vorderer Stempel 1, hell dahinter: Stempel ${st.length}`, { groesse: 0.75 });
+  return s.svg(0.06);
+}
+
+/** Draufsicht: Plattenumriss, Reihen mit Streichbalken und Stempelstellung, Schwellen bzw. Treibladen */
+function zeichneOben(e: SchraegEingabe, st: Stuetze[], nR: number, eR: number): string {
+  const s = new Skizze(1.1);
+  const B = e.breite;
+  const c = Math.cos(e.neigung * RAD);
+  const Lh = e.laenge * c;
+  const lot = e.methode === 'lotrecht';
+  s.poly([[0, 0], [B, 0], [B, Lh], [0, Lh]], 'rgba(0,51,153,.06)', FARBE.mass, 1, 'stroke-dasharray="6 4"');
+  const xs = Array.from({ length: nR }, (_, k) => eR / 2 + k * eR);
+  const yMin = Math.min(0, ...st.map((p) => p.xFuss)) - 300;
+  const yMax = Math.max(Lh, ...st.map((p) => p.xFuss)) + 300;
+  for (const x of xs) {
+    if (lot) s.rect(x - e.schwelle.b / 2, -200, e.schwelle.b, Lh + 400, FARBE.holz2);
+    else s.rect(x - e.schwelle.b / 2, yMin, e.schwelle.b, yMax - yMin, FARBE.holz2);
+    s.rect(x - e.streich.b / 2, 0, e.streich.b, Lh, 'rgba(217,168,102,.8)');
+    for (const p of st) {
+      if (lot) s.rect(x - e.stempel.h / 2, p.x - e.stempel.b / 2, e.stempel.h, e.stempel.b, FARBE.holz);
+      else s.rect(x - e.stempel.h / 2, Math.min(p.x, p.xFuss), e.stempel.h, Math.abs(p.xFuss - p.x), FARBE.holz);
+    }
+  }
+  if (nR >= 2) s.mass(xs[0]!, yMax + 100, xs[1]!, yMax + 100, 250, `Reihenabstand ${m(eR)}`);
+  s.mass(B, 0, B, Lh, -300, `${m(Lh)} waagerecht`);
+  s.text(B / 2, yMin - 300, 'unteres Ende der Platte', { groesse: 0.8 });
   return s.svg(0.06);
 }

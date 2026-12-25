@@ -227,7 +227,11 @@ function berechneSpreizeIntern(e: SpreizeEingabe): Ergebnis {
       'Streichbalken mit Schrauben/Bolzen an der Wand fixieren.',
       'Keile regelmäßig kontrollieren.',
     ],
-    zeichnungen: [{ titel: 'Ansicht', svg: zeichne(e, xk, lStrebe) }],
+    zeichnungen: [
+      { titel: 'Seitenansicht', svg: zeichne(e, xk, lStrebe) },
+      { titel: 'Vorderansicht – auf die Wand gesehen', svg: zeichneVorne(e, anz, abst) },
+      { titel: 'Draufsicht', svg: zeichneOben(e, anz, abst) },
+    ],
     werte: { anzahl: anz, Hges },
     baugruppen: [
       { name: 'Spreizbalken', anzahl: anz, teile: [{ pos: 'SP', anzahl: 1 }] },
@@ -263,6 +267,57 @@ function zeichne(e: SpreizeEingabe, xk: number, lStrebe: number): string {
   }
   s.mass(0, e.hoehe + e.spreiz.h / 2, L, e.hoehe + e.spreiz.h / 2, e.versatz + 700, `lichter Abstand ${m(L)}`);
   s.mass(-tw, 0, -tw, e.hoehe, -300, m(e.hoehe));
+  return s.svg(0.05);
+}
+
+/** Länge der Streichbalken (wie in der Seitenansicht) */
+function streichLaenge(e: SpreizeEingabe): number {
+  return e.bauform === 'sprengwerk' ? 2 * e.versatz + e.spreiz.h + 1200 : e.spreiz.h + 1200;
+}
+
+/** Vorderansicht: auf eine Wand gesehen – Streichbalken, Spreizbalken im Querschnitt, Streben (Sprengwerk) */
+function zeichneVorne(e: SpreizeEingabe, anz: number, abst: number): string {
+  const s = new Skizze(1.1);
+  const B = e.breite;
+  const sl = streichLaenge(e);
+  const top = Math.max(e.hoehe + e.versatz + 1200, e.hoehe + 1500);
+  s.boden(-400, B + 400, 0);
+  s.rect(-300, 0, B + 600, top, FARBE.wand, FARBE.wandRand);
+  const xs = Array.from({ length: anz }, (_, i) => abst / 2 + i * abst);
+  for (const x of xs) {
+    s.rect(x - e.streich.b / 2, e.hoehe - sl / 2, e.streich.b, sl, FARBE.holz2);
+    if (e.bauform === 'sprengwerk') s.rect(x - e.strebe.b / 2, e.hoehe - e.versatz, e.strebe.b, 2 * e.versatz, 'rgba(233,196,143,.9)');
+    s.rect(x - e.spreiz.b / 2, e.hoehe - e.spreiz.h / 2, e.spreiz.b, e.spreiz.h, FARBE.holz);
+  }
+  if (anz >= 2) s.mass(xs[0]!, e.hoehe - sl / 2, xs[1]!, e.hoehe - sl / 2, -500, `Achsabstand ${m(abst)}`);
+  s.mass(0, -150, B, -150, -300, `Wandbreite ${m(B)}`);
+  s.mass(B + 300, 0, B + 300, e.hoehe, -300, m(e.hoehe));
+  return s.svg(0.05);
+}
+
+/** Draufsicht: beide Wände, Spreizbalken, Streichbalken, waagerechte Verschwertung */
+function zeichneOben(e: SpreizeEingabe, anz: number, abst: number): string {
+  const s = new Skizze(1.1);
+  const B = e.breite;
+  const L = e.abstand;
+  const ts = e.streich.t;
+  const tw = Math.max(e.wand.dicke, 250);
+  s.rect(-300, -tw, B + 600, tw, FARBE.wand, FARBE.wandRand);
+  s.rect(-300, L, B + 600, tw, FARBE.wand, FARBE.wandRand);
+  const xs = Array.from({ length: anz }, (_, i) => abst / 2 + i * abst);
+  if (e.verschwertet)
+    for (let i = 0; i + 1 < anz; i++) {
+      s.balken(xs[i]!, ts + 300, xs[i + 1]!, L - ts - 300, 45, 'rgba(160,120,60,.45)');
+      s.balken(xs[i]!, L - ts - 300, xs[i + 1]!, ts + 300, 45, 'rgba(160,120,60,.45)');
+    }
+  for (const x of xs) {
+    s.rect(x - e.streich.b / 2, 0, e.streich.b, ts, FARBE.holz2);
+    s.rect(x - e.streich.b / 2, L - ts, e.streich.b, ts, FARBE.holz2);
+    s.rect(x - e.spreiz.b / 2, ts + 15, e.spreiz.b, L - 2 * ts - 30, FARBE.holz);
+  }
+  if (anz >= 2) s.mass(xs[0]!, L + tw, xs[1]!, L + tw, 250, `Achsabstand ${m(abst)}`);
+  s.mass(B + 300, 0, B + 300, L, -300, `lichter Abstand ${m(L)}`);
+  if (e.verschwertet) s.text(B / 2, -tw - 300, 'benachbarte Spreizen waagerecht verschwertet', { groesse: 0.8 });
   return s.svg(0.05);
 }
 

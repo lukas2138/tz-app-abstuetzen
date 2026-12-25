@@ -285,3 +285,18 @@ describe('EGS-Skizzen mit Teilen (Issue #13)', () => {
     }
   });
 });
+
+describe('Drei Ansichten für alle Holzabstützungen (Issue #14)', () => {
+  it('jede Abstützart liefert Seiten-, Vorder- und Draufsicht', () => {
+    const faelle: [Parameters<typeof rechne>[0], Record<string, unknown>][] = [
+      ['decke', {}], ['decke', { system: 'schalung' }], ['kreuz', {}], ['wand', {}],
+      ['spreize', {}], ['spreize', { bauform: 'sprengwerk', verschwertet: true }], ['schraeg', {}], ['schraeg', { methode: 'rechtwinklig' }],
+    ];
+    for (const [art, extra] of faelle) {
+      const r = rechne(art, { ...standardwerte(art), ...extra } as never).ergebnis;
+      const t = r.zeichnungen.map((z) => z.titel.split(' ')[0]).filter((x) => x !== 'Zuschnitt');
+      expect(t, `${art} ${JSON.stringify(extra)}`).toEqual(['Seitenansicht', 'Vorderansicht', 'Draufsicht']);
+      for (const z of r.zeichnungen) expect(z.svg).not.toContain('NaN');
+    }
+  });
+});
