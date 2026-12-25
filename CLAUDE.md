@@ -65,3 +65,6 @@ Ausnahme: rein interne Änderungen ohne sichtbare Auswirkung (Refactoring, Tests
 - Holzlager/EGS-Lager als CSV (Issue #19): `src/csvlager.ts` (Einlesen, Speichern, Abgleich `egsAbgleich`, Tabelle `Zusatz.egs` für Bildschirm und PDF).
   Beispieldateien `public/beispiele/*.csv` müssen den Konstanten `BEISPIEL_*` entsprechen (`test/csvlager.test.ts`). Spaltenaufbau nur zusammen mit der
   Anleitung (Abschnitt „Aufbau der CSV-Dateien“) ändern.
+- Lesbare Skizzentexte (Issue #20): `Skizze` in `src/bemessung/zeichnung.ts` setzt Texte erst in `svg()` – Maßzahlen neben der Maßlinie, Ausweichen vor
+  Bauteilen, Linien und anderen Texten, weißer Rand. Beschriftungen mit Hinweislinie über `Skizze.hinweis` bzw. `beschriftung` (details.ts), nicht als
+  Linie plus Text. Texte, die genau an ihrer Stelle bleiben müssen, mit `fest: true`. `test/zeichnung.test.ts`.

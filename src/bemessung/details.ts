@@ -130,9 +130,8 @@ export function schrauben(s: Skizze, pkte: [number, number][], r = 12): void {
 
 /** Beschriftung mit Hinweislinie und kleinem Pfeilpunkt am Bauteil */
 export function beschriftung(s: Skizze, x: number, y: number, text: string, lx: number, ly: number): void {
-  s.linie(x, y, lx, ly, DF.text, 0.6);
   s.kreis(x, y, 10, DF.text);
-  s.text(lx + (lx >= x ? 25 : -25), ly - 20, text, { anker: lx >= x ? 'start' : 'end', groesse: 0.7, farbe: DF.text });
+  s.hinweis(x, y, text, lx, ly, { farbe: DF.text });
 }
 
 /** Holzbauteil (Rechteck) mit Kante */
